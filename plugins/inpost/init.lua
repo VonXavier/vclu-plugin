@@ -30,7 +30,7 @@
 
 local plugin = Plugin:new("inpost", {
     name = "InPost Paczki",
-    version = "0.1.1",
+    version = "0.1.2",
     description = "Factory for InPost parcel tracking"
 })
 
