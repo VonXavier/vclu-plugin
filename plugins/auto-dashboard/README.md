@@ -1,23 +1,29 @@
-# Auto Dashboard
+# Automatyczny Dashboard (@vonxavier/auto-dashboard)
 
-Po instalacji sam buduje dashboard ze wszystkich obiektów w rejestrze vCLU
-(światła, ściemniacze, rolety, czujniki) i udostępnia go w aplikacji vclu na Androida.
+Buduje dashboard ze wszystkich obiektów w rejestrze vCLU (światła, ściemniacze,
+rolety, czujniki) i udostępnia go w aplikacji vclu. Wymaga vclu 1.13 lub nowszego
+(Plugin API 2).
 
-## Wymagania
-- vCLU sparowany z chmurą (cloud.vclu.pl), konto zalogowane w aplikacji.
+## Jak to działa
+Plugin niczego sam nie steruje. Kreator generuje zwykły moduł Lua
+(`modules/plugins/vonxavier__auto-dashboard.lua`) z `Dashboard.dynamic("auto")`.
+Nowe obiekty pojawiają się same, bez zmian w module.
 
 ## Instalacja
-1. Zainstaluj plugin w vCLU (strona Pluginy) albo skopiuj katalog do `plugins/`.
-2. Gotowe. Dashboard `auto` pojawia się w aplikacji. Nowe obiekty dochodzą same.
+1. Zainstaluj plugin na stronie **Pluginy** (`/plugins`).
+2. Kliknij **Konfiguruj** → ustawienia (wszystkie mają sensowne wartości domyślne) → **Dalej**.
+3. Krok z kodem pokazuje moduł. Kliknij **Zapisz**; vclu dopisze `require` i przeładuje Lua.
+4. Dashboard: `http://IP-vclu:8080/d/auto` oraz w aplikacji vclu (vCLU musi być sparowany z chmurą).
 
-## Konfiguracja (opcjonalna)
-Pluginy → Auto Dashboard → zębate koło:
-- Nazwa, liczba kolumn, odświeżanie poza domem.
-- PIN poza domem (zalecane) i role z chmury.
-- Ukrywanie wrażliwych obiektów poza domem (domyślnie włączone: BRAMA, GARAZ, ALARM, ZAMEK, DRZWI).
-- `hide` — całkowite ukrycie obiektów, `readonly` — tylko odczyt poza domem.
-- Pokazywanie czujników i odczytów.
+## Ustawienia
+- nazwa, liczba kolumn, odświeżanie w aplikacji
+- **PIN** dashboardu (zalecane) i rola z chmury
+- ukrywanie wrażliwych obiektów w aplikacji (domyślnie BRAMA, GARAZ, ALARM, ZAMEK, DRZWI)
+- `hide`: ukrycie całkowite, `readonly`: tylko odczyt w aplikacji
+- pokazywanie czujników
+
+Po zmianie ustawień przejdź kreator ponownie: pokaże różnicę względem obecnego pliku.
 
 ## Bezpieczeństwo
-Domyślnie każdy domownik z dostępem do dashboardu może sterować wszystkim, co
-w nim jest. Ustaw `pin` i ukryj wrażliwe obiekty (`hide`).
+Bez PIN-u każdy domownik z dostępem do dashboardu może sterować wszystkim, co na nim jest.
+Ustaw PIN i sprawdź listę wrażliwych słów.
