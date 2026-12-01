@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "name": "vCLU Official Plugins",
+  "namespace": "vclu",
+  "description": "Oficjalne pluginy dla Virtual CLU",
+  "author": "Domktorymysli",
+  "url": "https://github.com/Domktorymysli/vclu-plugins",
+  "updated": "2026-11-04T19:35:05Z",
+  "plugins": [
+    {
+      "id": "weather",
+      "name": "Weather Plugin",
+      "version": "1.1.0",
+      "description": "Dane pogodowe z OpenWeatherMap",
+      "author": "tytus",
+      "path": "plugins/weather",
+      "tags": [
+        "weather",
+        "automation",
+        "sensors"
+      ],
+      "requires": {
+        "vclu": ">=1.0.0"
+      },
+      "tag": "weather-v1.1.0"
+    },
+    {
+      "id": "example",
+      "name": "Example Plugin",
+      "version": "2.1.1",
+      "description": "Przykładowy plugin - szablon do tworzenia własnych pluginów",
+      "author": "vCLU Team",
+      "path": "plugins/example",
+      "tags": [
+        "example",
+        "template",
+        "tutorial"
+      ],
+      "requires": {
+        "vclu": ">=1.0.0"
+      },
+      "tag": "example-v2.1.1"
+    },
+    {
+      "id": "time-sync",
+      "name": "Time Sync",
+      "version": "1.0.1",
+      "description": "Synchronizacja czasu z internetowych serwerów czasu (WorldTimeAPI)",
+      "author": "vCLU Team",
+      "path": "plugins/time-sync",
+      "tags": [
+        "time",
+        "ntp",
+        "sync",
+        "clock",
+        "automation"
+      ],
+      "requires": {
+        "vclu": ">=1.0.0"
+      },
+      "tag": "time-sync-v1.0.1"
+    },
+    {
+      "id": "salda-recuperator",
+      "name": "Salda Recuperator",
+      "version": "2.1.1",
+      "description": "Integracja z rekuperatorem Salda - odczyt danych i sterowanie",
+      "author": "vCLU Team",
+      "path": "plugins/salda-recuperator",
+      "tags": [
+        "hvac",
+        "recuperator",
+        "ventilation",
+        "salda",
+        "automation"
+      ],
+      "requires": {
+        "vclu": ">=1.0.0"
+      },
+      "tag": "salda-recuperator-v2.1.1"
+    },
+    {
+      "id": "sun-position",
+      "name": "Sun Position & Astronomy",
+      "version": "1.0.0",
+      "description": "Pozycja słońca, wschody/zachody, fazy księżyca - automatyzacja rolet",
+      "author": "vCLU Team",
+      "path": "plugins/sun-position",
+      "tags": [
+        "sun",
+        "moon",
+        "astronomy",
+        "blinds",
+        "automation",
+        "sunrise",
+        "sunset"
+      ],
+      "requires": {
+        "vclu": ">=1.0.0"
+      },
+      "tag": "sun-position-v1.0.0"
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram Notifications",
+      "version": "1.3.1",
+      "description": "Powiadomienia przez Telegram Bot API",
+      "author": "vCLU Team",
+      "path": "plugins/telegram",
+      "tags": [
+        "notifications",
+        "telegram",
+        "alerts",
+        "messaging"
+      ],
+      "requires": {
+        "vclu": ">=1.0.0"
+      },
+      "tag": "telegram-v1.3.1"
+    },
+    {
+      "id": "supla-power-meter",
+      "name": "Supla Power Meter",
+      "version": "2.1.2",
+      "description": "Integracja z licznikiem energii Supla (3-fazowy) przez Direct Links API",
+      "author": "vCLU Team",
+      "path": "plugins/supla-power-meter",
+      "tags": [
+        "energy",
+        "power",
+        "supla",
+        "meter",
+        "electricity",
+        "photovoltaic"
+      ],
+      "requires": {
+        "vclu": ">=1.0.0"
+      },
+      "tag": "supla-power-meter-v2.1.2"
+    },
+    {
+      "id": "solax",
+      "name": "SolaX Inverter",
+      "version": "1.0.2",
+      "description": "Lokalny monitoring falownika SolaX przez dongle WiFi Solarman LSW-3 (odczyt status.html)",
+      "author": "tytus",
+      "path": "plugins/solax",
+      "tags": [
+        "energy",
+        "photovoltaic",
+        "solar",
+        "inverter",
+        "solax",
+        "solarman"
+      ],
+      "requires": {
+        "vclu": ">=1.0.0"
+      },
+      "tag": "solax-v1.0.2"
+    },
+    {
+      "id": "modbus-gateway",
+      "name": "Modbus Gateway",
+      "version": "2.1.0",
+      "description": "Fabryka bramek Modbus RTU po RS485-Ethernet (Waveshare, USR, Elfin). Bramki deklarujesz w kodzie przez create(), wiec jedno vCLU obsluguje ich dowolnie wiele.",
+      "author": "tytus",
+      "path": "plugins/modbus-gateway",
+      "tags": [
+        "modbus",
+        "rs485",
+        "energy",
+        "meter",
+        "gateway",
+        "waveshare",
+        "sdm120"
+      ],
+      "requires": {
+        "vclu": ">=1.1.0"
+      },
+      "tag": "modbus-gateway-v2.1.0"
+    },
+    {
+      "id": "frigate",
+      "name": "Frigate NVR",
+      "version": "2.0.1",
+      "description": "Integracja z Frigate NVR - detekcja obiektow, statusy kamer, eventy",
+      "author": "vCLU",
+      "path": "plugins/frigate",
+      "tags": [
+        "nvr",
+        "camera",
+        "frigate",
+        "detection",
+        "security",
+        "video"
+      ],
+      "requires": {
+        "vclu": ">=1.0.0"
+      },
+      "tag": "frigate-v2.0.1"
+    },
+    {
+      "id": "musiccast",
+      "name": "Yamaha MusicCast",
+      "version": "0.2.0",
+      "description": "Amplitunery i głośniki Yamaha MusicCast przez lokalne API",
+      "author": "vCLU",
+      "path": "plugins/musiccast",
+      "tags": [
+        "audio",
+        "yamaha",
+        "factory"
+      ],
+      "requires": {
+        "vclu": ">=1.0.0"
+      },
+      "tag": "musiccast-v0.2.0"
+    },
+    {
+      "id": "pse-rce",
+      "name": "Ceny energii RCE (PSE)",
+      "version": "0.1.0",
+      "description": "Rynkowa cena energii (RCE) z PSE co 15 minut: dziś i jutro, ile warta jest nadwyżka w net-billingu",
+      "author": "vCLU",
+      "path": "plugins/pse-rce",
+      "tags": [
+        "energy",
+        "prices",
+        "factory"
+      ],
+      "requires": {
+        "vclu": ">=1.0.0"
+      },
+      "tag": "pse-rce-v0.1.0"
+    },
+    {
+      "id": "influx-metrics",
+      "name": "InfluxDB Metrics",
+      "version": "1.1.2",
+      "description": "Wysyłanie metryk do InfluxDB, Telegraf, VictoriaMetrics (line protocol)",
+      "author": "vCLU Team",
+      "path": "plugins/influx-metrics",
+      "tags": [
+        "metrics",
+        "influxdb",
+        "telegraf",
+        "victoriametrics",
+        "factory"
+      ],
+      "requires": {
+        "vclu": ">=1.0.0"
+      },
+      "tag": "influx-metrics-v1.1.2"
+    },
+    {
+      "id": "tasmota",
+      "name": "Tasmota",
+      "version": "1.0.0",
+      "description": "Przekaźniki i pomiar mocy Tasmoty przez HTTP, z kreatorem: wyszukiwanie, expose, powiązanie z wyjściami Grentona, dashboard",
+      "author": "vCLU",
+      "path": "plugins/tasmota",
+      "tags": [
+        "tasmota",
+        "sonoff",
+        "relay",
+        "factory",
+        "wizard"
+      ],
+      "requires": {
+        "vclu": ">=1.13.0"
+      },
+      "tag": "tasmota-v1.0.0"
+    },
+    {
+      "id": "zakupy",
+      "name": "Lista zakupów",
+      "version": "1.0.0",
+      "description": "Listy zakupów (np. po jednej na sklep) na dashboardzie, dla asystentów głosowych i agentów (akcje) oraz modułów (API Lua, zdarzenie o nowych pozycjach); bez uprawnień",
+      "author": "vCLU",
+      "path": "plugins/zakupy",
+      "tags": [
+        "shopping",
+        "list",
+        "dashboard",
+        "voice"
+      ],
+      "requires": {
+        "vclu": ">=1.13.0"
+      },
+      "tag": "zakupy-v1.0.0"
+    }
+  ]
+}

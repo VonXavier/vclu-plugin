@@ -1,0 +1,238 @@
+{
+  "id": "zakupy",
+  "name": "Lista zakupów",
+  "version": "1.1.0",
+  "description": "Shopping lists (one per shop, with your own names): a dashboard, actions for voice assistants and agents, an API and a new-item event for modules",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.13.0"
+  },
+  "permissions": {},
+  "author": "vCLU",
+  "files": [
+    "init.lua",
+    "README.md"
+  ],
+  "dashboards": [
+    {
+      "id": "lista",
+      "name": {
+        "pl": "Zakupy",
+        "en": "Shopping"
+      },
+      "description": {
+        "pl": "Listy do odhaczania i dopisywania z telefonu, np. osobna na każdy sklep",
+        "en": "Lists to tick off and add to from a phone, e.g. one per shop"
+      }
+    }
+  ],
+  "docs": [
+    {
+      "title": "README",
+      "file": "README.md"
+    }
+  ],
+  "tags": [
+    "shopping",
+    "list",
+    "dashboard",
+    "voice",
+    "notifications"
+  ],
+  "actions": [
+    {
+      "name": "add",
+      "description": {
+        "pl": "Dodaj produkty do listy zakupów. Jeden albo kilka w jednym tekście, z ilością lub bez: „2 mleka, chleb i masło”. Produktu, który już jest na liście, nie dubluje; kupiony wraca na listę.",
+        "en": "Add products to the shopping list. One or several in one text, with or without a quantity: \"2 mleka, chleb i masło\". A product already on the list is not duplicated; a bought one goes back on the list."
+      },
+      "params": {
+        "item": {
+          "type": "string",
+          "required": true,
+          "description": {
+            "pl": "Nazwa produktu tak, jak ją powiedział użytkownik, np. „mleko”. Można podać kilka: „mleko, chleb i masło”.",
+            "en": "The product name as the user said it, in Polish, e.g. \"mleko\". Several at once: \"mleko, chleb i masło\"."
+          }
+        },
+        "list": {
+          "type": "string",
+          "required": false,
+          "description": {
+            "pl": "Nazwa listy (np. sklepu), np. „Biedronka”. Pomiń, gdy użytkownik jej nie podał: dodawanie trafia wtedy na pierwszą listę, a inne akcje działają na wszystkich listach.",
+            "en": "The list name (e.g. a shop), such as \"Biedronka\". Leave out when the user did not name one: add goes to the first list, the other actions work on every list."
+          }
+        }
+      }
+    },
+    {
+      "name": "remove",
+      "description": {
+        "pl": "Usuń produkty z listy zakupów (gdy użytkownik się rozmyślił). Wielkość liter i polskie znaki nie mają znaczenia, wystarczy początek nazwy, jeśli pasuje do jednego produktu.",
+        "en": "Remove products from the shopping list (the user changed their mind). Case and Polish diacritics do not matter; the start of a name is enough when it matches one product."
+      },
+      "params": {
+        "item": {
+          "type": "string",
+          "required": true,
+          "description": {
+            "pl": "Nazwa produktu tak, jak ją powiedział użytkownik, np. „mleko”. Można podać kilka: „mleko, chleb i masło”.",
+            "en": "The product name as the user said it, in Polish, e.g. \"mleko\". Several at once: \"mleko, chleb i masło\"."
+          }
+        },
+        "list": {
+          "type": "string",
+          "required": false,
+          "description": {
+            "pl": "Nazwa listy (np. sklepu), np. „Biedronka”. Pomiń, gdy użytkownik jej nie podał: dodawanie trafia wtedy na pierwszą listę, a inne akcje działają na wszystkich listach.",
+            "en": "The list name (e.g. a shop), such as \"Biedronka\". Leave out when the user did not name one: add goes to the first list, the other actions work on every list."
+          }
+        }
+      }
+    },
+    {
+      "name": "done",
+      "description": {
+        "pl": "Oznacz produkty jako kupione („kupiłem mleko”). Zostają na liście przekreślone, dopóki ktoś nie usunie kupionych.",
+        "en": "Mark products as bought (\"I bought the milk\"). They stay on the list crossed out until the bought ones are cleared."
+      },
+      "params": {
+        "item": {
+          "type": "string",
+          "required": true,
+          "description": {
+            "pl": "Nazwa produktu tak, jak ją powiedział użytkownik, np. „mleko”. Można podać kilka: „mleko, chleb i masło”.",
+            "en": "The product name as the user said it, in Polish, e.g. \"mleko\". Several at once: \"mleko, chleb i masło\"."
+          }
+        },
+        "list": {
+          "type": "string",
+          "required": false,
+          "description": {
+            "pl": "Nazwa listy (np. sklepu), np. „Biedronka”. Pomiń, gdy użytkownik jej nie podał: dodawanie trafia wtedy na pierwszą listę, a inne akcje działają na wszystkich listach.",
+            "en": "The list name (e.g. a shop), such as \"Biedronka\". Leave out when the user did not name one: add goes to the first list, the other actions work on every list."
+          }
+        }
+      }
+    },
+    {
+      "name": "list",
+      "description": {
+        "pl": "Co jest do kupienia. Zwraca produkty jeszcze niekupione i gotowe zdanie po polsku do przeczytania (text).",
+        "en": "What is left to buy. Returns the products not bought yet and a ready Polish sentence to read out (text)."
+      },
+      "params": {
+        "list": {
+          "type": "string",
+          "required": false,
+          "description": {
+            "pl": "Nazwa listy (np. sklepu), np. „Biedronka”. Pomiń, gdy użytkownik jej nie podał: dodawanie trafia wtedy na pierwszą listę, a inne akcje działają na wszystkich listach.",
+            "en": "The list name (e.g. a shop), such as \"Biedronka\". Leave out when the user did not name one: add goes to the first list, the other actions work on every list."
+          }
+        }
+      }
+    },
+    {
+      "name": "clear_done",
+      "description": {
+        "pl": "Usuń z listy wszystkie kupione produkty. Niekupione zostają.",
+        "en": "Remove every bought product from the list. The ones not bought stay."
+      },
+      "params": {
+        "list": {
+          "type": "string",
+          "required": false,
+          "description": {
+            "pl": "Nazwa listy (np. sklepu), np. „Biedronka”. Pomiń, gdy użytkownik jej nie podał: dodawanie trafia wtedy na pierwszą listę, a inne akcje działają na wszystkich listach.",
+            "en": "The list name (e.g. a shop), such as \"Biedronka\". Leave out when the user did not name one: add goes to the first list, the other actions work on every list."
+          }
+        }
+      }
+    },
+    {
+      "name": "clear_all",
+      "description": {
+        "pl": "Wyczyść listę zakupów, także niekupione produkty. Gdy list jest kilka, trzeba podać, którą. Nie da się tego cofnąć.",
+        "en": "Empty a shopping list, the products not bought included. With several lists, name which one. It cannot be undone."
+      },
+      "confirm": true,
+      "params": {
+        "list": {
+          "type": "string",
+          "required": false,
+          "description": {
+            "pl": "Nazwa listy (np. sklepu), np. „Biedronka”. Pomiń, gdy użytkownik jej nie podał: dodawanie trafia wtedy na pierwszą listę, a inne akcje działają na wszystkich listach.",
+            "en": "The list name (e.g. a shop), such as \"Biedronka\". Leave out when the user did not name one: add goes to the first list, the other actions work on every list."
+          }
+        }
+      }
+    },
+    {
+      "name": "lists",
+      "description": {
+        "pl": "Jakie są listy zakupów (np. sklepy) i ile produktów czeka na każdej.",
+        "en": "The shopping lists (e.g. shops) and how many products wait on each."
+      }
+    },
+    {
+      "name": "create_list",
+      "description": {
+        "pl": "Utwórz nową listę zakupów, np. dla sklepu.",
+        "en": "Create a new shopping list, e.g. for a shop."
+      },
+      "params": {
+        "name": {
+          "type": "string",
+          "required": true,
+          "description": {
+            "pl": "Nazwa nowej listy, np. „Biedronka”.",
+            "en": "The new list name, such as \"Biedronka\"."
+          }
+        }
+      }
+    },
+    {
+      "name": "rename_list",
+      "description": {
+        "pl": "Zmień nazwę listy zakupów.",
+        "en": "Rename a shopping list."
+      },
+      "params": {
+        "list": {
+          "type": "string",
+          "required": true,
+          "description": {
+            "pl": "Nazwa listy, np. „Biedronka”.",
+            "en": "The list name, such as \"Biedronka\"."
+          }
+        },
+        "name": {
+          "type": "string",
+          "required": true,
+          "description": {
+            "pl": "Nowa nazwa listy.",
+            "en": "The new name."
+          }
+        }
+      }
+    },
+    {
+      "name": "delete_list",
+      "description": {
+        "pl": "Usuń listę zakupów razem z jej produktami. Ostatniej listy nie da się usunąć. Nie da się tego cofnąć.",
+        "en": "Delete a shopping list with its products. The last list stays. It cannot be undone."
+      },
+      "params": {
+        "list": {
+          "type": "string",
+          "required": true,
+          "description": {
+            "pl": "Nazwa listy, np. „Biedronka”.",
+            "en": "The list name, such as \"Biedronka\"."
+          }
+        }
+      },
+      "confirm": true
+    }
+  ]
+}

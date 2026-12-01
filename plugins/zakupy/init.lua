@@ -1,0 +1,883 @@
+--[[
+    Lista zakupów for vclu: shopping lists on a dashboard, for voice and agents, kept in the
+    plugin's KV store. Needs no permissions.
+
+    Several lists (e.g. one per shop), each with its own editable name. The first list is the
+    default one: calls that name no list use it. Dashboard /d/zakupy_lista, declared in
+    plugin.json, behind login. Who else opens it (no login, a PIN, the vclu app, roles) and its
+    name are the user's: the wizard's Dashboards step writes
+    Plugin.getPlugin("@vclu/zakupy"):dashboardAccess("lista", {...}) to modules/plugins/vclu__zakupy.lua.
+    Actions for agents and voice: add, remove, done, list, clear_done, clear_all, lists,
+    create_list, rename_list, delete_list.
+
+    Notifications: a plugin has no way to push to phones (the "notify" permission is only
+    reserved) nor to call another plugin, so it announces new items with onAdded and the
+    user's module forwards them (Telegram, ...). The dashboard marks fresh items itself.
+
+        local zakupy = Plugin.getPlugin("@vclu/zakupy")
+        zakupy:add("mleko, 2 chleby i masło", "Biedronka")
+        local off = zakupy:onAdded(function(ev) Logger:info(ev.text) end)
+        for _, it in ipairs(zakupy:items()) do Logger:info(it.list .. ": " .. it.label) end
+]]
+
+local plugin = Plugin:new("zakupy", {
+    name = "Lista zakupów",
+    version = "1.1.0",
+    description = "Shopping lists: dashboard, voice and agent actions, new-item events"
+})
+-- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
+if type(plugin.has) ~= "function" then
+    error("@vclu/zakupy needs vclu 1.13 or newer", 0)
+end
+
+local MAX_LABEL = 100    -- characters
+local MAX_ITEMS = 200     -- per list
+local MAX_QTY = 99
+local MAX_LISTS = 10
+local MAX_LIST_NAME = 40  -- characters
+local DEFAULT_LIST = "Zakupy"
+local FRESH_SECONDS = 3600  -- an item added within the last hour is "new" on the dashboard
+
+-- Changed in place, never reassigned: gopher-lua can lose a reassigned upvalue after a pcall
+local lists = {}        -- { id, name }, in the order they were created; the first is the default
+local items = {}        -- { id, listId, label, done, qty, addedAt }, in the order they were added
+local ids = { next = 1, nextList = 1 }
+local listeners = {}    -- onChange
+local addListeners = {} -- onAdded
+local rebuild = { pending = false }
+
+local function clear(t)
+    for i = #t, 1, -1 do t[i] = nil end
+end
+
+--------------------------------------------------------------------------------
+-- Text: labels, keys for matching, quantities, several items in one string
+--------------------------------------------------------------------------------
+
+-- Cut to n characters without splitting a UTF-8 sequence
+local function cut(s, n)
+    local chars = 0
+    for i = 1, #s do
+        local b = s:byte(i)
+        if b < 128 or b >= 192 then
+            chars = chars + 1
+            if chars > n then return s:sub(1, i - 1) end
+        end
+    end
+    return s
+end
+
+local function normalize(s, max)
+    s = tostring(s or ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    return (cut(s, max or MAX_LABEL):gsub(" $", ""))
+end
+
+local FOLD = {
+    ["ą"] = "a", ["ć"] = "c", ["ę"] = "e", ["ł"] = "l", ["ń"] = "n", ["ó"] = "o", ["ś"] = "s", ["ź"] = "z", ["ż"] = "z",
+    ["Ą"] = "a", ["Ć"] = "c", ["Ę"] = "e", ["Ł"] = "l", ["Ń"] = "n", ["Ó"] = "o", ["Ś"] = "s", ["Ź"] = "z", ["Ż"] = "z",
+}
+
+-- Case and Polish diacritics do not matter when matching: "Masło" is "maslo"
+local function key(s)
+    return (normalize(s):gsub("[\195\196\197][\128-\191]", FOLD):lower())
+end
+
+-- After a number these make it part of the name: "2 kg ziemniaków" is one item
+local UNITS = { g = true, dag = true, dkg = true, kg = true, kilo = true, l = true, ml = true,
+    litr = true, litry = true, litra = true, litrow = true, procent = true }
+
+-- "2 mleka", "2x mleko", "mleko x2", "mleko ×2" -> label, qty; anything else is qty 1
+local function parseQty(text)
+    local n, rest = text:match("^(%d+)%s*[xX]%s+(.+)$")
+    if not n then n, rest = text:match("^(%d+)%s*\195\151%s*(.+)$") end
+    if not n then
+        n, rest = text:match("^(%d+)%s+(.+)$")
+        if n and UNITS[key(rest:match("^([^%s%.]+)") or "")] then n = nil end
+    end
+    if not n then
+        rest, n = text:match("^(.-)%s+[xX]%s*(%d+)$")
+        if not n then rest, n = text:match("^(.-)%s*\195\151%s*(%d+)$") end
+    end
+    n = tonumber(n)
+    if not n or n < 1 or n > MAX_QTY or normalize(rest) == "" then return text, 1, false end
+    return normalize(rest), n, true
+end
+
+-- "mleko, chleb i masło" -> { "mleko", "chleb", "masło" }; "mleko 3,2%" stays one
+local function split(text)
+    local s = tostring(text or ""):gsub("(%d),(%d)", "%1\1%2")
+    s = (" " .. s .. " "):gsub("%s+[iI]%s+", ","):gsub("%s+[oO]raz%s+", ","):gsub("[;\n]", ",")
+    local parts = {}
+    for raw in s:gmatch("[^,]+") do
+        local part = normalize((raw:gsub("\1", ",")))
+        if part ~= "" then parts[#parts + 1] = part end
+    end
+    return parts
+end
+
+--------------------------------------------------------------------------------
+-- Lists and items: state, saving
+--------------------------------------------------------------------------------
+
+local function restore()
+    clear(lists)
+    clear(items)
+    local savedLists = plugin:kvGet("lists", {})
+    if type(savedLists) ~= "table" then savedLists = {} end
+    local maxId = 0
+    for _, l in ipairs(savedLists) do
+        if type(l) == "table" and l.id ~= nil and type(l.name) == "string" then
+            lists[#lists + 1] = { id = tostring(l.id), name = l.name }
+            maxId = math.max(maxId, math.floor(tonumber(l.id) or 0))
+        end
+    end
+    -- 1.0.0 kept one list with no "lists" at all: its items go to the first list
+    if #lists == 0 then
+        lists[1] = { id = "1", name = DEFAULT_LIST }
+        maxId = 1
+    end
+    local known = {}
+    for _, l in ipairs(lists) do known[l.id] = true end
+
+    local saved = plugin:kvGet("items", {})
+    if type(saved) ~= "table" then saved = {} end
+    for _, it in ipairs(saved) do
+        if type(it) == "table" and it.id ~= nil and type(it.label) == "string" then
+            local listId = it.listId ~= nil and tostring(it.listId) or nil
+            items[#items + 1] = {
+                id = tostring(it.id), listId = known[listId] and listId or lists[1].id, label = it.label,
+                done = it.done == true, qty = math.floor(tonumber(it.qty) or 1), addedAt = tonumber(it.addedAt) or 0,
+            }
+        end
+    end
+    ids.next = math.floor(tonumber(plugin:kvGet("nextId", 1)) or 1)
+    ids.nextList = math.max(math.floor(tonumber(plugin:kvGet("nextListId", 1)) or 1), maxId + 1)
+end
+
+local function listName(listId)
+    for _, l in ipairs(lists) do
+        if l.id == listId then return l.name end
+    end
+end
+
+local function copy(it)
+    return { id = it.id, listId = it.listId, list = listName(it.listId), label = it.label, done = it.done,
+        qty = it.qty, addedAt = it.addedAt }
+end
+
+local function snapshot()
+    local out = {}
+    for i, it in ipairs(items) do out[i] = copy(it) end
+    return out
+end
+
+local function save()
+    local savedLists, savedItems = {}, {}
+    for i, l in ipairs(lists) do savedLists[i] = { id = l.id, name = l.name } end
+    for i, it in ipairs(items) do
+        savedItems[i] = { id = it.id, listId = it.listId, label = it.label, done = it.done, qty = it.qty,
+            addedAt = it.addedAt }
+    end
+    plugin:kvSet("lists", savedLists)
+    plugin:kvSet("items", savedItems)
+    plugin:kvSet("nextId", ids.next)
+    plugin:kvSet("nextListId", ids.nextList)
+end
+
+-- listId: the list that changed, nil when more than one did
+local function changed(listId)
+    save()
+    local list = snapshot()
+    for _, cb in ipairs(listeners) do
+        local ok, err = pcall(cb, list, listId)
+        if not ok then plugin:log("warn", "onChange: " .. tostring(err)) end
+    end
+end
+
+local function announce(ev)
+    for _, cb in ipairs(addListeners) do
+        local mine = { list = { id = ev.list.id, name = ev.list.name }, added = {}, restored = {}, increased = {},
+            text = ev.text, source = ev.source }
+        for _, field in ipairs({ "added", "restored", "increased" }) do
+            for i, label in ipairs(ev[field]) do mine[field][i] = label end
+        end
+        local ok, err = pcall(cb, mine)
+        if not ok then plugin:log("warn", "onAdded: " .. tostring(err)) end
+    end
+end
+
+local function multi()
+    return #lists > 1
+end
+
+-- " („Biedronka”)" once there is more than one list, so a sentence says which one
+local function tag(listId)
+    if not multi() then return "" end
+    return " („" .. (listName(listId) or "?") .. "”)"
+end
+
+local function inScope(listId)
+    local out = {}
+    for _, it in ipairs(items) do
+        if listId == nil or it.listId == listId then out[#out + 1] = it end
+    end
+    return out
+end
+
+local function byKey(k, listId)
+    for _, it in ipairs(items) do
+        if it.listId == listId and key(it.label) == k then return it end
+    end
+end
+
+local function show(it)
+    if it.qty > 1 then return it.label .. " ×" .. it.qty end
+    return it.label
+end
+
+local function names(list)
+    local out = {}
+    for i, it in ipairs(list) do out[i] = type(it) == "table" and show(it) or it end
+    return table.concat(out, ", ")
+end
+
+-- Like names(), each item followed by its list once there is more than one
+local function namesWithList(list, plain)
+    local out = {}
+    for i, it in ipairs(list) do out[i] = (plain and it.label or show(it)) .. tag(it.listId) end
+    return table.concat(out, ", ")
+end
+
+local function pendingIn(listId)
+    local out = {}
+    for _, it in ipairs(inScope(listId)) do
+        if not it.done then out[#out + 1] = it end
+    end
+    return out
+end
+
+-- The parts that are not nil, joined: sentence(a, nil, b)
+local function sentence(...)
+    local out = {}
+    for i = 1, select("#", ...) do
+        local p = select(i, ...)
+        if p then out[#out + 1] = p end
+    end
+    return table.concat(out, " ")
+end
+
+--------------------------------------------------------------------------------
+-- Finding a list or an item by what the user said
+--------------------------------------------------------------------------------
+
+local function blank(ref)
+    return ref == nil or (type(ref) == "string" and normalize(ref) == "")
+end
+
+-- A list by name (case and diacritics aside), by id, else the only one whose name starts with
+-- it. No name at all is the default list, the first.
+local function findList(ref)
+    if blank(ref) then return lists[1] end
+    if type(ref) == "number" then ref = tostring(ref) end
+    if type(ref) ~= "string" then return nil, "podaj nazwę listy" end
+    local k = key(ref)
+    for _, l in ipairs(lists) do
+        if key(l.name) == k then return l end
+    end
+    for _, l in ipairs(lists) do
+        if l.id == normalize(ref) then return l end
+    end
+    local hits = {}
+    for _, l in ipairs(lists) do
+        if key(l.name):sub(1, #k) == k then hits[#hits + 1] = l end
+    end
+    if #hits == 1 then return hits[1] end
+    if #hits > 1 then
+        local out = {}
+        for i, l in ipairs(hits) do out[i] = l.name end
+        return nil, "„" .. ref .. "” pasuje do kilku list: " .. table.concat(out, ", ")
+    end
+    return nil, "nie ma listy „" .. ref .. "”"
+end
+
+-- No list named is every list: true, nil; a list named: true, its id; a wrong name: false, why
+local function scopeId(ref)
+    if blank(ref) then return true, nil end
+    local l, err = findList(ref)
+    if not l then return false, err end
+    return true, l.id
+end
+
+-- An item by name: the same name (case and diacritics aside), else the only one starting with it.
+-- listId nil looks on every list; the same product on two of them has to be told apart.
+local function find(text, listId)
+    local k = key(text)
+    if k == "" then return nil, "podaj nazwę produktu" end
+    local scope = inScope(listId)
+
+    local function matching(test)
+        local hits = {}
+        for _, cand in ipairs(scope) do
+            if test(key(cand.label)) then hits[#hits + 1] = cand end
+        end
+        return hits
+    end
+    local function pick(hits)
+        if #hits == 1 then return hits[1] end
+        return nil, "„" .. text .. "” pasuje do kilku: " .. namesWithList(hits) .. (multi() and ". Podaj listę." or "")
+    end
+
+    local hits = matching(function(c) return c == k end)
+    if #hits > 0 then return pick(hits) end
+    local label, _, hasQty = parseQty(text)
+    if hasQty then
+        k = key(label)
+        hits = matching(function(c) return c == k end)
+        if #hits > 0 then return pick(hits) end
+    end
+    hits = matching(function(c) return c:sub(1, #k) == k end)
+    if #hits > 0 then return pick(hits) end
+    local where = (listId ~= nil and multi()) and (" „" .. (listName(listId) or "?") .. "”") or ""
+    return nil, "nie ma „" .. text .. "” na liście" .. where
+end
+
+--------------------------------------------------------------------------------
+-- The items
+--------------------------------------------------------------------------------
+
+local function addItems(text, listRef, source)
+    if type(text) ~= "string" then return nil, "podaj produkty jako tekst" end
+    local list, listErr = findList(listRef)
+    if not list then return nil, listErr end
+    local parts = split(text)
+    if #parts == 0 then return nil, "podaj nazwę produktu" end
+    local r = { added = {}, increased = {}, already = {}, restored = {}, list = { id = list.id, name = list.name } }
+    local full = {}
+    local count = #inScope(list.id)
+    local now = os.time()
+    for _, part in ipairs(parts) do
+        local label, qty, hasQty = parseQty(part)
+        local it = byKey(key(label), list.id)
+        if it and it.done then
+            it.done, it.qty, it.addedAt = false, qty, now
+            r.restored[#r.restored + 1] = show(it)
+        elseif it and hasQty then
+            it.qty, it.addedAt = math.min(MAX_QTY, it.qty + qty), now
+            r.increased[#r.increased + 1] = show(it)
+        elseif it then
+            r.already[#r.already + 1] = show(it)
+        elseif count >= MAX_ITEMS then
+            full[#full + 1] = label
+        else
+            it = { id = tostring(ids.next), listId = list.id, label = label, done = false, qty = qty, addedAt = now }
+            ids.next = ids.next + 1
+            items[#items + 1] = it
+            count = count + 1
+            r.added[#r.added + 1] = show(it)
+        end
+    end
+    local t = tag(list.id)
+    local news = sentence(
+        #r.added > 0 and ("Dodano" .. t .. ": " .. names(r.added) .. ".") or nil,
+        #r.restored > 0 and ("Z powrotem na liście" .. t .. ": " .. names(r.restored) .. ".") or nil,
+        #r.increased > 0 and ("Więcej" .. t .. ": " .. names(r.increased) .. ".") or nil
+    )
+    local touched = #r.added + #r.increased + #r.restored
+    if touched > 0 then
+        changed(list.id)
+        announce({ list = r.list, added = r.added, restored = r.restored, increased = r.increased, text = news,
+            source = source })
+    end
+    if #full > 0 then
+        plugin:log("warn", "list \"" .. list.name .. "\" full (" .. MAX_ITEMS .. "), not added: " .. #full)
+        if touched == 0 and #r.already == 0 then return nil, "lista jest pełna (" .. MAX_ITEMS .. " pozycji)" end
+    end
+    r.text = sentence(
+        news ~= "" and news or nil,
+        #r.already > 0 and ("Już na liście" .. t .. ": " .. names(r.already) .. ".") or nil,
+        #full > 0 and ("Lista pełna, nie dodano: " .. names(full) .. ".") or nil
+    )
+    return r
+end
+
+--- Add one or more items to a list: "mleko, 2 chleby i masło".
+-- listRef is the list's name (case, diacritics and the start of the name do not matter);
+-- without it the default list, the first. An item already on the list is not added again: with a
+-- quantity ("2 mleka") its quantity grows, without one it stays as it is; a bought item goes
+-- back on the list. Announces what is new to onAdded.
+-- @return table { added, increased, already, restored (labels), list, text } or nil, error
+function plugin:add(text, listRef)
+    return addItems(text, listRef, "module")
+end
+
+-- Apply fn to each item named in text; stops at the first name that does not match
+local function each(text, listId, fn)
+    if type(text) ~= "string" then return nil, "podaj nazwę produktu" end
+    local parts = split(text)
+    if #parts == 0 then return nil, "podaj nazwę produktu" end
+    local found = {}
+    for _, part in ipairs(parts) do
+        local it, err = find(part, listId)
+        if not it then return nil, err end
+        found[#found + 1] = it
+    end
+    local labels, same = {}, found[1].listId
+    for i, it in ipairs(found) do
+        if it.listId ~= same then same = nil end
+        labels[i] = it.label
+    end
+    local sentenceNames = namesWithList(found, true)
+    for _, it in ipairs(found) do fn(it) end
+    changed(same)
+    return labels, sentenceNames
+end
+
+--- Take items off a list: "mleko" or "mleko i chleb". Without a list, the item is looked for on
+-- every list; the same product on two of them is an error that asks for the list.
+-- @return table { removed, text } or nil, error (nothing is removed then)
+function plugin:remove(text, listRef)
+    local ok, listId = scopeId(listRef)
+    if not ok then return nil, listId end
+    local labels, said = each(text, listId, function(it)
+        for i, cand in ipairs(items) do
+            if cand == it then table.remove(items, i) return end
+        end
+    end)
+    if not labels then return nil, said end
+    return { removed = labels, text = "Usunięto: " .. said .. "." }
+end
+
+--- Mark items as bought.
+-- @return table { done, text } or nil, error
+function plugin:done(text, listRef)
+    local ok, listId = scopeId(listRef)
+    if not ok then return nil, listId end
+    local labels, said = each(text, listId, function(it) it.done = true end)
+    if not labels then return nil, said end
+    return { done = labels, text = "Kupione: " .. said .. "." }
+end
+
+--- Mark one item bought or not, by id (the dashboard)
+function plugin:setDone(id, done)
+    for _, it in ipairs(items) do
+        if it.id == tostring(id) then
+            it.done = done and true or false
+            changed(it.listId)
+            return true
+        end
+    end
+    return nil, "nie ma pozycji " .. tostring(id)
+end
+
+function plugin:removeId(id)
+    for i, it in ipairs(items) do
+        if it.id == tostring(id) then
+            table.remove(items, i)
+            changed(it.listId)
+            return true
+        end
+    end
+    return nil, "nie ma pozycji " .. tostring(id)
+end
+
+local function refill(kept)
+    clear(items)
+    for i, it in ipairs(kept) do items[i] = it end
+end
+
+--- Remove the bought items of a list, of every list without one. @return number removed
+function plugin:clearDone(listRef)
+    local ok, listId = scopeId(listRef)
+    if not ok then return nil, listId end
+    local kept, n = {}, 0
+    for _, it in ipairs(items) do
+        if it.done and (listId == nil or it.listId == listId) then n = n + 1 else kept[#kept + 1] = it end
+    end
+    if n > 0 then
+        refill(kept)
+        changed(listId)
+    end
+    return n
+end
+
+--- Empty a list. With more than one list it has to be named. @return number removed
+function plugin:clearAll(listRef)
+    if blank(listRef) and multi() then return nil, "jest kilka list: podaj, którą wyczyścić" end
+    local list, err = findList(listRef)
+    if not list then return nil, err end
+    local kept, n = {}, 0
+    for _, it in ipairs(items) do
+        if it.listId == list.id then n = n + 1 else kept[#kept + 1] = it end
+    end
+    if n > 0 then
+        refill(kept)
+        changed(list.id)
+    end
+    return n
+end
+
+--- The items, copies: { id, listId, list, label, done, qty, addedAt }. List by list, not bought
+-- first; of one list if it is named, else of all. @return table or nil, error
+function plugin:items(listRef)
+    local ok, listId = scopeId(listRef)
+    if not ok then return nil, listId end
+    local out = {}
+    for _, l in ipairs(lists) do
+        if listId == nil or l.id == listId then
+            for _, it in ipairs(items) do
+                if it.listId == l.id and not it.done then out[#out + 1] = copy(it) end
+            end
+            for _, it in ipairs(items) do
+                if it.listId == l.id and it.done then out[#out + 1] = copy(it) end
+            end
+        end
+    end
+    return out
+end
+
+--- What is left to buy: { items = { {label, qty, list} }, count, text }; of one list or of all
+function plugin:pending(listRef)
+    local ok, listId = scopeId(listRef)
+    if not ok then return nil, listId end
+    local out, groups, total = {}, {}, 0
+    for _, l in ipairs(lists) do
+        if listId == nil or l.id == listId then
+            local pend = pendingIn(l.id)
+            for _, it in ipairs(pend) do out[#out + 1] = { label = it.label, qty = it.qty, list = l.name } end
+            total = total + #pend
+            if #pend > 0 then groups[#groups + 1] = { name = l.name, items = pend } end
+        end
+    end
+    local text
+    if total == 0 then
+        if not multi() then
+            text = "Lista zakupów jest pusta."
+        elseif listId ~= nil then
+            text = "Lista „" .. listName(listId) .. "” jest pusta."
+        else
+            text = "Listy zakupów są puste."
+        end
+    elseif not multi() then
+        text = "Do kupienia (" .. total .. "): " .. names(groups[1].items) .. "."
+    elseif listId ~= nil then
+        text = "Do kupienia („" .. groups[1].name .. "”, " .. total .. "): " .. names(groups[1].items) .. "."
+    else
+        local parts = {}
+        for i, g in ipairs(groups) do parts[i] = g.name .. ": " .. names(g.items) end
+        text = "Do kupienia (" .. total .. "): " .. table.concat(parts, "; ") .. "."
+    end
+    return { items = out, count = total, text = text }
+end
+
+--- cb(items, listId) after every change: items as from plugin:items() (every list), listId the
+-- list that changed, nil when more than one did. Returns a function that unsubscribes.
+function plugin:onChange(cb)
+    if type(cb) ~= "function" then error("onChange(fn): fn is a function", 2) end
+    listeners[#listeners + 1] = cb
+    return function()
+        for i, c in ipairs(listeners) do
+            if c == cb then table.remove(listeners, i) return end
+        end
+    end
+end
+
+--- cb(ev) when something new lands on a list, from the dashboard, a voice assistant or a module:
+-- ev = { list = { id, name }, added, restored, increased (labels), text (a Polish sentence),
+-- source = "dashboard" | "action" | "module" }. Items that were already there do not count.
+-- This is how a module sends a notification (Telegram, ...): the plugin has no way to push.
+-- Returns a function that unsubscribes.
+function plugin:onAdded(cb)
+    if type(cb) ~= "function" then error("onAdded(fn): fn is a function", 2) end
+    addListeners[#addListeners + 1] = cb
+    return function()
+        for i, c in ipairs(addListeners) do
+            if c == cb then table.remove(addListeners, i) return end
+        end
+    end
+end
+
+--------------------------------------------------------------------------------
+-- The lists
+--------------------------------------------------------------------------------
+
+local scheduleRebuild   -- set below, once the dashboard code is there
+
+--- The lists: { { id, name, count (to buy), total } }, the first is the default
+function plugin:lists()
+    local out = {}
+    for i, l in ipairs(lists) do
+        out[i] = { id = l.id, name = l.name, count = #pendingIn(l.id), total = #inScope(l.id) }
+    end
+    return out
+end
+
+local function listByName(name, exceptId)
+    local k = key(name)
+    for _, l in ipairs(lists) do
+        if l.id ~= exceptId and key(l.name) == k then return l end
+    end
+end
+
+--- Create a list, e.g. one per shop. @return table { id, name, text } or nil, error
+function plugin:createList(name)
+    name = normalize(name, MAX_LIST_NAME)
+    if name == "" then return nil, "podaj nazwę listy" end
+    if #lists >= MAX_LISTS then return nil, "jest już najwięcej list, ile się da (" .. MAX_LISTS .. ")" end
+    local dup = listByName(name)
+    if dup then return nil, "lista „" .. dup.name .. "” już jest" end
+    local list = { id = tostring(ids.nextList), name = name }
+    ids.nextList = ids.nextList + 1
+    lists[#lists + 1] = list
+    changed(list.id)
+    scheduleRebuild()
+    return { id = list.id, name = list.name, text = "Utworzono listę „" .. name .. "”." }
+end
+
+--- Rename a list. @return table { id, name, text } or nil, error
+function plugin:renameList(listRef, name)
+    if blank(listRef) then return nil, "podaj nazwę listy do zmiany" end
+    local list, err = findList(listRef)
+    if not list then return nil, err end
+    name = normalize(name, MAX_LIST_NAME)
+    if name == "" then return nil, "podaj nową nazwę listy" end
+    local dup = listByName(name, list.id)
+    if dup then return nil, "lista „" .. dup.name .. "” już jest" end
+    local old = list.name
+    list.name = name
+    changed(list.id)
+    scheduleRebuild()
+    return { id = list.id, name = name, text = "Lista „" .. old .. "” nazywa się teraz „" .. name .. "”." }
+end
+
+--- Delete a list with everything on it; the last list stays. @return table { removed, items, text } or nil, error
+function plugin:deleteList(listRef)
+    if blank(listRef) then return nil, "podaj nazwę listy do usunięcia" end
+    local list, err = findList(listRef)
+    if not list then return nil, err end
+    if #lists <= 1 then return nil, "musi zostać przynajmniej jedna lista" end
+    local kept, n = {}, 0
+    for _, it in ipairs(items) do
+        if it.listId == list.id then n = n + 1 else kept[#kept + 1] = it end
+    end
+    refill(kept)
+    for i, l in ipairs(lists) do
+        if l == list then table.remove(lists, i) break end
+    end
+    changed(list.id)
+    scheduleRebuild()
+    return { removed = list.name, items = n,
+        text = "Usunięto listę „" .. list.name .. "”" .. (n > 0 and (" razem z pozycjami: " .. n) or "") .. "." }
+end
+
+--------------------------------------------------------------------------------
+-- Actions for agents and voice assistants
+--------------------------------------------------------------------------------
+
+-- plugin.json "actions" declares them (descriptions, params, confirm for clear_all, delete_list);
+-- vclu before 1.13 has no actions: the list still works from the dashboard and modules
+local function action(name, fn)
+    if type(plugin.action) == "function" then plugin:action(name, fn) end
+end
+
+local function itemParam(p)
+    if type(p) ~= "table" or type(p.item) ~= "string" or normalize(p.item) == "" then
+        return nil, "brak parametru item (nazwa produktu)"
+    end
+    return p.item
+end
+
+-- The optional "list": nil means the default list (add) or every list (the rest)
+local function listParam(p)
+    if type(p) == "table" and type(p.list) == "string" and normalize(p.list) ~= "" then return p.list end
+end
+
+local function nameParam(p, field, what)
+    if type(p) ~= "table" or type(p[field]) ~= "string" or normalize(p[field]) == "" then
+        return nil, "brak parametru " .. field .. " (" .. what .. ")"
+    end
+    return p[field]
+end
+
+action("add", function(p)
+    local item, err = itemParam(p)
+    if not item then return nil, err end
+    return addItems(item, listParam(p), "action")
+end)
+
+action("remove", function(p)
+    local item, err = itemParam(p)
+    if not item then return nil, err end
+    return plugin:remove(item, listParam(p))
+end)
+
+action("done", function(p)
+    local item, err = itemParam(p)
+    if not item then return nil, err end
+    return plugin:done(item, listParam(p))
+end)
+
+action("list", function(p)
+    return plugin:pending(listParam(p))
+end)
+
+action("clear_done", function(p)
+    local n, err = plugin:clearDone(listParam(p))
+    if not n then return nil, err end
+    return { removed = n, text = n == 0 and "Nie było kupionych produktów." or ("Usunięto kupione: " .. n .. ".") }
+end)
+
+-- "confirm": true in plugin.json: vclu runs it only once the user confirmed
+action("clear_all", function(p)
+    local n, err = plugin:clearAll(listParam(p))
+    if not n then return nil, err end
+    return { removed = n, text = "Lista zakupów wyczyszczona (" .. n .. ")." }
+end)
+
+action("lists", function()
+    local all, said = plugin:lists(), {}
+    for i, l in ipairs(all) do said[i] = l.name .. " (" .. l.count .. ")" end
+    return { lists = all, text = "Listy: " .. table.concat(said, ", ") .. "." }
+end)
+
+action("create_list", function(p)
+    local name, err = nameParam(p, "name", "nazwa nowej listy")
+    if not name then return nil, err end
+    return plugin:createList(name)
+end)
+
+action("rename_list", function(p)
+    local list, err = nameParam(p, "list", "nazwa listy")
+    if not list then return nil, err end
+    local name
+    name, err = nameParam(p, "name", "nowa nazwa listy")
+    if not name then return nil, err end
+    return plugin:renameList(list, name)
+end)
+
+-- "confirm": true in plugin.json
+action("delete_list", function(p)
+    local list, err = nameParam(p, "list", "nazwa listy")
+    if not list then return nil, err end
+    return plugin:deleteList(list)
+end)
+
+--------------------------------------------------------------------------------
+-- Dashboard: a section per list, then one to start another
+--------------------------------------------------------------------------------
+
+local function addFromDashboard(listId, text)
+    local r, err = addItems(text, listId, "dashboard")
+    if not r then return false, err end
+    if #r.added + #r.increased + #r.restored == 0 and #r.already > 0 then
+        return false, "Już na liście: " .. names(r.already)
+    end
+    return true
+end
+
+-- What a dashboard shows next to an item someone has just put on the list. The dashboard is
+-- polled, so this is the notification for whoever has it open; a phone gets one from a module (onAdded).
+local function freshNote(it)
+    if it.done then return nil end
+    local age = os.time() - (it.addedAt or 0)
+    if age < 0 or age >= FRESH_SECONDS then return nil end
+    if age < 60 then return "nowe: przed chwilą" end
+    return "nowe: " .. math.floor(age / 60) .. " min temu"
+end
+
+local function freshCount()
+    local n = 0
+    for _, it in ipairs(items) do
+        if freshNote(it) then n = n + 1 end
+    end
+    return n
+end
+
+-- The first list keeps the widget ids of 1.0.0
+local function wid(base, list)
+    if list.id == "1" then return base end
+    return base .. "_" .. list.id
+end
+
+local function sectionFor(b, list)
+    local listId = list.id
+    b:section(list.name, "cart")
+        :list(wid("items", list), "Do kupienia", function()
+            local out = {}
+            for i, it in ipairs(plugin:items(listId)) do
+                out[i] = { id = it.id, label = show(it), done = it.done, note = freshNote(it) }
+            end
+            return out
+        end, {
+            icon = "cart",
+            placeholder = "mleko, 2 chleby i masło",
+            empty = "Lista jest pusta",
+            onToggle = function(id, done) plugin:setDone(id, done) end,
+            onDelete = function(id) plugin:removeId(id) end,
+            onAdd = function(text) return addFromDashboard(listId, text) end,
+        })
+        :button(wid("clear_done", list), "Usuń kupione", "check2-all", function() plugin:clearDone(listId) end, {
+            disabled = function()
+                for _, it in ipairs(items) do
+                    if it.listId == listId and it.done then return false end
+                end
+                return true
+            end,
+        })
+        :button(wid("clear_all", list), "Wyczyść wszystko", "trash", function() plugin:clearAll(listId) end, {
+            hold = true,
+            disabled = function() return #inScope(listId) == 0 end,
+        })
+        :input(wid("rename", list), "Zmień nazwę listy", "pencil", function(text)
+            local r, err = plugin:renameList(listId, text)
+            if not r then return false, err end
+            return true
+        end, { placeholder = list.name })
+        :button(wid("delete_list", list), "Usuń listę", "x-circle", function() plugin:deleteList(listId) end, {
+            hold = true,
+            disabled = function() return #lists <= 1 end,
+        })
+end
+
+local function buildDashboard()
+    if type(plugin.dashboard) ~= "function" then
+        plugin:log("warn", "this vclu has no plugin dashboards (1.13 needed)")
+        return
+    end
+    local b = plugin:dashboard("lista"):icon("cart"):auth("session"):poll(5)
+    for _, list in ipairs(lists) do sectionFor(b, list) end
+    b:section("Nowa lista", "plus-circle")
+        :input("new_list", "Nowa lista (np. sklep)", "plus", function(text)
+            local r, err = plugin:createList(text)
+            if not r then return false, err end
+            return true
+        end, { placeholder = "Biedronka" })
+        :status("fresh", "Nowe w ostatniej godzinie", "bell", freshCount, "", { decimals = 0 })
+        :build()
+end
+
+-- Lists come and go from inside the dashboard's own callbacks: build the sections again after them
+function scheduleRebuild()
+    if rebuild.pending then return end
+    rebuild.pending = true
+    plugin:setTimeout(0, function()
+        rebuild.pending = false
+        local ok, err = pcall(buildDashboard)
+        if not ok then
+            plugin:log("warn", "dashboard not rebuilt, reload the plugin to see the lists: " .. tostring(err))
+        end
+    end)
+end
+
+plugin:onInit(function()
+    restore()
+    buildDashboard()
+    plugin:log("info", #lists .. " lists, " .. #pendingIn(nil) .. " to buy, " .. #items .. " in all")
+end)
+
+plugin:onCleanup(function()
+    clear(listeners)
+    clear(addListeners)
+    rebuild.pending = false
+end)
+
+return plugin
