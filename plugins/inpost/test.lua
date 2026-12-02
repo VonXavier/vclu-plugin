@@ -13,12 +13,14 @@ local requests = {}
 local mails = {}      -- id -> message table
 local mailCalls = { token = 0, list = 0, get = 0 }
 local tokenOk = true
+local lastForm = nil
 
 local env = harness.install({
     http = function(req)
         local url = tostring(req.url)
         if url:find("oauth2.googleapis.com/token", 1, true) then
             mailCalls.token = mailCalls.token + 1
+            lastForm = req.form
             if not tokenOk then return { status = 400, json = { error = "invalid_grant" } } end
             return { status = 200, json = { access_token = "tok", expires_in = 3600 } }
         end
@@ -241,7 +243,107 @@ local c0 = mp:count()
 subs["vclu/inpost/poczta/add"]("vclu/inpost/poczta/add", "800000000000000000000009")
 check("MQTT add tracks the parcel", mp:count() == c0 + 1)
 
+
+--------------------------------------------------------------------------------
+-- WIZARD (API 2): settings, secrets, generated module
+--------------------------------------------------------------------------------
+
+-- a fresh copy of the plugin, as the loader makes it, with the wizard's settings
+local wiz = dofile(here .. "/init.lua")
+env.secrets.clientSecret = "SECRET_X"
+env.secrets.refreshToken = "RT_Y"
+wiz._init({ interval = 900, gmail = true, clientId = "cid-w", query = "from:inpost.pl newer_than:1d", mailInterval = 120 })
+
+mails = { w1 = { snippet = "x", payload = { body = { data = b64url("numer 900000000000000000000001") } } } }
+local wp = wiz:create({ id = "kreator" })
+check("wizard: the mail poller starts without a gmail table", env.pollers["inpost_mail_kreator"] ~= nil and env.pollers["inpost_mail_kreator"].started)
+check("wizard: status interval comes from the settings", env.pollers["inpost_kreator"] ~= nil)
+env.tick("inpost_mail_kreator")
+check("wizard: the token request uses the settings and the secrets", lastForm and lastForm.client_id == "cid-w" and lastForm.client_secret == "SECRET_X" and lastForm.refresh_token == "RT_Y")
+check("wizard: the number from the mail is tracked", wp:count() == 1 and wp:list()[1].number == "900000000000000000000001")
+
+-- secrets must not be stored in the object
+local leaked = false
+local function scan(v, depth)
+    if depth > 3 then return end
+    if type(v) == "string" then
+        if v:find("SECRET_X", 1, true) or v:find("RT_Y", 1, true) then leaked = true end
+    elseif type(v) == "table" then
+        for k, x in pairs(v) do scan(k, depth + 1); scan(x, depth + 1) end
+    end
+end
+scan(wp, 0)
+check("wizard: no secret is kept in the object", leaked == false)
+
+-- missing secrets: a message, no crash
+env.secrets.refreshToken = nil
+wp._tokenValue = nil
+local _, noSecret = env.tick("inpost_mail_kreator")
+check("wizard: missing secret is reported, not thrown", noSecret and noSecret.err and tostring(noSecret.err):find("brak danych", 1, true) ~= nil)
+env.secrets.refreshToken = "RT_Y"
+
+-- gmail = false switches the mail off even when the wizard enabled it
+local nomail = wiz:create({ id = "bezpoczty", gmail = false })
+check("gmail = false: no mail poller", env.pollers["inpost_mail_bezpoczty"] == nil)
+
+-- wizard turned off: no mail poller unless a table is given
+local off = dofile(here .. "/init.lua")
+off._init({ gmail = false })
+off:create({ id = "bez" })
+check("wizard gmail off: no mail poller", env.pollers["inpost_mail_bez"] == nil)
+check("a bad gmail value is an error", not pcall(function() off:create({ id = "zly", gmail = "tak" }) end))
+
+-- MQTT permission refused: the plugin still works
+local mqttBefore = Plugin.mqttSubscribe
+function Plugin:mqttSubscribe() error('MQTT is not allowed for @vonxavier/inpost: allow "mqtt" in the plugin\'s permissions on the plugins page') end
+local okNoMqtt, noMqtt = pcall(function() return off:create({ id = "bezmqtt" }) end)
+check("MQTT not allowed does not break create()", okNoMqtt and noMqtt ~= nil)
+Plugin.mqttSubscribe = mqttBefore
+
+-- the code the wizard writes
+local cfg = { outNew = "CLU1->DOU1", outReady = " CLU1.DOU2", outDelivered = "CLU1->DOU3", outWaiting1 = "CLU1->DOU4", outWaiting2 = "", outWaiting3 = "", outWaiting4 = "" }
+local code = wiz._moduleCode(cfg, {})
+check("module code is text", type(code) == "string" and #code > 200)
+check("module code asks for the plugin by its id", code:find('Plugin.getPlugin("' .. wiz.id .. '")', 1, true) ~= nil)
+check("module code carries the paths", code:find('"CLU1->DOU1"', 1, true) ~= nil and code:find('"CLU1->DOU4"', 1, true) ~= nil)
+check("module code has no secret and no gmail data", code:find("SECRET_X", 1, true) == nil and code:find("RT_Y", 1, true) == nil and code:find("cid-w", 1, true) == nil)
+
+-- run it against stub Grenton objects
+local logs = {}
+Logger = { getShared = function() return setmetatable({}, { __index = function(_, lvl) return function(self, msg) logs[#logs + 1] = lvl .. ": " .. msg end end }) end }
+local function dout() local o = { v = 0, pulses = 0 } function o:setValue(x) self.v = x end function o:switchOn(ms) self.pulses = self.pulses + 1; self.ms = ms end return o end
+local objs = { ["CLU1.DOU1"] = dout(), ["CLU1.DOU2"] = dout(), ["CLU1.DOU3"] = dout(), ["CLU1.DOU4"] = dout() }
+_G["_"] = { get = function(self, path) local o = objs[path]; if not o then error("no such object " .. path) end; return o end }  -- not "_ =": a local _ is in scope above
+local realGet = Plugin.getPlugin
+Plugin.getPlugin = function(id) if id == wiz.id then return wiz end end
+local f, loadErr = load(code)
+check("module code compiles", f ~= nil)
+env.kv["parcels:paczki"] = nil   -- a clean tracker for the module
+env.kv["mailseen:paczki"] = nil
+answers["900000000000000000000001"] = "confirmed"
+local runOk, runErr = pcall(f)
+check("module code runs", runOk)
+local inst
+for _, i in ipairs(wiz:getInstances()) do if i:getId() == "paczki" then inst = i end end
+check("module created the 'paczki' tracker", inst ~= nil)
+inst:track("900000000000000000000001")
+check("module: new -> pulse of 1000 ms on the first output", objs["CLU1.DOU1"].pulses >= 1 and objs["CLU1.DOU1"].ms == 1000)
+answers["900000000000000000000001"] = "ready_to_pickup"
+env.tick("inpost_paczki")
+check("module: ready -> pulse on the second output, level 1 on", objs["CLU1.DOU2"].pulses == 1 and objs["CLU1.DOU4"].v == 1)
+answers["900000000000000000000001"] = "delivered"
+env.tick("inpost_paczki")
+check("module: delivered -> pulse on the third output, level 1 off", objs["CLU1.DOU3"].pulses == 1 and objs["CLU1.DOU4"].v == 0)
+
+-- plugin missing: a log line, no crash
+Plugin.getPlugin = function() return nil end
+local before = #logs
+check("module code survives a missing plugin", pcall(load(code)))
+check("module code says the plugin is not loaded", #logs > before and logs[#logs]:find("nie jest wczytany", 1, true) ~= nil)
+Plugin.getPlugin = realGet
+
 plugin._cleanup()
+wiz._cleanup()
 check("cleanup stops pollers", env.pollers["inpost_paczki"].started == false and env.pollers["inpost_mail_poczta"].started == false)
 
 os.exit(harness.report())
