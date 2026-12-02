@@ -6,8 +6,8 @@ Plugin pilnuje Twoich paczek InPost i daje znać Grentonowi, gdy:
 - paczka jest **gotowa do odbioru** w paczkomacie,
 - paczka została **odebrana**.
 
-Instrukcja jest dla osoby, która nie zna Lua. Kod trzeba tylko **wkleić** i w kilku
-miejscach **wpisać własne dane**. Wszystko, co wpisujesz, oznaczone jest `WKLEJ_...`.
+Instrukcja jest dla osoby, która nie zna Lua. Wszystko ustawiasz **klikając w panelu vCLU**
+(kreator pluginu). Nie musisz pisać ani wklejać kodu.
 
 ## 1. Co plugin robi, a czego nie
 
@@ -21,7 +21,7 @@ miejscach **wpisać własne dane**. Wszystko, co wpisujesz, oznaczone jest `WKLE
 - Plugin potrzebuje maila z numerem przesyłki. InPost nie udostępnia publicznie listy
   paczek wysłanych na Twój numer telefonu.
 - Plugin **nie zmienia sam żadnych obiektów vCLU** (to celowe zabezpieczenie vCLU).
-  Sygnały do Grentona wysyła krótki moduł, który wkleisz w kroku 7.
+  Sygnały do Grentona wysyła krótki moduł, który **pisze za Ciebie kreator** (krok 5).
 - **Liczba paczek nie trafi do Grentona jako liczba.** Wirtualny moduł DOUT8T ma tylko
   wejście analogowe, którego wartości vCLU nie ustawia z kodu. Zamiast liczby dostajesz
   cztery "poziomy": wyjście ON, gdy czeka co najmniej 1, 2, 3 albo 4 paczki.
@@ -29,7 +29,8 @@ miejscach **wpisać własne dane**. Wszystko, co wpisujesz, oznaczone jest `WKLE
 
 ## 2. Co będzie potrzebne
 
-- Działający vCLU i dostęp do jego panelu WWW (adres `http://<adres-vclu>:8080`).
+- Działający vCLU w wersji **1.13 lub nowszej** (plugin korzysta z kreatora i uprawnień
+  pluginów) i dostęp do jego panelu WWW (adres `http://<adres-vclu>:8080`).
 - Konto Gmail, na które przychodzą powiadomienia InPost.
 - Do Grentona: vCLU skonfigurowany jako **CLU** (z modułami) oraz komputer z
   Grenton Object Managerem w tej samej sieci lokalnej co vCLU.
@@ -39,11 +40,21 @@ miejscach **wpisać własne dane**. Wszystko, co wpisujesz, oznaczone jest `WKLE
 1. W panelu vCLU wejdź w **Plugins**.
 2. W sekcji **Repositories** sprawdź, czy jest repozytorium z tym pluginem. Jeśli nie,
    dodaj je (nazwa i adres URL): [`https://github.com/VonXavier/vclu-plugin`](https://github.com/VonXavier/vclu-plugin).
-3. W zakładce **Available** znajdź **InPost Paczki** (`@vonxavier/inpost`) i kliknij **Install**.
-4. Panel przełączy się na **Installed**. Plugin ma tam zielony znaczek **enabled**.
-   Osobne "Enable" nie jest potrzebne.
+3. W zakładce **Available** znajdź **InPost Paczki** i kliknij **Install**.
+4. Okno instalacji pokaże, do czego plugin sięga: **internet** (tylko trzy adresy: API InPost,
+   `oauth2.googleapis.com` i `gmail.googleapis.com`) oraz **MQTT** (tylko temat `vclu/inpost/#`,
+   do ręcznego dodawania numerów). Zatwierdź.
+5. Plugin pojawi się w **Installed**. Śledzenie paczek ruszy dopiero po przejściu kreatora (krok 5).
 
-Samo zainstalowanie nie uruchamia jeszcze śledzenia paczek. To zrobi moduł z kroku 5.
+### Aktualizacja z wersji 0.1.x
+
+1. W **Plugins → Installed** zaktualizuj plugin (albo odinstaluj i zainstaluj ponownie).
+   Jeśli karta pluginu pokazuje **czeka na zgodę**, kliknij **Zezwól**.
+2. W **Editor** usuń (albo zmień nazwę) stary moduł `modules/inpost.lua`. Gdyby został, obok
+   modułu z kreatora działałby drugi i impulsy dla Grentona wysyłałyby się podwójnie.
+3. Przejdź kreator (krok 5). Dane Google wpisz w nim od nowa. Kreator trzyma je w bezpiecznym
+   miejscu, a nie w pliku z kodem.
+4. W **Editor** kliknij **Reload Lua Runtime**.
 
 ## 4. Dane z Google (Gmail)
 
@@ -114,166 +125,80 @@ usuń zgodę dla swojej aplikacji i powtórz kroki 5 i 6.
 
 Masz teraz trzy wartości. **Nie wysyłaj ich nikomu i nie umieszczaj ich w GitHubie.**
 
-## 5. Gdzie w vCLU wpisać dane z Google
+## 5. Kreator w vCLU
 
-Dane wpisujesz w module (pliku z kodem) w edytorze vCLU. Przygotuj kod z kroku 5.2
-z już wklejonymi danymi Google. Ścieżki Grentona (`WKLEJ_SCIEZKE_...`) uzupełnisz w kroku 7.
+Dane z Google i wyjścia Grentona wpisujesz w kreatorze, a vCLU samo zapisuje potrzebny moduł.
+Nie musisz tworzyć żadnego pliku ani wklejać kodu.
 
-### 5.1 Utwórz plik modułu
+### 5.1 Otwórz kreator
 
-1. W panelu vCLU otwórz **Editor**.
-2. W drzewie plików po lewej wejdź do katalogu **modules**.
-3. Kliknij **New File**, wpisz `inpost.lua` i potwierdź (**Create**).
-   Plik ma leżeć bezpośrednio w katalogu `modules`, nie w podkatalogu.
-4. Otwórz ten plik. Powinien być pusty.
+W panelu vCLU wejdź w **Plugins**, znajdź **InPost Paczki** na liście **Installed** i kliknij **Konfiguruj**.
 
-vCLU wczytuje automatycznie każdy plik `.lua` z katalogu `modules`. Nie trzeba
-nigdzie dopisywać jego nazwy.
+### 5.2 Krok „Ustawienia"
 
-### 5.2 Wklej kod
+| Pole | Co wpisać |
+|---|---|
+| Szukaj numerów paczek w Gmailu | Zostaw włączone |
+| Google: Client ID | Z kroku 4.4 (kończy się na `.apps.googleusercontent.com`) |
+| Google: Client secret | Z kroku 4.4 (pole ukryte) |
+| Google: Refresh token | Z kroku 4.5, `refresh_token` (nie `access_token`; pole ukryte) |
+| Które maile przeszukiwać | Zostaw domyślne, chyba że chcesz zmienić (krok 5.6) |
+| Sprawdzaj pocztę co | Domyślnie 300 s |
+| Sprawdzaj status paczek co | Domyślnie 600 s |
+| Wyjścia DOUT (7 pól) | Ścieżki wyjść Grentona z kroku 7.4. Możesz zostawić puste i wrócić po kroku 7 |
 
-Wklej cały poniższy kod do `modules/inpost.lua`. Zamień **tylko trzy teksty**
-w sekcji `GMAIL` (zostaw cudzysłowy), czyli `WKLEJ_CLIENT_ID`, `WKLEJ_CLIENT_SECRET`
-i `WKLEJ_REFRESH_TOKEN`.
+Tokeny (`Client secret`, `Refresh token`) vCLU przechowuje osobno, w pliku ustawień
+pluginu, a nie w pliku z kodem. Panel po zapisie nie pokazuje ich wartości, tylko to, że są ustawione.
 
-```lua
--- modules/inpost.lua
--- InPost: Gmail -> sledzenie paczek -> sygnaly dla Grentona
+Kliknij **Dalej**. Kreator nie pozwoli przejść dalej, dopóki wymagane pola są puste lub błędne.
 
--- 1) TU WKLEJ DANE Z GOOGLE (zostaw cudzyslowy)
-local GMAIL = {
-    clientId     = "WKLEJ_CLIENT_ID",
-    clientSecret = "WKLEJ_CLIENT_SECRET",
-    refreshToken = "WKLEJ_REFRESH_TOKEN",
-}
+### 5.3 Krok „Kod modułu"
 
--- 2) TU WKLEJ SCIEZKI OBIEKTOW DOUT Z "Debug -> Registry"
---    (kolumna Path, np. CLU000000000.DOU0000). Nieuzywane zostaw jako "".
-local SCIEZKI = {
-    nowa      = "WKLEJ_SCIEZKE_DOUT_1",  -- impuls: nowa paczka
-    gotowa    = "WKLEJ_SCIEZKE_DOUT_2",  -- impuls: paczka czeka w paczkomacie
-    doreczona = "WKLEJ_SCIEZKE_DOUT_3",  -- impuls: paczka odebrana
-    czeka1    = "WKLEJ_SCIEZKE_DOUT_4",  -- stan ON: czeka co najmniej 1 paczka
-    czeka2    = "",                      -- stan ON: czekaja co najmniej 2
-    czeka3    = "",                      -- stan ON: czekaja co najmniej 3
-    czeka4    = "",                      -- stan ON: czekaja co najmniej 4
-}
+Kreator pokazuje kod, który zapisze (różnicę względem obecnego pliku). Nie musisz go czytać ani zmieniać.
+Kliknij **Zapisz**. vCLU zapisze go do pliku `modules/plugins/vonxavier__inpost.lua`
+i sam włączy go przy starcie. Nie dopisuj nic do `modules/init.lua`.
 
--- Dalej nic nie zmieniaj.
+### 5.4 Uruchom i sprawdź
 
-local IMPULS_MS = 1000  -- dlugosc impulsu (1 s)
+1. Otwórz **Editor** i kliknij żółty przycisk **Reload Lua Runtime**.
+2. W zakładce **Lua Logs** powinien pojawić się wpis `[InPost] uruchomiono`.
 
-local function log(poziom, tekst)
-    Logger:getShared()[poziom](Logger:getShared(), "[InPost] " .. tekst)
-end
+Dopóki pola wyjść DOUT są puste, w logu nie będzie ostrzeżeń, a sygnały dla Grentona po prostu
+nie są wysyłane. Samo śledzenie paczek już działa.
 
--- Start z 5-sekundowym opoznieniem: plugin na pewno bedzie juz wczytany.
-EventBus:getShared():setTimeout(function()
-    local inpost = Plugin.getPlugin("@vonxavier/inpost")
-    if not inpost then
-        log("warn", "plugin @vonxavier/inpost nie jest wczytany (Plugins -> Installed, ma byc enabled)")
-        return
-    end
+Jeśli w logu jest `[InPost] plugin ... nie jest wczytany`, sprawdź w **Plugins → Installed**, czy plugin ma
+znaczek **enabled** i nie czeka na zgodę.
 
-    local paczki = inpost:create({ id = "paczki", gmail = GMAIL })
+### 5.5 Jak to sprawdzić na prawdziwej paczce
 
-    -- Test bez czekania na maila: odkomentuj, wpisz 24-cyfrowy numer
-    -- starej paczki, zapisz i przeladuj. Po tescie usun te linie.
-    -- paczki:track("TU_NUMER_24_CYFRY")
+Numery z maili plugin znajduje sam. Żeby sprawdzić go od razu:
 
-    local function obiekt(nazwa)
-        local sciezka = SCIEZKI[nazwa]
-        if sciezka == nil or sciezka == "" then return nil end
-        sciezka = sciezka:gsub("%s", ""):gsub("%-%>", ".")  -- zapis z OM "CLU->DOU" na "CLU.DOU"
-        local ok, o = pcall(function() return _:get(sciezka) end)
-        if not ok or o == nil then
-            log("warn", "nie znaleziono obiektu " .. sciezka .. " (" .. nazwa .. "), sprawdz w Debug -> Registry")
-            return nil
-        end
-        return o
-    end
+1. W **Editor** otwórz `modules/plugins/vonxavier__inpost.lua`.
+2. Pod linią `local paczki = inpost:create({ id = "paczki" })` dopisz:
+   `paczki:track("TU_NUMER_24_CYFRY")` i wpisz numer starej, już odebranej paczki z maila od InPost.
+3. **Save** i **Reload Lua Runtime**.
+4. W **Lua Logs** zobaczysz `[InPost] nowa paczka ...`.
+5. Po teście usuń tę linię. Ręczna zmiana pliku jest bezpieczna: kreator przy następnym uruchomieniu
+   pokaże różnicę i niczego nie nadpisze bez Twojej zgody.
 
-    local nowa, gotowa, doreczona = obiekt("nowa"), obiekt("gotowa"), obiekt("doreczona")
-    local poziomy = { obiekt("czeka1"), obiekt("czeka2"), obiekt("czeka3"), obiekt("czeka4") }
-
-    local function impuls(o)
-        if o then o:switchOn(IMPULS_MS) end
-    end
-
-    local function odswiez()
-        local n = paczki:readyCount()
-        for i = 1, 4 do
-            if poziomy[i] then poziomy[i]:setValue(n >= i and 1 or 0) end
-        end
-    end
-
-    paczki:on("new", function(p)
-        log("info", "nowa paczka " .. p.number .. ": " .. p.label)
-        impuls(nowa)
-    end)
-    paczki:on("ready", function(p)
-        log("info", "paczka " .. p.number .. " czeka na odbior")
-        impuls(gotowa)
-        odswiez()
-    end)
-    paczki:on("delivered", function(p)
-        log("info", "paczka " .. p.number .. " odebrana")
-        impuls(doreczona)
-        odswiez()
-    end)
-    paczki:on("status", function() odswiez() end)
-
-    odswiez()  -- stan po restarcie
-    log("info", "uruchomiono")
-end, 5000)
-```
-
-Kliknij **Save** (albo Ctrl+S).
-
-### 5.3 Uruchom i sprawdź
-
-1. Kliknij żółty przycisk **Reload Lua Runtime**. Przeładowanie wczytuje na nowo
-   wtyczki i moduły, więc po każdej zmianie w pliku używaj tego przycisku.
-2. Poczekaj około 5 sekund. Moduł celowo startuje z opóźnieniem, żeby plugin
-   na pewno był już wczytany.
-3. Otwórz zakładkę **Lua Logs** pod edytorem. Powinien pojawić się wpis
-   `[InPost] uruchomiono`.
-
-Jeśli w logu jest `[InPost] plugin @vonxavier/inpost nie jest wczytany`, wróć do kroku 3
-i sprawdź, czy plugin jest na liście **Installed** ze znaczkiem **enabled**.
-
-Dopóki w sekcji `SCIEZKI` stoją teksty `WKLEJ_...`, w logu pojawią się ostrzeżenia
-`nie znaleziono obiektu`. To normalne przed krokiem 7. Samo śledzenie paczek już działa.
-
-### 5.4 Jak to sprawdzić na prawdziwej paczce
-
-1. W module odkomentuj linię `-- paczki:track("TU_NUMER_24_CYFRY")` (usuń `--`) i wpisz
-   numer starej, już odebranej paczki z maila od InPost.
-2. **Save** i **Reload Lua Runtime**.
-3. W **Lua Logs** zobaczysz `[InPost] nowa paczka ...` i po chwili `... odebrana`.
-4. Po teście usuń tę linię albo wstaw z powrotem `--`.
-
-### 5.5 Jak plugin wybiera maile
+### 5.6 Jak plugin wybiera maile
 
 Domyślnie czyta maile od `inpost.pl` z ostatnich 3 dni, co 5 minut. Jeśli numer
-przesyłki przychodzi z maili sklepu, dopisz w sekcji `GMAIL` linię:
-
-```lua
-    query = "from:(inpost.pl OR sklep.pl) newer_than:3d",
-```
-
-Zamiast `sklep.pl` wpisz domenę sklepu. Plugin szuka dowolnego 24-cyfrowego ciągu
-w treści maila, więc jeśli trafi się inny 24-cyfrowy ciąg, też go potraktuje jako paczkę.
+przesyłki przychodzi z maili sklepu, zmień w kreatorze pole **Które maile przeszukiwać**, np. na
+`from:(inpost.pl OR sklep.pl) newer_than:3d` (zamiast `sklep.pl` wpisz domenę sklepu).
+Plugin szuka dowolnego 24-cyfrowego ciągu w treści maila, więc jeśli trafi się inny 24-cyfrowy ciąg,
+też go potraktuje jako paczkę.
 
 Przy pierwszym uruchomieniu plugin zobaczy też maile o paczkach z ostatnich 3 dni,
 w tym już odebranych. Dostaniesz wtedy "nową paczkę" i od razu "odebraną". Żeby tego
-uniknąć, wpisz w `query` krótszy okres, np. `newer_than:1d`.
+uniknąć, wpisz krótszy okres, np. `newer_than:1d`.
 
 ## 6. Dane Google są wrażliwe
 
-Plik `modules/inpost.lua` zawiera dane dostępowe do Twojej poczty (tylko do odczytu).
-Kopie zapasowe vCLU (zakładka **Backup**) obejmują ten plik, więc nie udostępniaj ich
-innym. Dostęp możesz w każdej chwili cofnąć na [stronie uprawnień konta Google](https://myaccount.google.com/permissions).
+Dane dostępowe do Twojej poczty (tylko do odczytu) są zapisane w osobnym pliku ustawień pluginu
+w katalogu danych vCLU, nie w kodzie modułu i nie w `.vclu.json`. Mimo to kopie zapasowe vCLU
+(zakładka **Backup**) mogą zawierać pliki danych, więc nie udostępniaj ich innym.
+Dostęp możesz w każdej chwili cofnąć na [stronie uprawnień konta Google](https://myaccount.google.com/permissions).
 
 ## 7. Przekazanie danych do Grentona, krok po kroku
 
@@ -318,7 +243,7 @@ Masz 4 wolne? Pomiń 7.2 i 7.3 i przejdź do 7.4. W kroku 8 sprawdzisz, czy Obje
 4. Sprawdź, że nowe wyjścia DOUT widać w projekcie.
 5. Zapisz projekt i wyślij konfigurację do kontrolera.
 6. **Nie edytuj ręcznie plików `om.lua` ani `user.lua`.** Object Manager zapisuje je od nowa
-   przy każdej synchronizacji. Własny kod trzymaj w `modules/`, tak jak w kroku 5.
+   przy każdej synchronizacji. Moduł pluginu zapisuje kreator (krok 5), więc niczego tam nie zmieniaj ręcznie.
 
 Dokładne nazwy przycisków zależą od wersji Object Managera.
 
@@ -330,24 +255,23 @@ Dokładne nazwy przycisków zależą od wersji Object Managera.
 4. W vCLU ścieżka ma kropkę: `CLU123456789.DOU0123`. Object Manager zapisuje ją ze strzałką
    (`CLU123456789->DOU0123`). Moduł sam zamienia strzałkę na kropkę, więc zadziała każdy zapis.
 
-### 7.5 Wpisz ścieżki do modułu
+### 7.5 Wpisz ścieżki w kreatorze
 
-1. W **Editor** otwórz `modules/inpost.lua`.
-2. W sekcji `SCIEZKI` zamień teksty w cudzysłowach:
-   - `WKLEJ_SCIEZKE_DOUT_1` → ścieżka wyjścia 1 (nowa paczka),
-   - `WKLEJ_SCIEZKE_DOUT_2` → wyjście 2 (czeka w paczkomacie),
-   - `WKLEJ_SCIEZKE_DOUT_3` → wyjście 3 (odebrana),
-   - `WKLEJ_SCIEZKE_DOUT_4` → wyjście 4 (stan: czeka co najmniej 1).
-3. Dla poziomów 2, 3 i 4 wpisz ścieżki kolejnych wolnych wyjść w `czeka2`, `czeka3`, `czeka4`.
-   Nieużywane zostaw jako `""`.
-4. **Save** i **Reload Lua Runtime**.
+1. **Plugins → InPost Paczki → Konfiguruj**.
+2. W kroku „Ustawienia" wpisz ścieżki w polach wyjść DOUT:
+   - **nowa paczka (impuls)** → wyjście 1,
+   - **paczka czeka w paczkomacie (impuls)** → wyjście 2,
+   - **paczka odebrana (impuls)** → wyjście 3,
+   - **czeka co najmniej 1 paczka (stan)** → wyjście 4.
+3. Dla poziomów 2, 3 i 4 wpisz ścieżki kolejnych wolnych wyjść. Nieużywane zostaw puste.
+4. Kliknij **Dalej**, w kroku „Kod modułu" **Zapisz**, potem w **Editor** **Reload Lua Runtime**.
 5. W **Lua Logs** nie powinno być ostrzeżeń `nie znaleziono obiektu`. Jeśli są, sprawdź
-   ścieżkę w tym wpisie: musi być identyczna jak w **Debug → Registry**.
+   ścieżkę: musi być taka jak w **Debug → Registry**.
 
 ### 7.6 Sprawdź działanie
 
-1. Zrób test z 5.4 (stary numer paczki).
-2. Wyjście 1 da impuls 1 s ("nowa paczka"), a po chwili wyjście 3 ("odebrana").
+1. Zrób test z 5.5 (stary numer paczki).
+2. Pierwsze wyjście da impuls 1 s ("nowa paczka"), a po chwili trzecie ("odebrana").
 3. Obserwuj te wyjścia w **Debug → Registry** (wartość zmienia się 0 → 1 → 0) albo
    w Object Managerze po podłączeniu automatyki z kroku 8.
 
@@ -369,31 +293,42 @@ Dla każdego wyjścia DOUT, które podłączyłeś w kroku 7.5, możesz w OM dod
 | Wiadomość o nowej paczce | 1 | OnSwitchOn | komunikat na panelu, sygnał, światło |
 | Paczka czeka w paczkomacie | 2 | OnSwitchOn | komunikat "Paczka czeka w paczkomacie" |
 | Paczka odebrana | 3 | OnSwitchOn | wyłączenie sygnalizacji |
-| Są paczki do odbioru | 4 | OnSwitchOn / OnSwitchOff | wskaźnik na panelu włączony/wyłączony |
-| Dwie lub więcej paczek | 5 | OnSwitchOn | inny komunikat |
+| Są paczki do odbioru | 4 | OnValueChange | gdy Value = 1: wskaźnik włączony, gdy Value = 0: wyłączony |
+| Dwie lub więcej paczek | 5 | OnValueChange | gdy Value = 1: inny komunikat |
 
-Wyjścia 1 do 3 działają jak impulsy: włączają się na 1 sekundę i same wyłączają, więc
-reaguj na **włączenie**, a nie na stan.
+**Które zdarzenie wybrać:**
+
+- **Wyjścia 1 do 3 (impulsy): OnSwitchOn.** Zdarzenie wywołuje się przy każdym impulsie,
+  także gdy kilka paczek pojawi się jednocześnie.
+- **Wyjścia 4 do 7 (stany): OnValueChange.** Plugin ustawia im wartość 0 lub 1, a to wywołuje
+  tylko OnValueChange (OnSwitchOn i OnSwitchOff się nie wywołają). W akcji sprawdź
+  wartość wyjścia: 1 = paczki czekają, 0 = brak.
 
 ## 9. Co robić, gdy coś nie działa
 
 | Objaw | Co sprawdzić |
 |---|---|
-| W logu: `plugin ... nie jest wczytany` | **Plugins → Installed**: czy jest **InPost Paczki** ze znaczkiem **enabled**. Po instalacji kliknij **Reload Lua Runtime**. |
-| Brak wpisu `[InPost] uruchomiono` | Czy plik nazywa się dokładnie `inpost.lua` i leży bezpośrednio w `modules` (nie w podkatalogu), czy zapisałeś go i kliknąłeś **Reload Lua Runtime**. Poczekaj 5 sekund. |
+| Plugin nie działa po restarcie vCLU | W **Plugins → Installed** sprawdź znaczek **enabled** i brak **czeka na zgodę**. Plugin z kreatorem nie startuje, dopóki nie przejdziesz kreatora do końca i nie klikniesz **Zapisz**. Jeśli problem wraca, wklej wpisy z logu z czasu startu (szukaj `PLUGINS` i `inpost`). |
+| Karta pluginu: **czeka na zgodę** | Kliknij **Zezwól**. Aktualizacja doda uprawnienia (internet, MQTT), których poprzednia wersja nie deklarowała. |
+| W logu: `MQTT is not allowed ... allow "mqtt"` | Kliknij **Zezwól** na karcie pluginu. Bez MQTT plugin działa, tylko nie przyjmuje numerów ręcznie. |
+| `gmail: brak danych Google` | W kreatorze uzupełnij **Client ID**, **Client secret** i **Refresh token** i zapisz. |
+| Impulsy wysyłają się podwójnie | Został stary moduł `modules/inpost.lua`. Usuń go (patrz „Aktualizacja z wersji 0.1.x"). |
+| Brak wpisu `[InPost] uruchomiono` | Czy w **Editor** jest plik `modules/plugins/vonxavier__inpost.lua` (kreator zapisuje go po **Zapisz** w kroku „Kod modułu") i czy kliknąłeś **Reload Lua Runtime**. |
 | `nie znaleziono obiektu` | Ścieżka różni się od tej w **Debug → Registry**, albo moduł DOUT8T nie został jeszcze dodany lub wysłany do OM. |
-| Błąd `gmail token: invalid_grant` | Refresh token wygasł lub został cofnięty. Sprawdź tryb **In production** (krok 4.3) i wygeneruj token od nowa (4.5). |
+| Błąd `gmail token: invalid_grant` | Refresh token wygasł lub został cofnięty. Sprawdź tryb **In production** (krok 4.3) i wygeneruj token od nowa (4.5) i wpisz go w kreatorze. |
 | Google: `Błąd 403: access_denied` ("aplikacja nie przeszła weryfikacji") | Aplikacja jest w trybie **Testing**, a konto, którym się logujesz, nie jest na liście **Test users**. Najprościej: w [**Audience**](https://console.cloud.google.com/auth/audience) kliknij **Publish app** (tryb **In production**) i potwierdź. Przy logowaniu wybierz **Advanced → Go to ... (unsafe)**. Alternatywa: dodaj dokładnie ten adres Gmail do **Test users**, ale token wygaśnie po 7 dniach. |
 | Google: `Błąd 400: redirect_uri_mismatch` w OAuth Playground | Klient musi być typu **Web application** z adresem `https://developers.google.com/oauthplayground` w **Authorized redirect URIs** (krok 4.4). Po poprawce odczekaj kilka minut. |
 | Błąd `gmail token: invalid_client` | `clientId` lub `clientSecret` wpisane z błędem (np. dodatkowa spacja). |
-| W logu: `registry overflow` przy czytaniu maili | Błąd starszej wersji pluginu (0.1.0). Zaktualizuj plugin do 0.1.1 lub nowszej (Plugins → Installed → Update, albo odinstaluj i zainstaluj ponownie) i kliknij **Reload Lua Runtime**. |
-| Plugin nie znajduje paczek z maili | Zmień `query` (5.5): sprawdź nadawcę maili InPost w swojej skrzynce. |
+| W logu: `registry overflow` przy czytaniu maili | Błąd wersji 0.1.0. Zaktualizuj plugin do 0.2.0 lub nowszej i kliknij **Reload Lua Runtime**. |
+| Plugin nie znajduje paczek z maili | Zmień pole **Które maile przeszukiwać** (5.6): sprawdź nadawcę maili InPost w swojej skrzynce. |
 | Impulsy działają w vCLU, ale OM nic nie robi | Zapisz projekt OM i wyślij go ponownie do kontrolera. Sprawdź, czy zdarzenie jest przypisane do właściwego wyjścia. |
 | vCLU nie widać w Object Managerze | Ta sama sieć, UDP 1234 odblokowany, brak osobnych VLAN-ów. |
 
 ## 10. Zaawansowane (opcjonalnie)
 
+- **Ręczne dane Google w kodzie** (jak w wersji 0.1.x): w module możesz wywołać
+  `inpost:create({ id = "paczki", gmail = { clientId = "...", clientSecret = "...", refreshToken = "..." } })`.
+  Pominięcie `gmail` używa ustawień z kreatora, a `gmail = false` wyłącza pocztę.
 - Numer paczki możesz dodać ręcznie, publikując go na wbudowanym brokerze MQTT vCLU
   w temacie `vclu/inpost/paczki/add` (treść to sam numer).
-- Co ile sekund sprawdzany jest status paczek: `interval` w `inpost:create({...})` (domyślnie 600,
-  minimum 60). Częstotliwość czytania Gmaila: `interval` w sekcji `GMAIL` (domyślnie 300).
+- Moduł z kreatora możesz edytować ręcznie. Przy następnym uruchomieniu kreatora zobaczysz różnicę.
