@@ -1,27 +1,17 @@
 --[[
-    InPost Plugin dla vCLU
+    InPost Plugin dla vCLU (API 2)
 
-    Fabryka obiektów śledzących paczki InPost przez publiczne API śledzenia
-    (ShipX, bez logowania i bez klucza). Plugin tylko pilnuje paczek i wywołuje
-    zdarzenia. Co z nimi zrobić (panel Grentona, alarm, push), decyduje Twój moduł.
+    Fabryka obiektow sledzacych paczki InPost przez publiczne API sledzenia
+    (ShipX, bez logowania i bez klucza). Numery paczek moga przychodzic z Gmaila.
+    Plugin tylko pilnuje paczek i wywoluje zdarzenia; sygnaly dla Grentona
+    (wyjscia DOUT) wysyla modul, ktory pisze kreator (Plugins -> Konfiguruj).
 
-    Użycie:
+    Recznie:
         local inpost = Plugin.getPlugin("@vonxavier/inpost")
+        local paczki = inpost:create({ id = "paczki" })   -- Gmail z ustawien kreatora
 
-        local paczki = inpost:create({
-            id = "paczki",
-            numbers = { "520000000000000000000000" },
-        })
-
-        -- Wtyczka niczego nie ustawia sama (nie zmienia obiektów vCLU).
-        -- Wskaźnik robisz w swoim module:
-        local czeka = VirtualNumber:new("paczki_czeka")
-        local function odswiez() czeka:setValue(paczki:readyCount()) end
-        paczki:on("ready", odswiez)
-        paczki:on("delivered", odswiez)
-        odswiez()   -- stan z KV jest od razu po create(), przed on()
-
-        paczki:track("520000000000000000000001")   -- kolejną dodasz w locie
+        paczki:on("ready", function(p) print("Paczka czeka: " .. p.number) end)
+        paczki:track("520000000000000000000001")           -- recznie dodany numer
 ]]
 
 --------------------------------------------------------------------------------
@@ -30,9 +20,22 @@
 
 local plugin = Plugin:new("inpost", {
     name = "InPost Paczki",
-    version = "0.1.2",
+    version = "0.2.0",
     description = "Factory for InPost parcel tracking"
 })
+-- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
+if type(plugin.has) ~= "function" then
+    error("@vonxavier/inpost needs vclu 1.13 or newer", 0)
+end
+
+-- Ustawienia z kreatora (sekrety: tylko przez plugin:secret, w zmiennej lokalnej).
+local settings = {
+    interval = 600,
+    gmail = false,
+    clientId = "",
+    query = "from:inpost.pl newer_than:3d",
+    mailInterval = 300
+}
 
 local API = "https://api-shipx-pl.easypack24.net/v1/tracking/"
 
@@ -151,16 +154,16 @@ local function cleanNumber(n)
     return n
 end
 
-function Parcels:new(options)
+function Parcels:new(options, mail)
     local obj = {
         _id = options.id or "inpost",
-        _interval = options.interval or 600,
+        _interval = options.interval or settings.interval,
         _parcels = {},     -- numer -> { status, machine }
         _order = {},       -- numery w kolejności dodania
         _handlers = { new = {}, status = {}, ready = {}, delivered = {} },
         _lastError = nil,
         _poller = nil,
-        _mail = options.gmail,
+        _mail = mail,
         _mailPoller = nil,
         _mailSeen = {},    -- id maila -> true
         _mailSeenOrder = {},
@@ -185,9 +188,15 @@ function Parcels:new(options)
     end
 
     -- Numer można też podać z zewnątrz przez MQTT (wbudowany broker vCLU).
-    plugin:mqttSubscribe("vclu/inpost/" .. obj._id .. "/add", function(topic, payload)
-        obj:track(payload)
+    -- Wymaga zgody "mqtt" w oknie pluginu; bez niej plugin dziala dalej.
+    local okMqtt, errMqtt = pcall(function()
+        plugin:mqttSubscribe("vclu/inpost/" .. obj._id .. "/add", function(topic, payload)
+            obj:track(payload)
+        end)
     end)
+    if not okMqtt then
+        plugin:log("warn", "InPost: MQTT add topic unavailable: " .. tostring(errMqtt))
+    end
     return obj
 end
 
@@ -417,13 +426,27 @@ function Parcels:_mailToken(cb)
         return
     end
     local m = self._mail
+    -- Sekrety kreatora trafiaja tylko do zmiennych lokalnych (nie do pol obiektu).
+    local clientId, clientSecret, refreshToken
+    if m._wizard then
+        clientId = settings.clientId
+        clientSecret = plugin:secret("clientSecret")
+        refreshToken = plugin:secret("refreshToken")
+    else
+        clientId, clientSecret, refreshToken = m.clientId, m.clientSecret, m.refreshToken
+    end
+    if not clientId or clientId == "" or not clientSecret or clientSecret == ""
+        or not refreshToken or refreshToken == "" then
+        cb(nil, "gmail: brak danych Google (uzupelnij je w kreatorze pluginu)")
+        return
+    end
     plugin:httpRequest({
         url = "https://oauth2.googleapis.com/token",
         method = "POST",
         form = {
-            client_id = m.clientId,
-            client_secret = m.clientSecret,
-            refresh_token = m.refreshToken,
+            client_id = clientId,
+            client_secret = clientSecret,
+            refresh_token = refreshToken,
             grant_type = "refresh_token"
         },
         timeout = 10000,
@@ -578,7 +601,13 @@ end
 
 local instances = {}
 
-plugin:onInit(function(config)
+plugin:onInit(function(cfg)
+    cfg = cfg or {}
+    settings.interval = plugin:coerceNumber(cfg.interval, 600)
+    settings.gmail = cfg.gmail == true
+    settings.clientId = plugin:coerceString(cfg.clientId, "")
+    settings.query = plugin:coerceString(cfg.query, "from:inpost.pl newer_than:3d")
+    settings.mailInterval = plugin:coerceNumber(cfg.mailInterval, 300)
     plugin:log("info", "InPost factory ready")
 end)
 
@@ -590,6 +619,7 @@ end)
 
 --- Create a parcel tracker
 -- @param options table { id, numbers, interval, polling, gmail }
+-- gmail: omitted = settings from the wizard, false = no mail, table = by hand
 -- @return Parcels
 function plugin:create(options)
     options = options or {}
@@ -602,9 +632,17 @@ function plugin:create(options)
     if options.numbers ~= nil and type(options.numbers) ~= "table" then
         error("inpost:create: numbers must be a list")
     end
-    if options.gmail ~= nil then
-        local g = options.gmail
-        if type(g) ~= "table" then error("inpost:create: gmail must be a table") end
+    -- gmail: brak = z ustawien kreatora (jesli wlaczone), false = bez poczty,
+    -- tabela = dane podane recznie w kodzie (jak w wersji 0.1.x)
+    local mail
+    local g = options.gmail
+    if g == nil or g == true then
+        if settings.gmail then
+            mail = { _wizard = true, query = settings.query, interval = settings.mailInterval }
+        end
+    elseif g == false then
+        mail = nil
+    elseif type(g) == "table" then
         for _, k in ipairs({ "clientId", "clientSecret", "refreshToken" }) do
             if type(g[k]) ~= "string" or g[k] == "" then
                 error("inpost:create: gmail." .. k .. " is required")
@@ -613,6 +651,9 @@ function plugin:create(options)
         if g.interval ~= nil and (type(g.interval) ~= "number" or g.interval < 60) then
             error("inpost:create: gmail.interval must be a number of seconds, 60 or more")
         end
+        mail = g
+    else
+        error("inpost:create: gmail must be a table, true or false")
     end
     local id = options.id or "inpost"
     for _, p in ipairs(instances) do
@@ -622,7 +663,7 @@ function plugin:create(options)
         end
     end
 
-    local p = Parcels:new(options)
+    local p = Parcels:new(options, mail)
     instances[#instances + 1] = p
     plugin:log("info", "Created: " .. id)
     return p
@@ -631,5 +672,93 @@ end
 function plugin:getInstances()
     return instances
 end
+
+--------------------------------------------------------------------------------
+-- WIZARD: module code
+--------------------------------------------------------------------------------
+
+local BRIDGE = [==[
+local IMPULS_MS = 1000  -- dlugosc impulsu (1 s)
+
+local function log(level, text)
+    Logger:getShared()[level](Logger:getShared(), "[InPost] " .. text)
+end
+
+-- Zapis z Object Managera "CLU->DOU" zamieniamy na "CLU.DOU".
+local function obiekt(nazwa)
+    local sciezka = SCIEZKI[nazwa]
+    if sciezka == nil or sciezka == "" then return nil end
+    sciezka = sciezka:gsub("%s", ""):gsub("%-%>", ".")
+    local ok, o = pcall(function() return _:get(sciezka) end)
+    if not ok or o == nil then
+        log("warn", "nie znaleziono obiektu " .. sciezka .. " (" .. nazwa .. "), sprawdz w Debug -> Registry")
+        return nil
+    end
+    return o
+end
+
+local nowa, gotowa, doreczona = obiekt("nowa"), obiekt("gotowa"), obiekt("doreczona")
+local poziomy = { obiekt("czeka1"), obiekt("czeka2"), obiekt("czeka3"), obiekt("czeka4") }
+
+local function impuls(o)
+    if o then o:switchOn(IMPULS_MS) end
+end
+
+-- Poziomy: wyjscie ON, gdy czeka co najmniej 1, 2, 3, 4 paczki.
+local function odswiez()
+    local n = paczki:readyCount()
+    for i = 1, 4 do
+        if poziomy[i] then poziomy[i]:setValue(n >= i and 1 or 0) end
+    end
+end
+
+paczki:on("new", function(p)
+    log("info", "nowa paczka " .. p.number .. ": " .. p.label)
+    impuls(nowa)
+end)
+paczki:on("ready", function(p)
+    log("info", "paczka " .. p.number .. " czeka na odbior")
+    impuls(gotowa)
+    odswiez()
+end)
+paczki:on("delivered", function(p)
+    log("info", "paczka " .. p.number .. " odebrana")
+    impuls(doreczona)
+    odswiez()
+end)
+paczki:on("status", function() odswiez() end)
+
+odswiez()  -- stan po restarcie
+log("info", "uruchomiono")
+]==]
+
+local function q(s) return string.format("%q", tostring(s or "")) end
+
+plugin:moduleCode(function(cfg, rows)
+    cfg = cfg or {}
+    local out = {
+        "local inpost = Plugin.getPlugin(" .. q(plugin.id) .. ")",
+        "if not inpost then",
+        '    Logger:getShared():warn("[InPost] plugin nie jest wczytany (Plugins -> Installed, ma byc enabled)")',
+        "    return",
+        "end",
+        "",
+        'local paczki = inpost:create({ id = "paczki" })',
+        "",
+        "-- Wyjscia Grentona (DOUT). Pusty tekst = wyjscie nieuzywane.",
+        "local SCIEZKI = {",
+        "    nowa      = " .. q(cfg.outNew) .. ",  -- impuls: nowa paczka",
+        "    gotowa    = " .. q(cfg.outReady) .. ",  -- impuls: paczka czeka w paczkomacie",
+        "    doreczona = " .. q(cfg.outDelivered) .. ",  -- impuls: paczka odebrana",
+        "    czeka1    = " .. q(cfg.outWaiting1) .. ",  -- stan ON: czeka co najmniej 1 paczka",
+        "    czeka2    = " .. q(cfg.outWaiting2) .. ",  -- stan ON: czekaja co najmniej 2",
+        "    czeka3    = " .. q(cfg.outWaiting3) .. ",  -- stan ON: czekaja co najmniej 3",
+        "    czeka4    = " .. q(cfg.outWaiting4) .. ",  -- stan ON: czekaja co najmniej 4",
+        "}",
+        "",
+        BRIDGE
+    }
+    return table.concat(out, "\n")
+end)
 
 return plugin
