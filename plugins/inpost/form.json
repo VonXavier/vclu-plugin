@@ -1,0 +1,66 @@
+{
+  "code": true,
+  "settings": {
+    "gmail": {
+      "type": "boolean", "default": true,
+      "label": { "pl": "Szukaj numerów paczek w Gmailu", "en": "Look for tracking numbers in Gmail" },
+      "description": { "pl": "Plugin czyta maile od InPost (tylko do odczytu) i sam znajduje numery przesyłek", "en": "The plugin reads InPost emails (read-only) and finds the tracking numbers itself" }
+    },
+    "clientId": {
+      "type": "string", "required": true, "showIf": { "gmail": true },
+      "label": { "pl": "Google: Client ID", "en": "Google: Client ID" },
+      "description": { "pl": "Kończy się na .apps.googleusercontent.com (instrukcja w README, krok 4)", "en": "Ends with .apps.googleusercontent.com (README, step 4)" }
+    },
+    "clientSecret": {
+      "type": "secret", "required": true, "showIf": { "gmail": true },
+      "label": { "pl": "Google: Client secret", "en": "Google: Client secret" }
+    },
+    "refreshToken": {
+      "type": "secret", "required": true, "showIf": { "gmail": true },
+      "label": { "pl": "Google: Refresh token", "en": "Google: Refresh token" },
+      "description": { "pl": "Z OAuth Playground; nie access_token", "en": "From OAuth Playground; not the access_token" }
+    },
+    "query": {
+      "type": "string", "default": "from:inpost.pl newer_than:3d", "showIf": { "gmail": true },
+      "label": { "pl": "Które maile przeszukiwać", "en": "Which emails to search" },
+      "description": { "pl": "Zapytanie Gmaila. Przy mailach ze sklepu dopisz jego domenę, np. from:(inpost.pl OR sklep.pl) newer_than:3d", "en": "A Gmail query. For shop emails add the shop's domain, e.g. from:(inpost.pl OR shop.com) newer_than:3d" }
+    },
+    "mailInterval": {
+      "type": "number", "default": 300, "min": 60, "max": 3600, "unit": "s", "showIf": { "gmail": true },
+      "label": { "pl": "Sprawdzaj pocztę co", "en": "Check the mailbox every" }
+    },
+    "interval": {
+      "type": "number", "default": 600, "min": 60, "max": 3600, "unit": "s",
+      "label": { "pl": "Sprawdzaj status paczek co", "en": "Check parcel status every" }
+    },
+    "outNew": {
+      "type": "object",
+      "label": { "pl": "Wyjście DOUT: nowa paczka (impuls)", "en": "DOUT output: new parcel (pulse)" },
+      "description": { "pl": "Ścieżka z Debug → Registry, np. CLU123456789.DOU0123. Zapis z -> też działa. Puste = nie używaj", "en": "Path from Debug → Registry, e.g. CLU123456789.DOU0123. The -> form works too. Empty = unused" }
+    },
+    "outReady": {
+      "type": "object",
+      "label": { "pl": "Wyjście DOUT: paczka czeka w paczkomacie (impuls)", "en": "DOUT output: parcel ready for pickup (pulse)" }
+    },
+    "outDelivered": {
+      "type": "object",
+      "label": { "pl": "Wyjście DOUT: paczka odebrana (impuls)", "en": "DOUT output: parcel delivered (pulse)" }
+    },
+    "outWaiting1": {
+      "type": "object",
+      "label": { "pl": "Wyjście DOUT: czeka co najmniej 1 paczka (stan)", "en": "DOUT output: at least 1 parcel waiting (state)" }
+    },
+    "outWaiting2": {
+      "type": "object",
+      "label": { "pl": "Wyjście DOUT: czekają co najmniej 2 (stan)", "en": "DOUT output: at least 2 waiting (state)" }
+    },
+    "outWaiting3": {
+      "type": "object",
+      "label": { "pl": "Wyjście DOUT: czekają co najmniej 3 (stan)", "en": "DOUT output: at least 3 waiting (state)" }
+    },
+    "outWaiting4": {
+      "type": "object",
+      "label": { "pl": "Wyjście DOUT: czekają co najmniej 4 (stan)", "en": "DOUT output: at least 4 waiting (state)" }
+    }
+  }
+}
