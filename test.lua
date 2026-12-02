@@ -1,0 +1,349 @@
+--- Tests for the inpost plugin.
+--
+-- Run from the repository root:
+--   lua plugins/inpost/test.lua
+
+local here = arg[0]:match("^(.*)[/\\][^/\\]+$") or "."
+local harness = dofile(here .. "/../../test/harness.lua")
+local check = harness.check
+
+local answers = {}
+local requests = {}
+
+local mails = {}      -- id -> message table
+local mailCalls = { token = 0, list = 0, get = 0 }
+local tokenOk = true
+local lastForm = nil
+
+local env = harness.install({
+    http = function(req)
+        local url = tostring(req.url)
+        if url:find("oauth2.googleapis.com/token", 1, true) then
+            mailCalls.token = mailCalls.token + 1
+            lastForm = req.form
+            if not tokenOk then return { status = 400, json = { error = "invalid_grant" } } end
+            return { status = 200, json = { access_token = "tok", expires_in = 3600 } }
+        end
+        if url:find("gmail.googleapis.com", 1, true) then
+            local id = url:match("/messages/([%w]+)")
+            if id then
+                mailCalls.get = mailCalls.get + 1
+                return { status = 200, json = mails[id] }
+            end
+            mailCalls.list = mailCalls.list + 1
+            local rows = {}
+            for mid in pairs(mails) do rows[#rows + 1] = { id = mid } end
+            table.sort(rows, function(a, b) return a.id < b.id end)
+            return { status = 200, json = { messages = rows } }
+        end
+        local number = tostring(req.url):match("tracking/(%w+)$")
+        requests[#requests + 1] = number
+        local a = answers[number]
+        if a == nil then return { status = 404 } end
+        if a == "down" then return { err = "timeout" } end
+        return { status = 200, json = { tracking_number = number, status = a, custom_attributes = { target_machine_id = "WAW01M" } } }
+    end
+})
+
+local subs = {}
+function Plugin:mqttSubscribe(topic, fn) subs[topic] = fn end
+
+local plugin = dofile(here .. "/init.lua")
+
+--------------------------------------------------------------------------------
+-- FACTORY
+--------------------------------------------------------------------------------
+
+answers["111"] = "confirmed"
+local p = plugin:create({ id = "paczki", numbers = { "111", " 111 ", "" } })
+check("create returns an instance with its id", p:getId() == "paczki")
+check("duplicate numbers and empty ones are ignored", p:count() == 1)
+check("duplicate id returns the same instance", plugin:create({ id = "paczki" }) == p)
+check("a bad interval is an error", not pcall(function() plugin:create({ id = "x", interval = 5 }) end))
+check("polling is on by default", env.pollers["inpost_paczki"] ~= nil and env.pollers["inpost_paczki"].started)
+check("the ready sensor is registered", env.sensors["paczki_ready"] ~= nil)
+check("the active sensor is registered", env.sensors["paczki_active"] ~= nil)
+check("no clobbered sensors", #env.clobbered == 0)
+
+for _, name in ipairs({ "track", "untrack", "on", "count", "readyCount", "list", "sensor", "refresh", "getState", "getId" }) do
+    check("method " .. name .. " is on the instance", type(rawget(p, name)) == "function")
+end
+local src = io.open(here .. "/init.lua"):read("a")
+check("plugin does not call setmetatable", src:find("setmetatable%s*%(") == nil)
+
+--------------------------------------------------------------------------------
+-- EVENTS
+--------------------------------------------------------------------------------
+
+local got = { new = {}, status = {}, ready = {}, delivered = {} }
+for ev in pairs(got) do
+    p:on(ev, function(parcel, prev) got[ev][#got[ev] + 1] = { parcel = parcel, prev = prev } end)
+end
+check("unknown event is an error", not pcall(function() p:on("nope", function() end) end))
+check("on() without a function is an error", not pcall(function() p:on("new") end))
+
+env.tick("inpost_paczki")
+check("first status fires new", #got.new == 1 and got.new[1].parcel.number == "111")
+check("new carries a Polish label", got.new[1].parcel.label == "Paczka potwierdzona")
+check("new carries the machine", got.new[1].parcel.machine == "WAW01M")
+check("no status event on the first status", #got.status == 0)
+
+env.tick("inpost_paczki")
+check("same status fires nothing", #got.new == 1 and #got.status == 0)
+
+answers["111"] = "ready_to_pickup"
+env.tick("inpost_paczki")
+check("a change fires status with the previous one", #got.status == 1 and got.status[1].prev == "confirmed")
+check("ready_to_pickup fires ready", #got.ready == 1)
+check("readyCount is 1", p:readyCount() == 1)
+check("ready sensor gives 1", env.sensors["paczki_ready"]:get() == 1)
+
+answers["111"] = "delivered"
+env.tick("inpost_paczki")
+check("delivered fires delivered", #got.delivered == 1)
+check("readyCount back to 0", p:readyCount() == 0)
+check("delivered parcel stays until the next round", p:count() == 1)
+env.tick("inpost_paczki")
+check("then it is dropped", p:count() == 0)
+
+--------------------------------------------------------------------------------
+-- TRACK, UNTRACK, ERRORS
+--------------------------------------------------------------------------------
+
+answers["222"] = "out_for_delivery"
+check("track adds a parcel", p:track("222") == true)
+check("track again is false", p:track("222") == false)
+check("track asks the API at once", requests[#requests] == "222")
+check("a new parcel fires new", #got.new == 2 and got.new[2].parcel.status == "out_for_delivery")
+
+check("kv keeps the parcels", type(env.kv["parcels:paczki"]) == "table" and env.kv["parcels:paczki"][1].number == "222")
+
+check("untrack removes it", p:untrack("222") == true and p:count() == 0)
+check("untrack of unknown is false", p:untrack("999") == false)
+
+p:track("404")
+local _, res = env.tick("inpost_paczki")
+check("an unknown number does not crash, all failing is an error", res and res.err ~= nil)
+check("lastError is kept", p:getState().lastError ~= nil)
+p:untrack("404")
+
+-- a handler that fails must not stop the others
+local seen = false
+p:on("new", function() error("boom") end)
+p:on("new", function() seen = true end)
+answers["333"] = "created"
+p:track("333")
+check("a failing handler does not block the next one", seen)
+
+-- unsubscribe
+local calls = 0
+local off = p:on("status", function() calls = calls + 1 end)
+off()
+answers["333"] = "confirmed"
+env.tick("inpost_paczki")
+check("unsubscribe removes the handler", calls == 0)
+
+-- restore after restart: the status is remembered, so no new event
+check("state in KV survives", env.kv["parcels:paczki"] ~= nil)
+
+-- a restarted instance with the same KV does not announce again
+local plugin2 = dofile(here .. "/init.lua")
+local again = plugin2:create({ id = "paczki", polling = false })
+check("parcels come back from KV", again:count() == p:count())
+check("statuses come back too, so readyCount is right at once", again:readyCount() == p:readyCount() and again:list()[1].status == p:list()[1].status)
+
+
+--------------------------------------------------------------------------------
+-- GMAIL
+--------------------------------------------------------------------------------
+
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+local function b64url(str)
+    local out = {}
+    for i = 1, #str, 3 do
+        local a, b, c = str:byte(i, i + 2)
+        local n = a * 65536 + (b or 0) * 256 + (c or 0)
+        local idx = { n // 262144, (n // 4096) % 64, (n // 64) % 64, n % 64 }
+        local chars = (c and 4) or (b and 3) or 2
+        for j = 1, chars do out[#out + 1] = B64:sub(idx[j] + 1, idx[j] + 1) end
+    end
+    return table.concat(out)
+end
+
+check("sanity: test encoder matches a known value", b64url("Man") == "TWFu" and b64url("Ma") == "TWE")
+
+check("bad gmail config is an error", not pcall(function() plugin:create({ id = "m0", gmail = { clientId = "a" } }) end))
+
+mails["m1"] = {
+    snippet = "Twoja paczka jest w drodze",
+    payload = { mimeType = "multipart/alternative", parts = {
+        { mimeType = "text/plain", body = { data = b64url("Numer paczki: 600000000000000000000001. Kod 1234") } },
+        { mimeType = "text/html", body = { data = b64url("<b>600000000000000000000001</b> 123456789012345678901234567") } },
+    } }
+}
+mails["m2"] = { snippet = "Brak numeru tutaj 12345", payload = { body = { data = b64url("nic") } } }
+
+answers["600000000000000000000001"] = "confirmed"
+local mp = plugin:create({
+    id = "poczta",
+    gmail = { clientId = "cid", clientSecret = "sec", refreshToken = "rt", query = "from:inpost.pl" },
+})
+check("a gmail poller is created", env.pollers["inpost_mail_poczta"] ~= nil and env.pollers["inpost_mail_poczta"].started)
+
+local newFromMail = {}
+mp:on("new", function(parcel) newFromMail[#newFromMail + 1] = parcel.number end)
+env.tick("inpost_mail_poczta")
+check("a token was fetched once", mailCalls.token == 1)
+check("the number from the mail is tracked", mp:count() == 1 and mp:list()[1].number == "600000000000000000000001")
+check("only 24-digit numbers count (27 digits ignored)", mp:count() == 1)
+check("tracking started at once, so new fired", newFromMail[1] == "600000000000000000000001")
+
+local fetched = mailCalls.get
+env.tick("inpost_mail_poczta")
+check("seen mails are not fetched again", mailCalls.get == fetched)
+check("the token is reused", mailCalls.token == 1)
+check("seen ids are kept in KV", type(env.kv["mailseen:poczta"]) == "table" and #env.kv["mailseen:poczta"] == 2)
+
+mails["m3"] = { snippet = "x", payload = { body = { data = b64url("paczka 600000000000000000000002") } } }
+answers["600000000000000000000002"] = "created"
+env.tick("inpost_mail_poczta")
+check("a new mail adds a new parcel", mp:count() == 2)
+
+-- big mail bodies: the decoder must not overflow the stack (vCLU runtime limit)
+local sizes = { 1, 100, 199, 200, 201, 5000, 40000, 40001, 60000 }
+for i, n in ipairs(sizes) do
+    local number = string.format("7%023d", i)
+    mails["big" .. i] = { snippet = "x", payload = { body = { data = b64url(string.rep("ab ", n) .. number) } } }
+end
+local before = mp:count()
+env.tick("inpost_mail_poczta")
+check("long mail bodies are decoded in full, number at the end found", mp:count() == before + #sizes)
+
+-- one broken mail must not stall the check, and is not retried forever
+local broken = setmetatable({}, { __index = function() error("boom") end })
+mails["zbroken"] = { snippet = "x", payload = broken }
+local _, brokenRes = env.tick("inpost_mail_poczta")
+check("a broken mail does not fail the whole check", brokenRes == nil or brokenRes.err == nil)
+check("a broken mail is reported", mp:getState().mailError ~= nil and tostring(mp:getState().mailError):find("zbroken", 1, true) ~= nil)
+local getsBefore = mailCalls.get
+env.tick("inpost_mail_poczta")
+check("a broken mail is marked seen, not fetched again", mailCalls.get == getsBefore)
+
+tokenOk = false
+mp._tokenValue = nil
+local _, bad = env.tick("inpost_mail_poczta")
+check("a token failure is reported, not thrown", bad and bad.err and tostring(bad.err):find("invalid_grant") ~= nil)
+check("mailError is in the state", mp:getState().mailError ~= nil)
+tokenOk = true
+
+-- MQTT add
+check("MQTT add topic is subscribed", type(subs["vclu/inpost/poczta/add"]) == "function")
+answers["800000000000000000000009"] = "confirmed"
+local c0 = mp:count()
+subs["vclu/inpost/poczta/add"]("vclu/inpost/poczta/add", "800000000000000000000009")
+check("MQTT add tracks the parcel", mp:count() == c0 + 1)
+
+
+--------------------------------------------------------------------------------
+-- WIZARD (API 2): settings, secrets, generated module
+--------------------------------------------------------------------------------
+
+-- a fresh copy of the plugin, as the loader makes it, with the wizard's settings
+local wiz = dofile(here .. "/init.lua")
+env.secrets.clientSecret = "SECRET_X"
+env.secrets.refreshToken = "RT_Y"
+wiz._init({ interval = 900, gmail = true, clientId = "cid-w", query = "from:inpost.pl newer_than:1d", mailInterval = 120 })
+
+mails = { w1 = { snippet = "x", payload = { body = { data = b64url("numer 900000000000000000000001") } } } }
+local wp = wiz:create({ id = "kreator" })
+check("wizard: the mail poller starts without a gmail table", env.pollers["inpost_mail_kreator"] ~= nil and env.pollers["inpost_mail_kreator"].started)
+check("wizard: status interval comes from the settings", env.pollers["inpost_kreator"] ~= nil)
+env.tick("inpost_mail_kreator")
+check("wizard: the token request uses the settings and the secrets", lastForm and lastForm.client_id == "cid-w" and lastForm.client_secret == "SECRET_X" and lastForm.refresh_token == "RT_Y")
+check("wizard: the number from the mail is tracked", wp:count() == 1 and wp:list()[1].number == "900000000000000000000001")
+
+-- secrets must not be stored in the object
+local leaked = false
+local function scan(v, depth)
+    if depth > 3 then return end
+    if type(v) == "string" then
+        if v:find("SECRET_X", 1, true) or v:find("RT_Y", 1, true) then leaked = true end
+    elseif type(v) == "table" then
+        for k, x in pairs(v) do scan(k, depth + 1); scan(x, depth + 1) end
+    end
+end
+scan(wp, 0)
+check("wizard: no secret is kept in the object", leaked == false)
+
+-- missing secrets: a message, no crash
+env.secrets.refreshToken = nil
+wp._tokenValue = nil
+local _, noSecret = env.tick("inpost_mail_kreator")
+check("wizard: missing secret is reported, not thrown", noSecret and noSecret.err and tostring(noSecret.err):find("brak danych", 1, true) ~= nil)
+env.secrets.refreshToken = "RT_Y"
+
+-- gmail = false switches the mail off even when the wizard enabled it
+local nomail = wiz:create({ id = "bezpoczty", gmail = false })
+check("gmail = false: no mail poller", env.pollers["inpost_mail_bezpoczty"] == nil)
+
+-- wizard turned off: no mail poller unless a table is given
+local off = dofile(here .. "/init.lua")
+off._init({ gmail = false })
+off:create({ id = "bez" })
+check("wizard gmail off: no mail poller", env.pollers["inpost_mail_bez"] == nil)
+check("a bad gmail value is an error", not pcall(function() off:create({ id = "zly", gmail = "tak" }) end))
+
+-- MQTT permission refused: the plugin still works
+local mqttBefore = Plugin.mqttSubscribe
+function Plugin:mqttSubscribe() error('MQTT is not allowed for @vonxavier/inpost: allow "mqtt" in the plugin\'s permissions on the plugins page') end
+local okNoMqtt, noMqtt = pcall(function() return off:create({ id = "bezmqtt" }) end)
+check("MQTT not allowed does not break create()", okNoMqtt and noMqtt ~= nil)
+Plugin.mqttSubscribe = mqttBefore
+
+-- the code the wizard writes
+local cfg = { outNew = "CLU1->DOU1", outReady = " CLU1.DOU2", outDelivered = "CLU1->DOU3", outWaiting1 = "CLU1->DOU4", outWaiting2 = "", outWaiting3 = "", outWaiting4 = "" }
+local code = wiz._moduleCode(cfg, {})
+check("module code is text", type(code) == "string" and #code > 200)
+check("module code asks for the plugin by its id", code:find('Plugin.getPlugin("' .. wiz.id .. '")', 1, true) ~= nil)
+check("module code carries the paths", code:find('"CLU1->DOU1"', 1, true) ~= nil and code:find('"CLU1->DOU4"', 1, true) ~= nil)
+check("module code has no secret and no gmail data", code:find("SECRET_X", 1, true) == nil and code:find("RT_Y", 1, true) == nil and code:find("cid-w", 1, true) == nil)
+
+-- run it against stub Grenton objects
+local logs = {}
+Logger = { getShared = function() return setmetatable({}, { __index = function(_, lvl) return function(self, msg) logs[#logs + 1] = lvl .. ": " .. msg end end }) end }
+local function dout() local o = { v = 0, pulses = 0 } function o:setValue(x) self.v = x end function o:switchOn(ms) self.pulses = self.pulses + 1; self.ms = ms end return o end
+local objs = { ["CLU1.DOU1"] = dout(), ["CLU1.DOU2"] = dout(), ["CLU1.DOU3"] = dout(), ["CLU1.DOU4"] = dout() }
+_G["_"] = { get = function(self, path) local o = objs[path]; if not o then error("no such object " .. path) end; return o end }  -- not "_ =": a local _ is in scope above
+local realGet = Plugin.getPlugin
+Plugin.getPlugin = function(id) if id == wiz.id then return wiz end end
+local f, loadErr = load(code)
+check("module code compiles", f ~= nil)
+env.kv["parcels:paczki"] = nil   -- a clean tracker for the module
+env.kv["mailseen:paczki"] = nil
+answers["900000000000000000000001"] = "confirmed"
+local runOk, runErr = pcall(f)
+check("module code runs", runOk)
+local inst
+for _, i in ipairs(wiz:getInstances()) do if i:getId() == "paczki" then inst = i end end
+check("module created the 'paczki' tracker", inst ~= nil)
+inst:track("900000000000000000000001")
+check("module: new -> pulse of 1000 ms on the first output", objs["CLU1.DOU1"].pulses >= 1 and objs["CLU1.DOU1"].ms == 1000)
+answers["900000000000000000000001"] = "ready_to_pickup"
+env.tick("inpost_paczki")
+check("module: ready -> pulse on the second output, level 1 on", objs["CLU1.DOU2"].pulses == 1 and objs["CLU1.DOU4"].v == 1)
+answers["900000000000000000000001"] = "delivered"
+env.tick("inpost_paczki")
+check("module: delivered -> pulse on the third output, level 1 off", objs["CLU1.DOU3"].pulses == 1 and objs["CLU1.DOU4"].v == 0)
+
+-- plugin missing: a log line, no crash
+Plugin.getPlugin = function() return nil end
+local before = #logs
+check("module code survives a missing plugin", pcall(load(code)))
+check("module code says the plugin is not loaded", #logs > before and logs[#logs]:find("nie jest wczytany", 1, true) ~= nil)
+Plugin.getPlugin = realGet
+
+plugin._cleanup()
+wiz._cleanup()
+check("cleanup stops pollers", env.pollers["inpost_paczki"].started == false and env.pollers["inpost_mail_poczta"].started == false)
+
+os.exit(harness.report())
