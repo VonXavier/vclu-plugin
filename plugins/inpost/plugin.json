@@ -24,8 +24,8 @@
         "vclu/inpost/#"
       ],
       "why": {
-        "pl": "Reczne dodawanie numeru paczki przez MQTT (temat vclu/inpost/<id>/add)",
-        "en": "Adding a tracking number by hand over MQTT (topic vclu/inpost/<id>/add)"
+        "pl": "Reczne dodawanie numeru paczki przez MQTT (temat vclu/inpost/paczki/add)",
+        "en": "Adding a tracking number by hand over MQTT (topic vclu/inpost/paczki/add)"
       }
     }
   },
