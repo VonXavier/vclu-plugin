@@ -58,12 +58,12 @@ Każdy wiersz to jedno powiązanie.
 |---|---|---|
 | Kierunek | zmiana obiektu w domu uruchamia Applet | Applet steruje obiektem w domu |
 | Nazwa | **Event Name** wpisany w Applecie, np. `dzwonek` | słowo, które Applet wysyła po tokenie, np. `swiatlo` |
-| Obiekt | obiekt obserwowany, np. wejście przycisku | obiekt sterowany, np. wyjście światła |
-| Wyślij gdy | włączy się, wyłączy się lub każda zmiana | nie dotyczy |
-| Co zrobić | nie dotyczy | włącz, wyłącz, przełącz, impuls 1 s, ustaw wartość |
+| Kod obiektu | obiekt obserwowany, np. wejście przycisku | obiekt sterowany, np. wyjście światła |
+| Do IFTTT, gdy | włączy się, wyłączy się lub każda zmiana | nie dotyczy |
+| Z IFTTT: akcja | nie dotyczy | włącz, wyłącz, przełącz, impuls 1 s, ustaw wartość |
 
 Nazwa: tylko litery bez polskich znaków, cyfry, `_` i `-`. Ścieżkę obiektu (np. `CLU123456789.DOU0001`)
-skopiuj z **Debug → Registry**.
+skopiuj z **Debug → Registry**. W polu **Kod obiektu** wpisuje się właśnie ten kod, a nie nazwę obiektu.
 
 ## 3. vCLU → IFTTT
 
