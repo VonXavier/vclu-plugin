@@ -1,5 +1,5 @@
 --[[
-    Shelly plugin dla vCLU (v0.3.0)
+    Shelly plugin dla vCLU (v0.3.1)
 
     Fabryka obiektow dla urzadzen Shelly Gen2 / Gen3 / Gen4 (API RPC) po lokalnym HTTP,
     z przekaznikiem (komponent "switch") i pomiarem mocy. Tak jak @vonxavier/blebox: plugin nie ma
@@ -38,7 +38,7 @@
 
 local plugin = Plugin:new("shelly", {
     name = "Shelly",
-    version = "0.3.0",
+    version = "0.3.1",
     description = "Factory for Shelly Gen2+ switch objects (local HTTP RPC or MQTT)"
 })
 

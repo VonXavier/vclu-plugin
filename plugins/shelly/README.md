@@ -8,7 +8,7 @@ Co dostajesz:
 - pomiary: moc (W), energia (Wh), napięcie (V), prąd (A) i temperatura (°C),
 - opcjonalnie: pomiary jako **cechy użytkownika** na CLU, do skryptów Grentona i aplikacji myGrenton.
 
-Wersja 0.3.0. Połączenie z Shelly: **HTTP** (domyślnie) albo **MQTT**, do wyboru w ustawieniach wtyczki (krok 5).
+Wersja 0.3.1. Połączenie z Shelly: **HTTP** (domyślnie) albo **MQTT**, do wyboru w ustawieniach wtyczki (krok 5).
 
 ---
 
