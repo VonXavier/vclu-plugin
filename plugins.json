@@ -39,7 +39,7 @@
     {
       "id": "zakupy",
       "name": "Lista zakupów",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "description": "Listy zakupów (np. po jednej na sklep) na dashboardzie, dla asystentów głosowych i agentów (akcje) oraz modułów (API Lua, zdarzenie o nowych pozycjach); bez uprawnień",
       "author": "vCLU",
       "path": "plugins/zakupy",
