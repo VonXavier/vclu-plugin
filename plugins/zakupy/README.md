@@ -198,3 +198,14 @@ wszystkie listy przy reszcie.
 - Odmiana nie jest rozpoznawana: `2 mleka` i `mleko` to dwa różne produkty.
 - Dashboard, pole „Dodaj”, lista i akcje wymagają vclu 1.13 (dashboardy pluginów i
   `dashboardAccess`, widgety `input` i `list`, akcje pluginów).
+
+## Zmiany
+
+### 1.2.1
+- Poprawka: `plugin:setTimeout` w runtime vclu 1.13 przyjmuje `(fn, ms)`, a dokumentacja `(ms, fn)`.
+  W 1.2.0 kończyło się to błędem przy otwieraniu menu ⋮ na dashboardzie i przy dopisywaniu pozycji,
+  gdy moduł słucha `onAdded` z `delay` (zbieranie serii do jednego powiadomienia). Plugin działa
+  teraz z obiema kolejnościami.
+
+### 1.2.0
+- Wiele list (do 10, np. po jednej na sklep), menu ⋮ listy na dashboardzie, `onAdded` dla powiadomień.
