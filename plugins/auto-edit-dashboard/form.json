@@ -1,0 +1,18 @@
+{
+  "settings": {
+    "title":          { "type": "string",  "default": "Dom", "label": { "pl": "Nazwa dashboardu", "en": "Dashboard name" } },
+    "remote":         { "type": "boolean", "default": true,  "label": { "pl": "Pokaż w aplikacji vclu (przez chmurę)", "en": "Show in the vclu app (via cloud)" } },
+    "pin":            { "type": "string",  "default": "",    "label": { "pl": "PIN widoku (4 cyfry, puste = bez PIN-u)", "en": "View PIN (4 digits, empty = none)" } },
+    "roles":          { "type": "string",  "default": "",    "label": { "pl": "Rola z chmury dla widoku (puste = wszyscy)", "en": "Cloud role for the view (empty = all)" } },
+    "editPin":        { "type": "string",  "default": "",    "label": { "pl": "PIN edytora (4 cyfry, zalecany)", "en": "Editor PIN (4 digits, recommended)" } },
+    "editRoles":      { "type": "string",  "default": "",    "label": { "pl": "Rola z chmury dla edytora (puste = wszyscy)", "en": "Cloud role for the editor (empty = all)" } },
+    "hideSensitive":  { "type": "boolean", "default": true,  "label": { "pl": "Ukrywaj wrażliwe obiekty w aplikacji", "en": "Hide sensitive objects in the app" } },
+    "sensitiveWords": { "type": "string",  "default": "BRAMA,GARAZ,ALARM,ZAMEK,DRZWI", "label": { "pl": "Słowa wrażliwych obiektów (po przecinku)", "en": "Sensitive words (comma separated)" } },
+    "hide":           { "type": "string",  "default": "",    "label": { "pl": "Ukryj całkiem (fragmenty ścieżek)", "en": "Hide completely (path fragments)" } },
+    "readonly":       { "type": "string",  "default": "",    "label": { "pl": "W aplikacji tylko odczyt (fragmenty ścieżek)", "en": "Read-only in the app (path fragments)" } },
+    "showSensors":    { "type": "boolean", "default": true,  "label": { "pl": "Pokazuj czujniki i odczyty", "en": "Show sensors and readings" } },
+    "columns":        { "type": "number",  "default": 3, "min": 1, "max": 6,  "label": { "pl": "Liczba kolumn", "en": "Columns" } },
+    "poll":           { "type": "number",  "default": 5, "min": 2, "max": 60, "unit": "s", "label": { "pl": "Odświeżanie w aplikacji", "en": "Refresh in the app" } }
+  },
+  "code": true
+}

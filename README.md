@@ -11,6 +11,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | Wtyczka | Co robi |
 |---|---|
 | [Automatyczny Dashboard](plugins/auto-dashboard/README.md) | Sam buduje dashboard ze świateł, ściemniaczy, rolet i czujników w vCLU, także dla aplikacji vclu. |
+| [Auto & Edit Dashboard](plugins/auto-edit-dashboard/README.md) | Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność (v0.1, nieprzetestowana). |
 | [BleBox](plugins/blebox/README.md) | Steruje urządzeniami switchBox, switchBoxD i gateBox po lokalnym HTTP, bez chmury. |
 | [InPost Paczki](plugins/inpost/README.md) | Znajduje numery paczek w Gmailu i daje Grentonowi sygnał: nowa, do odbioru, odebrana. |
 | [Shelly](plugins/shelly/README.md) | Łączy Shelly Gen2 i nowsze z Grentonem po HTTP lub MQTT: przekaźnik i pomiar mocy. |

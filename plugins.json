@@ -37,6 +37,16 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "auto-edit-dashboard",
+      "name": "Auto & Edit Dashboard",
+      "version": "0.1.0",
+      "description": "Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność",
+      "author": "VonXavier",
+      "path": "plugins/auto-edit-dashboard",
+      "tags": ["dashboard", "edit", "android"],
+      "requires": { "vclu": ">=1.13.0" }
+    },
+    {
       "id": "zakupy",
       "name": "Lista zakupów",
       "version": "1.2.4",
