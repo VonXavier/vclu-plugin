@@ -50,6 +50,21 @@ Dlatego:
 3. W kroku z listą dodaj powiązania: kierunek, nazwę zdarzenia lub polecenia, obiekt (z **Debug → Registry**).
 4. Zapisz kod modułu i zrób **Reload Lua Runtime**.
 
+### Co wpisać w kroku z powiązaniami
+
+Każdy wiersz to jedno powiązanie.
+
+| Kolumna | vCLU → IFTTT | IFTTT → vCLU |
+|---|---|---|
+| Kierunek | zmiana obiektu w domu uruchamia Applet | Applet steruje obiektem w domu |
+| Nazwa | **Event Name** wpisany w Applecie, np. `dzwonek` | słowo, które Applet wysyła po tokenie, np. `swiatlo` |
+| Obiekt | obiekt obserwowany, np. wejście przycisku | obiekt sterowany, np. wyjście światła |
+| Wyślij gdy | włączy się, wyłączy się lub każda zmiana | nie dotyczy |
+| Co zrobić | nie dotyczy | włącz, wyłącz, przełącz, impuls 1 s, ustaw wartość |
+
+Nazwa: tylko litery bez polskich znaków, cyfry, `_` i `-`. Ścieżkę obiektu (np. `CLU123456789.DOU0001`)
+skopiuj z **Debug → Registry**.
+
 ## 3. vCLU → IFTTT
 
 Applet: **If** Webhooks → *Receive a web request*, Event Name taki jak nazwa w vCLU. **Then** dowolna akcja.

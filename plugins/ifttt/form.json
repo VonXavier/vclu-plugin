@@ -37,7 +37,7 @@
     "fields": {
       "direction": {
         "type": "enum", "required": true, "default": "wyslij", "options": ["wyslij", "odbierz"],
-        "label": { "pl": "Kierunek", "en": "Direction" },
+        "label": { "pl": "Kierunek (kto steruje kim)", "en": "Direction (who drives whom)" },
         "optionLabels": {
           "wyslij": { "pl": "vCLU → IFTTT", "en": "vCLU → IFTTT" },
           "odbierz": { "pl": "IFTTT → vCLU", "en": "IFTTT → vCLU" }
@@ -45,17 +45,17 @@
       },
       "name": {
         "type": "string", "required": true,
-        "label": { "pl": "Nazwa zdarzenia / polecenia", "en": "Event / command name" },
+        "label": { "pl": "Nazwa: Event Name z Appletu (vCLU → IFTTT) lub słowo polecenia (IFTTT → vCLU), bez spacji i polskich znaków", "en": "Name: the Applet's Event Name (vCLU → IFTTT) or the command word (IFTTT → vCLU), no spaces" },
         "description": { "pl": "Bez spacji i polskich znaków, np. brama", "en": "No spaces, e.g. gate" }
       },
       "object": {
         "type": "object", "required": true,
-        "label": { "pl": "Obiekt", "en": "Object" },
+        "label": { "pl": "Obiekt z Debug → Registry: obserwowany (vCLU → IFTTT) lub sterowany (IFTTT → vCLU)", "en": "Object from Debug → Registry: watched (vCLU → IFTTT) or driven (IFTTT → vCLU)" },
         "description": { "pl": "Ścieżka z Debug → Registry", "en": "Path from Debug → Registry" }
       },
       "when": {
         "type": "enum", "default": "on", "options": ["on", "off", "change"], "showIf": { "direction": "wyslij" },
-        "label": { "pl": "Wyślij gdy", "en": "Send when" },
+        "label": { "pl": "Wyślij gdy obiekt (tylko vCLU → IFTTT)", "en": "Send when the object (vCLU → IFTTT only)" },
         "optionLabels": {
           "on": { "pl": "włączy się", "en": "turns on" },
           "off": { "pl": "wyłączy się", "en": "turns off" },
@@ -64,7 +64,7 @@
       },
       "op": {
         "type": "enum", "default": "toggle", "options": ["on", "off", "toggle", "pulse", "set"], "showIf": { "direction": "odbierz" },
-        "label": { "pl": "Co zrobić", "en": "What to do" },
+        "label": { "pl": "Co zrobić z obiektem (tylko IFTTT → vCLU)", "en": "What to do with the object (IFTTT → vCLU only)" },
         "optionLabels": {
           "on": { "pl": "włącz", "en": "switch on" },
           "off": { "pl": "wyłącz", "en": "switch off" },
