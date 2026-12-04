@@ -1,4 +1,4 @@
-# BleBox plugin (vCLU) v0.4.0
+# BleBox plugin (vCLU) v0.4.1
 
 Wymaga vCLU 1.13 lub nowszego (Plugin API 2). Po aktualizacji z 0.3.0 wejdź w **Plugins → Installed** i jeśli karta pokazuje **czeka na zgodę**, kliknij **Zezwól** (dostęp do sieci domowej, port 80).
 
@@ -129,7 +129,7 @@ Plugin: `bb:create(opts)`, `bb:createGate(opts)`, `bb:setSubnet("192.168.0")`, `
 
 ## Jak to działa
 
-- Skan podsieci (`GET /api/device/state` po adresach `.1`–`.254`) odpala się tylko wtedy, gdy urządzenie nie ma znanego adresu albo przestało odpowiadać (3 błędy z rzędu). Ostatni adres jest zapamiętany, więc zwykły start jest szybki.
+- Skan podsieci (`GET /api/device/state` po adresach `.1`–`.254`) odpala się tylko wtedy, gdy urządzenie nie ma znanego adresu albo przestało odpowiadać (3 błędy z rzędu). Ostatni adres jest zapamiętany, więc zwykły start jest szybki. Gdy skan nie znajdzie urządzenia, kolejny rusza coraz później (30 s, 60 s, 2 min, 4 min, 8 min, potem co 10 min), żeby urządzenie, którego nie ma w sieci, nie skanowało jej bez przerwy. Po znalezieniu urządzenia albo ręcznym `bb:scan()` odstęp wraca do 30 s.
 - Co 60 s plugin sprawdza, czy pod adresem nadal jest to samo urządzenie (po id), żeby nie sterować cudzym BleBoxem po zmianie adresu.
 - Jedno urządzenie = jedno odpytywanie, niezależnie od liczby przekaźników.
 
@@ -144,10 +144,18 @@ sudo journalctl -u vclu -f | grep -i blebox
 | `skipping @vonxavier/blebox: not configured` | Wpis pluginu w `.vclu.json` nie ma bloku `config`. Ta wersja ma `"config": {}` w `plugin.json`, więc po aktualizacji powinno przejść. Jeśli nie, dopisz do wpisu `"config": {}` przy zatrzymanym vclu. |
 | `blebox-bridge: plugin @vonxavier/blebox niedostepny` | Plugin nie jest zainstalowany albo został pominięty (wiersz wyżej). |
 | `Skan 192.168.1.x (...) zakonczony, znaleziono: 0` | Zła podsieć (`bb:setSubnet(...)`), albo vclu i BleBox są w różnych sieciach. |
+| `Nie znaleziono BleBox <id> w 192.168.1.x, kolejny skan za ... s` | Urządzenia z tym `deviceId` nie ma w podsieci: sprawdź identyfikator w aplikacji BleBox i podsieć. Plugin szuka dalej, ale coraz rzadziej. |
+| `@vonxavier/blebox wymaga vclu 1.13 lub nowszego` | Zaktualizuj vCLU albo zostań przy BleBox 0.3.0. |
 | `nie znaleziono DOUT ...` | Nieprawidłowe id DOUT-a. Sprawdź w OM i czy moduł wirtualny jest w wizardzie i zsynchronizowany. |
 | `Znaleziono BleBox <id> ...` | Skan znalazł urządzenie. Użyj tego id w `create({ deviceId = ... })` (przełączniki) albo `createGate({ deviceId = ... })` (gateBox). |
 
 Nie znasz Identyfikatora? Wywołaj w module `bb:scan()` i zajrzyj do logu.
+
+## Zmiany w 0.4.1
+
+- skan podsieci dla urządzenia, którego nie ma w sieci, rusza coraz rzadziej (do co 10 min) zamiast co 30 s bez końca; w logu jest ostrzeżenie z identyfikatorem,
+- na vCLU 1.12 plugin od razu zgłasza, że wymaga 1.13 lub nowszego (1.12 nie czyta `requires`),
+- `plugin.json` ma tagi; API obiektów i most bez zmian.
 
 ## Zmiany w 0.4.0
 

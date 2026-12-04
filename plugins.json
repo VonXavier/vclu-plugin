@@ -9,11 +9,11 @@
     {
       "id": "blebox",
       "name": "BleBox",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "description": "BleBox switchBox, switchBoxD i gateBox (brama) po lokalnym HTTP",
       "author": "VonXavier",
       "path": "plugins/blebox",
-      "tags": ["blebox", "relay", "gate"],
+      "tags": ["blebox", "relay", "gate", "http"],
       "requires": { "vclu": ">=1.13.0" }
     },
     {
@@ -32,7 +32,8 @@
       "description": "Sam buduje dashboard ze wszystkich obiektów w rejestrze i udostępnia go w aplikacji vclu na Androida. Zero konfiguracji",
       "author": "VonXavier",
       "path": "plugins/auto-dashboard",
-      "tags": ["dashboard", "autamatyczny", "android"]
+      "tags": ["dashboard", "autamatyczny", "android"],
+      "requires": { "vclu": ">=1.13.0" }
     },
     {
       "id": "zakupy",

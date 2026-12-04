@@ -1,5 +1,5 @@
 --[[
-    BleBox plugin dla vCLU (v0.4.0)
+    BleBox plugin dla vCLU (v0.4.1)
 
     Fabryka obiektow dla urzadzen BleBox z API "switchBox" (switchBox, switchBoxD)
     i "gateBox" (sterownik bramy/drzwi) po lokalnym HTTP. Tak jak @vclu/tasmota-switch: plugin nie ma wlasnej
@@ -28,9 +28,13 @@
 
 local plugin = Plugin:new("blebox", {
     name = "BleBox",
-    version = "0.4.0",
+    version = "0.4.1",
     description = "Factory for BleBox switchBox / gateBox objects (local HTTP)"
 })
+-- vclu 1.12 nie czyta "requires" z plugin.json: zamiast pozniejszych bledow mowimy, czego brakuje
+if type(plugin.has) ~= "function" then
+    error("@vonxavier/blebox wymaga vclu 1.13 lub nowszego", 0)
+end
 
 -- pcall, jesli sandbox go nie ma, wywolujemy funkcje bez ochrony
 local _pcall = pcall or function(f, ...) return true, f(...) end
@@ -41,6 +45,7 @@ local HTTP_TIMEOUT = 3000    -- ms
 local PROBE_TIMEOUT = 800    -- ms, odpowiedz na skanowanie
 local SCAN_CONCURRENCY = 10
 local SCAN_COOLDOWN = 30     -- s, minimalny odstep miedzy skanami tej samej podsieci
+local SCAN_COOLDOWN_MAX = 600 -- s, gdy szukanego urzadzenia nie ma w sieci, odstep rosnie do tylu
 
 local defaultSubnet = "192.168.1"
 local records = {}       -- key -> rekord urzadzenia (wspolny dla wszystkich przekaznikow urzadzenia)
@@ -48,6 +53,7 @@ local knownIps = {}      -- deviceId -> ostatni adres IP (zapisywane w KV)
 local discovered = {}    -- deviceId -> { id, ip, product } (znalezione skanem)
 local scanning = {}      -- podsiec -> true gdy trwa skan
 local lastScan = {}      -- podsiec -> os.time() ostatniego skanu
+local scanWait = {}      -- podsiec -> obecny odstep miedzy skanami (s), rosnie gdy kogos brakuje
 
 -- typ API urzadzenia (pole "type" z /api/device/state) -> rodzaj obiektu
 local SUPPORTED = { switchBox = "switch", gateBox = "gate" }
@@ -246,6 +252,8 @@ end
 --------------------------------------------------------------------------------
 
 local function adopt(rec, ip, d)
+    -- znalezione: kolejne zgubienie adresu (DHCP) ma byc szukane od razu, bez wydluzonego odstepu
+    scanWait[subnetOf(rec)] = nil
     rec.ip = ip
     rec.fails = 0
     rec.lastVerify = os.time()
@@ -284,7 +292,7 @@ end
 local function scanSubnet(subnet, reason)
     if scanning[subnet] then return end
     local now = os.time()
-    if lastScan[subnet] and now - lastScan[subnet] < SCAN_COOLDOWN then return end
+    if lastScan[subnet] and now - lastScan[subnet] < (scanWait[subnet] or SCAN_COOLDOWN) then return end
     scanning[subnet] = true
     lastScan[subnet] = now
 
@@ -318,6 +326,20 @@ local function scanSubnet(subnet, reason)
         if running == 0 and idx > #ips and scanning[subnet] then
             scanning[subnet] = nil
             plugin:log("info", "Skan " .. subnet .. ".x (" .. reason .. ") zakonczony, znaleziono: " .. found)
+            -- Kogo z tej podsieci nadal brakuje? Wtedy kolejny skan pozniej (30 s, 60 s ... do 10 min),
+            -- zeby urzadzenie, ktorego nie ma w sieci, nie skanowalo jej bez przerwy.
+            local missing = {}
+            for key, rec in pairs(records) do
+                if not rec.ip and subnetOf(rec) == subnet then missing[#missing + 1] = label(rec) end
+            end
+            if #missing > 0 then
+                local wait = math.min((scanWait[subnet] or SCAN_COOLDOWN) * 2, SCAN_COOLDOWN_MAX)
+                scanWait[subnet] = wait
+                plugin:log("warn", "Nie znaleziono BleBox " .. table.concat(missing, ", ") .. " w " .. subnet
+                    .. ".x, kolejny skan za " .. wait .. " s (sprawdz deviceId i podsiec)")
+            else
+                scanWait[subnet] = nil
+            end
         end
     end
 
@@ -809,6 +831,7 @@ plugin:onCleanup(function()
     end
     records = {}
     scanning = {}
+    for s in pairs(scanWait) do scanWait[s] = nil end
     plugin:log("info", "BleBox cleanup")
 end)
 
@@ -906,6 +929,7 @@ end
 function plugin:scan(subnet)
     local s = subnet or defaultSubnet
     lastScan[s] = nil
+    scanWait[s] = nil
     scanSubnet(s, "reczny")
 end
 
