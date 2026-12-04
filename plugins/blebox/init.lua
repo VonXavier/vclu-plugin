@@ -1,5 +1,5 @@
 --[[
-    BleBox plugin dla vCLU (v0.3.0)
+    BleBox plugin dla vCLU (v0.4.0)
 
     Fabryka obiektow dla urzadzen BleBox z API "switchBox" (switchBox, switchBoxD)
     i "gateBox" (sterownik bramy/drzwi) po lokalnym HTTP. Tak jak @vclu/tasmota-switch: plugin nie ma wlasnej
@@ -28,7 +28,7 @@
 
 local plugin = Plugin:new("blebox", {
     name = "BleBox",
-    version = "0.3.0",
+    version = "0.4.0",
     description = "Factory for BleBox switchBox / gateBox objects (local HTTP)"
 })
 

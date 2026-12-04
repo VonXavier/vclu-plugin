@@ -1,4 +1,6 @@
-# BleBox plugin (vCLU) v0.3.0
+# BleBox plugin (vCLU) v0.4.0
+
+Wymaga vCLU 1.13 lub nowszego (Plugin API 2). Po aktualizacji z 0.3.0 wejdź w **Plugins → Installed** i jeśli karta pokazuje **czeka na zgodę**, kliknij **Zezwól** (dostęp do sieci domowej, port 80).
 
 Fabryka obiektów dla urządzeń BleBox z API `switchBox` (switchBox, switchBoxD) i `gateBox` (sterownik bramy) po lokalnym HTTP. Bez chmury i bez zmiany firmware. Działa tak jak `@vclu/tasmota-switch`: plugin nie ma własnej konfiguracji, a urządzenia tworzysz w kodzie przez `create()`. Dzięki temu możesz mieć dowolnie wiele urządzeń.
 

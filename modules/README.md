@@ -1,0 +1,9 @@
+# Moduły vCLU
+
+Zwykłe moduły Lua. To nie są wtyczki, więc nie instaluje się ich z panelu **Plugins**.
+
+| Moduł | Co robi | Gdzie wgrać w vCLU |
+|---|---|---|
+| [rolety](rolety/init.lua) | Ustawia kąt lameli według pozycji słońca; roleta zostaje opuszczona. | `modules/rolety_slonce/init.lua` |
+
+Przed użyciem uzupełnij w pliku położenie i listę rolet. Domyślnie `DRY_RUN = true`: moduł tylko zapisuje w logu, co by zrobił.

@@ -9,11 +9,12 @@
     {
       "id": "blebox",
       "name": "BleBox",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "description": "BleBox switchBox po lokalnym HTTP",
       "author": "VonXavier",
       "path": "plugins/blebox",
-      "tags": ["blebox", "relay"]
+      "tags": ["blebox", "relay"],
+      "requires": { "vclu": ">=1.13.0" }
     },
     {
       "id": "shelly",
