@@ -19,11 +19,12 @@
     {
       "id": "shelly",
       "name": "Shelly",
-      "version": "0.3.1",
-      "description": "Shelly po lokalnym HTTP oraz mqtt",
+      "version": "0.4.0",
+      "description": "Shelly Gen2+ po lokalnym HTTP oraz MQTT (także własny prefiks tematu)",
       "author": "VonXavier",
       "path": "plugins/shelly",
-      "tags": ["shelly", "relay"]
+      "tags": ["shelly", "relay", "mqtt", "http"],
+      "requires": { "vclu": ">=1.13.0" }
     },
     {
       "id": "auto-dashboard",

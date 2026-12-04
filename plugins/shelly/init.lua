@@ -1,5 +1,5 @@
 --[[
-    Shelly plugin dla vCLU (v0.3.1)
+    Shelly plugin dla vCLU (v0.4.0, Plugin API 2, vclu 1.13+)
 
     Fabryka obiektow dla urzadzen Shelly Gen2 / Gen3 / Gen4 (API RPC) po lokalnym HTTP,
     z przekaznikiem (komponent "switch") i pomiarem mocy. Tak jak @vonxavier/blebox: plugin nie ma
@@ -25,22 +25,28 @@
     (shellyplugmg3-907069747f40). Adres IP nie jest potrzebny: plugin znajduje urzadzenie po id
     i sam sledzi zmiane adresu (DHCP).
 
-    transport (domyslny wybierasz w vCLU: Plugins -> Shelly -> Configure -> transport;
-               opcja transport w create() zawsze ma pierwszenstwo nad ustawieniem pluginu):
-      "http" (domyslnie) - plugin sam odpytuje Shelly po HTTP (wymaga IP w tej samej sieci).
+    transport (opcja create(); od 0.4.0 plugin nie ma wlasnej konfiguracji):
+      "http" (domyslnie) - plugin sam odpytuje Shelly po HTTP, port 80 (IP w tej samej sieci).
       "mqtt" - Shelly laczy sie z brokerem MQTT, a plugin rozmawia z nim przez ten sam broker
                (natychmiastowe zmiany stanu, bez odpytywania). Szczegoly w README.
         local gniazdo = sh:create({ deviceId = "907069747f40", transport = "mqtt" })
-        -- jesli w Shelly zmieniles prefiks tematu MQTT: topic = "moj/prefiks"
+        -- jesli w Shelly zmieniles prefiks tematu MQTT: topic = "moj/prefiks" (1 do 3 poziomow)
+
+    Uprawnienia (plugin.json): lan na port 80 oraz MQTT tylko na tematy Shelly RPC:
+      <prefiks>/online, <prefiks>/events/rpc, <prefiks>/rpc i odpowiedzi na vclu/shelly/<id>/rpc.
 
     Wymagania: Shelly Gen2 lub nowszy. HTTP: bez hasla (auth_en = false).
 ]]
 
 local plugin = Plugin:new("shelly", {
     name = "Shelly",
-    version = "0.3.1",
+    version = "0.4.0",
     description = "Factory for Shelly Gen2+ switch objects (local HTTP RPC or MQTT)"
 })
+
+if type(plugin.has) ~= "function" then
+    error("@vonxavier/shelly wymaga vclu 1.13 lub nowszego", 0)
+end
 
 -- pcall, jesli sandbox go nie ma, wywolujemy funkcje bez ochrony
 local _pcall = pcall or function(f, ...) return true, f(...) end
@@ -51,14 +57,19 @@ local HTTP_TIMEOUT = 3000    -- ms
 local PROBE_TIMEOUT = 800    -- ms, odpowiedz na skanowanie
 local SCAN_CONCURRENCY = 10
 local SCAN_COOLDOWN = 30     -- s, minimalny odstep miedzy skanami tej samej podsieci
+local SCAN_COOLDOWN_MAX = 600 -- s, gdy szukanego urzadzenia nie ma w sieci, odstep rosnie do tylu
+local MAX_TOPIC_LEVELS = 3   -- tyle poziomow prefiksu MQTT obejmuja uprawnienia w plugin.json
+local SRC_PREFIX = "vclu/shelly/"   -- tu Shelly odsyla odpowiedzi RPC (<src>/rpc)
 
 local defaultSubnet = "192.168.1"
-local defaultTransport = "http"   -- ustawiany w konfiguracji pluginu (onInit)
+local defaultTransport = "http"   -- create() bez transport; stara konfiguracja (<0.4.0) w onInit
 local records = {}       -- key -> rekord urzadzenia (wspolny dla wszystkich kanalow urzadzenia)
 local knownIps = {}      -- deviceId -> ostatni adres IP (zapisywane w KV)
 local discovered = {}    -- deviceId -> { id, ip, product } (znalezione skanem)
 local scanning = {}      -- podsiec -> true gdy trwa skan
 local lastScan = {}      -- podsiec -> os.time() ostatniego skanu
+local scanWait = {}      -- podsiec -> obecny odstep miedzy skanami (s), rosnie gdy kogos brakuje
+local instances = {}     -- id obiektu -> ShellySwitch (drugi create() z tym samym id zwraca ten sam)
 
 -- pola pomiarowe sprawdzane przy wykrywaniu zmiany (zdarzenie OnMeasure)
 local MEASURE_FIELDS = { "power", "voltage", "current", "freq", "energy", "temperature" }
@@ -66,6 +77,19 @@ local MEASURE_FIELDS = { "power", "voltage", "current", "freq", "energy", "tempe
 --------------------------------------------------------------------------------
 -- HELPERS
 --------------------------------------------------------------------------------
+
+-- plugin:setTimeout: DEVELOPMENT.md i upstream maja (ms, fn), a runtime vclu 1.13 w sandboxie
+-- przyjmuje tylko (fn, ms) i na (ms, fn) rzuca bledem. Probujemy kolejnosci z dokumentacji,
+-- a gdy runtime ja odrzuci, raz na zawsze przechodzimy na (fn, ms).
+local timerFnFirst = false
+local function after(ms, fn)
+    if not timerFnFirst then
+        local ok, id = _pcall(plugin.setTimeout, plugin, ms, fn)
+        if ok then return id end
+        timerFnFirst = true
+    end
+    return plugin:setTimeout(fn, ms)
+end
 
 local function call(cb, ...)
     if cb then _pcall(cb, ...) end
@@ -276,7 +300,7 @@ local function warnAuth(rec)
     if not rec.authWarned then
         rec.authWarned = true
         plugin:log("error", "Shelly " .. label(rec)
-            .. ": urzadzenie ma wlaczone haslo (auth), v0.1 go nie obsluguje - wylacz haslo w Shelly")
+            .. ": urzadzenie ma wlaczone haslo (auth), plugin go nie obsluguje - wylacz haslo w Shelly")
     end
 end
 
@@ -285,6 +309,7 @@ end
 --------------------------------------------------------------------------------
 
 local function adopt(rec, ip, d)
+    scanWait[subnetOf(rec)] = nil
     rec.ip = ip
     rec.fails = 0
     rec.lastVerify = os.time()
@@ -309,7 +334,7 @@ local function onFound(d, ip)
         discovered[d.id].ip = ip
     end
     for key, rec in pairs(records) do
-        if rec.deviceId == d.id and (not rec.online or rec.ip ~= ip) then
+        if rec.transport == "http" and rec.deviceId == d.id and (not rec.online or rec.ip ~= ip) then
             adopt(rec, ip, d)
         end
     end
@@ -318,7 +343,7 @@ end
 local function scanSubnet(subnet, reason)
     if scanning[subnet] then return end
     local now = os.time()
-    if lastScan[subnet] and now - lastScan[subnet] < SCAN_COOLDOWN then return end
+    if lastScan[subnet] and now - lastScan[subnet] < (scanWait[subnet] or SCAN_COOLDOWN) then return end
     scanning[subnet] = true
     lastScan[subnet] = now
 
@@ -352,6 +377,22 @@ local function scanSubnet(subnet, reason)
         if running == 0 and idx > #ips and scanning[subnet] then
             scanning[subnet] = nil
             plugin:log("info", "Skan " .. subnet .. ".x (" .. reason .. ") zakonczony, znaleziono: " .. found)
+            -- Kogo z tej podsieci nadal brakuje? Wtedy kolejny skan pozniej (60 s, 120 s ... do 10 min),
+            -- zeby urzadzenie, ktorego nie ma w sieci, nie skanowalo jej bez przerwy.
+            local missing = {}
+            for key, rec in pairs(records) do
+                if rec.transport == "http" and not rec.ip and subnetOf(rec) == subnet then
+                    missing[#missing + 1] = label(rec)
+                end
+            end
+            if #missing > 0 then
+                local wait = math.min((scanWait[subnet] or SCAN_COOLDOWN) * 2, SCAN_COOLDOWN_MAX)
+                scanWait[subnet] = wait
+                plugin:log("warn", "Nie znaleziono Shelly " .. table.concat(missing, ", ") .. " w " .. subnet
+                    .. ".x, kolejny skan za " .. wait .. " s (sprawdz deviceId i podsiec)")
+            else
+                scanWait[subnet] = nil
+            end
         end
     end
 
@@ -486,7 +527,7 @@ local function mqttRequest(rec, method, params, cb)
     local id = rec.rpcId
     local entry = { cb = cb }
     rec.rpcPending[id] = entry
-    entry.timer = plugin:setTimeout(RPC_TIMEOUT, function()
+    entry.timer = after(RPC_TIMEOUT, function()
         if rec.rpcPending[id] then
             rec.rpcPending[id] = nil
             call(cb, false, "timeout")
@@ -857,7 +898,7 @@ function ShellySwitch:onChange(callback)
     if self._known then
         -- stan jest juz znany: podajemy go raz nowemu subskrybentowi (old = nil)
         local live = true
-        plugin:setTimeout(1, function()
+        after(1, function()
             if live then call(callback, self._value, nil) end
         end)
         return function() live = false; unsub() end
@@ -870,7 +911,7 @@ function ShellySwitch:onMeasure(callback)
     local unsub = self:on_event("OnMeasure", callback)
     if self._known and self._m then
         local live = true
-        plugin:setTimeout(1, function()
+        after(1, function()
             if live then call(callback, self._m) end
         end)
         return function() live = false; unsub() end
@@ -882,20 +923,30 @@ end
 -- PLUGIN FACTORY
 --------------------------------------------------------------------------------
 
-plugin:onInit(function(config)
+plugin:onInit(function(config, info)
     knownIps = decodeIps(plugin:kvGet("ips", ""))
 
-    -- domyslny transport z konfiguracji pluginu (lista rozwijana w vCLU)
+    -- Do 0.3.x domyslny transport byl w konfiguracji pluginu. Od 0.4.0 plugin jest fabryka bez
+    -- konfiguracji (Plugin API 2), a transport podaje sie w create(). Jesli vCLU nadal przekazuje
+    -- stary zapis, honorujemy go, zeby aktualizacja nie przelaczyla dzialajacego MQTT na HTTP.
     defaultTransport = "http"
     local wanted = type(config) == "table" and config.transport or nil
     if wanted ~= nil and wanted ~= "" then
         wanted = string.lower(tostring(wanted))
         if wanted == "http" or wanted == "mqtt" then
             defaultTransport = wanted
+            if wanted ~= "http" then
+                plugin:log("warn", "Transport z konfiguracji pluginu (" .. wanted .. ") jest przestarzaly:"
+                    .. " dopisz transport = \"" .. wanted .. "\" w create(), konfiguracji nie ma od 0.4.0")
+            end
         else
             plugin:log("warn", "Nieznany transport w konfiguracji: '" .. wanted
                 .. "' (dozwolone: http, mqtt), uzywam http")
         end
+    end
+    local prev = type(info) == "table" and info.previousVersion or nil
+    if prev and prev ~= "" and prev ~= "0.4.0" then
+        plugin:log("info", "Shelly: aktualizacja z " .. tostring(prev) .. " do 0.4.0")
     end
     plugin:log("info", "Shelly factory ready (domyslny transport: " .. defaultTransport .. ")")
 end)
@@ -905,7 +956,9 @@ plugin:onCleanup(function()
         stopPolling(rec)
     end
     records = {}
+    instances = {}
     scanning = {}
+    for s in pairs(scanWait) do scanWait[s] = nil end
     onlineWatch = false
     onlineSeen = {}
     plugin:log("info", "Shelly cleanup")
@@ -920,7 +973,8 @@ end)
 --   ip        - opcjonalna podpowiedz adresu; bez deviceId urzadzenie nie przetrwa zmiany IP
 --   subnet    - podsiec do skanowania (3 pierwsze oktety), domyslnie ustawiona przez setSubnet()
 --   polling, pollInterval - odpytywanie stanu (domyslnie wlaczone, co 2 s)
---   transport - "http" (domyslnie); MQTT dojdzie w kolejnej wersji
+--   transport - "http" (domyslnie) albo "mqtt"
+--   topic     - tylko mqtt: prefiks tematu Shelly, gdy zmieniony w Shelly (1-3 poziomy, bez + i #)
 function plugin:create(options)
     if type(options) == "string" then
         options = { deviceId = options }
@@ -938,6 +992,21 @@ function plugin:create(options)
 
     if transport == "mqtt" then
         prefix = options.topic
+        if prefix ~= nil then
+            prefix = tostring(prefix)
+            local _, slashes = string.gsub(prefix, "/", "")
+            if prefix == "" or string.find(prefix, "[+#]") or string.find(prefix, "//", 1, true)
+                or string.sub(prefix, 1, 1) == "/" or string.sub(prefix, -1) == "/" then
+                error("shelly: niepoprawny topic \"" .. prefix .. "\" (bez + i #, bez / na poczatku i koncu)")
+            end
+            if slashes + 1 > MAX_TOPIC_LEVELS then
+                error("shelly: topic \"" .. prefix .. "\" ma wiecej niz " .. MAX_TOPIC_LEVELS
+                    .. " poziomy; uprawnienia MQTT pluginu obejmuja prefiksy do " .. MAX_TOPIC_LEVELS .. " poziomow")
+            end
+            if string.sub(prefix, 1, #SRC_PREFIX) == SRC_PREFIX then
+                error("shelly: topic nie moze zaczynac sie od " .. SRC_PREFIX .. " (tematy odpowiedzi pluginu)")
+            end
+        end
         -- pelny id (model-mac) to zarazem domyslny prefiks tematu MQTT Shelly
         if not prefix and options.deviceId
             and string.match(tostring(options.deviceId), "^[%w_]+%-%x+$") then
@@ -962,7 +1031,7 @@ function plugin:create(options)
         if transport == "mqtt" then
             rec = newRecord(key, deviceId, nil, options.subnet, "mqtt", prefix)
             rec.polling = false
-            rec.src = "vclu/shelly/" .. sanitize(key)
+            rec.src = SRC_PREFIX .. sanitize(key)
             records[key] = rec
             ensureOnlineWatch()
             if prefix then
@@ -982,7 +1051,20 @@ function plugin:create(options)
         end
     end
 
+    local channel = tonumber(options.channel) or 0
+    local ident = rec.deviceId and rec.deviceId or sanitize(rec.ip or rec.key)
+    local objId = options.id or ("shelly_" .. ident .. "_" .. channel)
+    local existing = instances[objId]
+    if existing then
+        if existing._rec == rec and existing._channel == channel then
+            plugin:log("error", "shelly: obiekt " .. objId .. " juz istnieje, zwracam istniejacy")
+            return existing
+        end
+        error("shelly: id \"" .. objId .. "\" jest juz uzyte przez inne urzadzenie lub kanal")
+    end
+
     local sw = ShellySwitch:new(rec, options)
+    instances[sw._id] = sw
     plugin:log("info", "Created: " .. sw._name .. " (" .. label(rec) .. " #" .. sw._channel
         .. ", " .. rec.transport .. ")")
     return sw

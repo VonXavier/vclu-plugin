@@ -40,8 +40,9 @@ local DEVICES = {
         name     = "Gniazdo Shelly",        -- nazwa
 
         -- Sposob polaczenia z Shelly: "http" (domyslnie) albo "mqtt" (README, krok 5).
+        -- Od wtyczki 0.4.0 transport ustawia sie tylko tutaj (wtyczka nie ma juz konfiguracji).
         -- transport = "mqtt",
-        -- topic     = "moj/prefiks",   -- tylko gdy w Shelly zmieniles prefiks tematu MQTT
+        -- topic     = "moj/prefiks",   -- tylko gdy w Shelly zmieniles prefiks tematu MQTT (1-3 poziomy)
 
         -- DOUT w vCLU, ktory Grenton widzi jako przekaznik (usun linie, jesli niepotrzebny).
         -- Wpisz ID z panelu vCLU (np. "CLU.DOU5048") albo nazwe z kreatora
