@@ -2,10 +2,12 @@
 
 W panelu vCLU: **Plugins → Repositories**, dodaj `https://github.com/VonXavier/vclu-plugin`.
 
-| Plugin | Opis |
+## Lista wtyczek
+
+| Wtyczka | Co robi |
 |---|---|
-| [auto-dashboard](plugins/auto-dashboard/README.md) | Dashboard budowany z rejestru obiektów |
-| [blebox](plugins/blebox/README.md) | BleBox po lokalnym HTTP |
-| [inpost](plugins/inpost/README.md) | Powiadomienia o paczkach InPost |
-| [shelly](plugins/shelly/README.md) | Shelly po HTTP lub MQTT |
-| [zakupy](plugins/zakupy/README.md) | Lista zakupów |
+| [Automatyczny Dashboard](plugins/auto-dashboard/README.md) | Sam buduje dashboard ze świateł, ściemniaczy, rolet i czujników w vCLU, także dla aplikacji vclu. |
+| [BleBox](plugins/blebox/README.md) | Steruje urządzeniami switchBox, switchBoxD i gateBox po lokalnym HTTP, bez chmury. |
+| [InPost Paczki](plugins/inpost/README.md) | Znajduje numery paczek w Gmailu i daje Grentonowi sygnał: nowa, do odbioru, odebrana. |
+| [Shelly](plugins/shelly/README.md) | Łączy Shelly Gen2 i nowsze z Grentonem po HTTP lub MQTT: przekaźnik i pomiar mocy. |
+| [Lista zakupów](plugins/zakupy/README.md) | Kilka list zakupów na dashboardzie, z obsługą głosową i przez agentów. |
