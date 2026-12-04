@@ -82,6 +82,43 @@ end)
 ifttt:sendJson("raport", { temp = 21.5 })  -- trigger "with a JSON payload"
 ```
 
+### Pierwszy test krok po kroku
+
+Przykład: włączenie wejścia w domu wycisza telefon z Androidem (potrzebna aplikacja IFTTT na telefonie).
+
+**W IFTTT** utwórz Applet:
+
+- **If:** Webhooks → **Receive a web request**. Nie wybieraj wersji *with a JSON payload*, bo powiązania
+  z tabeli jej nie uruchomią (taki adres ma w sobie `/json/`).
+- **Event Name:** `wycisz_telefon`. Tylko litery bez polskich znaków, cyfry, `_` i `-`.
+  Nie wpisuj tu kodu obiektu (kropka jest niedozwolona).
+- **Then:** Android Device → *Mute ringtone*.
+
+**W vCLU**, w kroku z powiązaniami, dodaj jeden wiersz:
+
+| Kierunek | Nazwa | Kod obiektu | Do IFTTT, gdy |
+|---|---|---|---|
+| vCLU → IFTTT | `wycisz_telefon` | np. `CLU123456789.DIN0001` | włączy się |
+
+**Nazwa** musi być dokładnie taka sama jak Event Name. Niepotrzebne wiersze odznacz w kolumnie **Dodaj**.
+Na telefonie tabelę najwygodniej przeglądać w poziomie.
+
+Potem:
+
+1. Kliknij **Dalej** i zapisz kod modułu w ostatnim kroku. Bez tego zmiany w tabeli nie zadziałają.
+2. Zrób **Reload Lua Runtime** i odczekaj co najmniej 10 s.
+3. Włącz wejście **raz** (każde uruchomienie zużywa kredyty).
+4. W IFTTT otwórz Applet i sprawdź **Activity**.
+
+Jeśli nadal widzisz **Never run**, sprawdź typ triggera, nazwę po obu stronach i kod obiektu, a potem zajrzyj
+do logu vCLU. Ostatni błąd wtyczki pokazuje też akcja `status`.
+
+Przy Webhooks i *Mute ringtone* IFTTT pokazywał (grudzień 2026) 20 + 15 kredytów, czyli około 28 uruchomień
+z 1000 miesięcznie.
+
+Adres webhooka widoczny w Applecie zawiera Twój **klucz**. Zamaż go przed udostępnieniem zrzutu ekranu lub logu.
+Jeśli klucz wyciekł, wygeneruj nowy w ustawieniach Webhooks i wpisz go w konfiguracji wtyczki.
+
 ## 4. IFTTT → vCLU
 
 Applet: **If** cokolwiek. **Then** Webhooks → *Make a web request*:
