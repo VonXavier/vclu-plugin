@@ -6,7 +6,7 @@
     default one: calls that name no list use it. Dashboard /d/zakupy_lista, declared in
     plugin.json, behind login. Who else opens it (no login, a PIN, the vclu app, roles) and its
     name are the user's: the wizard's Dashboards step writes
-    Plugin.getPlugin("@vclu/zakupy"):dashboardAccess("lista", {...}) to modules/plugins/vclu__zakupy.lua.
+    Plugin.getPlugin("@vonxavier/zakupy"):dashboardAccess("lista", {...}) to modules/plugins/vonxavier__zakupy.lua.
     Actions for agents and voice: add, remove, done, list, clear_done, clear_all, lists,
     create_list, rename_list, delete_list.
 
@@ -14,7 +14,7 @@
     reserved) nor to call another plugin, so it announces new items with onAdded and the
     user's module forwards them (Telegram, ...). The dashboard marks fresh items itself.
 
-        local zakupy = Plugin.getPlugin("@vclu/zakupy")
+        local zakupy = Plugin.getPlugin("@vonxavier/zakupy")
         zakupy:add("mleko, 2 chleby i masło", "Biedronka")
         local off = zakupy:onAdded(function(ev) Logger:info(ev.text) end)
         for _, it in ipairs(zakupy:items()) do Logger:info(it.list .. ": " .. it.label) end
@@ -22,12 +22,12 @@
 
 local plugin = Plugin:new("zakupy", {
     name = "Lista zakupów",
-    version = "1.1.0",
+    version = "1.1.1",
     description = "Shopping lists: dashboard, voice and agent actions, new-item events"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
 if type(plugin.has) ~= "function" then
-    error("@vclu/zakupy needs vclu 1.13 or newer", 0)
+    error("@vonxavier/zakupy needs vclu 1.13 or newer", 0)
 end
 
 local MAX_LABEL = 100    -- characters

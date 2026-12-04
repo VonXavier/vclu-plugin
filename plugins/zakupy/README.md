@@ -18,11 +18,11 @@ otwiera, ustawiasz Ty, nie plugin: Pluginy → Lista zakupów → Konfiguruj, kr
   w aplikacji i **rolami** z chmury (np. `domownicy, gosia`; znane role są do kliknięcia).
   Bez ról listę widzą wszyscy domownicy.
 
-Krok **Kod** pokazuje różnicę i zapisuje to jako kod w `modules/plugins/vclu__zakupy.lua`. To ten
+Krok **Kod** pokazuje różnicę i zapisuje to jako kod w `modules/plugins/vonxavier__zakupy.lua`. To ten
 kod decyduje o dostępie, więc ludzie i agenci mogą go też napisać sami, w dowolnym module:
 
 ```lua
-local zakupy = Plugin.getPlugin("@vclu/zakupy")
+local zakupy = Plugin.getPlugin("@vonxavier/zakupy")
 if zakupy then
     zakupy:dashboardAccess("lista", { name = "Zakupy", auth = "public",
         remote = { pin = false, roles = { "domownicy", "gosia" } } })
@@ -68,7 +68,7 @@ moduł, bo to Ty decydujesz, dokąd idzie powiadomienie. Przykład z pluginem Te
 (`modules/zakupy_powiadomienia.lua`):
 
 ```lua
-local zakupy = Plugin.getPlugin("@vclu/zakupy")
+local zakupy = Plugin.getPlugin("@vonxavier/zakupy")
 local tg = Plugin.getPlugin("@vclu/telegram")
 
 if zakupy and tg then
@@ -128,7 +128,7 @@ Każda akcja zwraca też `text`: krótkie zdanie po polsku, co się stało.
 ## Kod w module
 
 ```lua
-local zakupy = Plugin.getPlugin("@vclu/zakupy")
+local zakupy = Plugin.getPlugin("@vonxavier/zakupy")
 
 zakupy:add("mleko, 2 chleby i masło")             -- pierwsza lista
 zakupy:add("kawa", "Biedronka")                   -- lista po nazwie

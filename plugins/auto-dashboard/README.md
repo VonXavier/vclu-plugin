@@ -27,3 +27,9 @@ Po zmianie ustawień przejdź kreator ponownie: pokaże różnicę względem obe
 ## Bezpieczeństwo
 Bez PIN-u każdy domownik z dostępem do dashboardu może sterować wszystkim, co na nim jest.
 Ustaw PIN i sprawdź listę wrażliwych słów.
+
+## Wariant bez pluginu: `auto.lua`
+Ten sam pomysł jako zwykły moduł, gdy plugin nie działa:
+1. Wgraj `auto.lua` do `modules/dashboards/auto.lua`.
+2. W `modules/init.lua`, po załadowaniu `om.lua`, dodaj `require("dashboards/auto")`.
+3. Dashboard: `/d/auto`.
