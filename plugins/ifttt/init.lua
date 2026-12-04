@@ -13,7 +13,7 @@
 
 local plugin = Plugin:new("ifttt", {
     name = "IFTTT",
-    version = "0.2.1",
+    version = "0.2.2",
     description = "IFTTT Webhooks: send events, receive commands through ntfy.sh"
 })
 if type(plugin.has) ~= "function" then
