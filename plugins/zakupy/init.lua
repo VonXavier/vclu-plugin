@@ -24,7 +24,7 @@
 
 local plugin = Plugin:new("zakupy", {
     name = "Lista zakupów",
-    version = "1.2.0",
+    version = "1.2.1",
     description = "Shopping lists: dashboard, voice and agent actions, new-item events"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -48,6 +48,19 @@ local ids = { next = 1, nextList = 1 }
 local ui = { slot = nil, timer = nil }   -- the list whose ⋮ menu is open on the dashboard (shared by everyone who has it open)
 local listeners = {}    -- onChange
 local addListeners = {} -- onAdded: { cb, delay (s), buckets, active }
+
+-- plugin:setTimeout: DEVELOPMENT.md and upstream plugins call it as (ms, fn), but the vclu 1.13
+-- runtime takes (fn, ms) and raises on (ms, fn). Try the documented order; when the runtime
+-- refuses it, use (fn, ms) from then on. A table, not a reassigned upvalue (see above).
+local timerOrder = { fnFirst = false }
+local function after(ms, fn)
+    if not timerOrder.fnFirst then
+        local ok, id = pcall(plugin.setTimeout, plugin, ms, fn)
+        if ok then return id end
+        timerOrder.fnFirst = true
+    end
+    return plugin:setTimeout(fn, ms)
+end
 
 local function clear(t)
     for i = #t, 1, -1 do t[i] = nil end
@@ -238,7 +251,7 @@ local function announce(ev)
                 b = { added = {}, restored = {}, increased = {}, source = ev.source }
                 rec.buckets[ev.list.id] = b
                 local listId = ev.list.id
-                plugin:setTimeout(rec.delay * 1000, function() flush(rec, listId) end)
+                after(rec.delay * 1000, function() flush(rec, listId) end)
             elseif b.source ~= ev.source then
                 b.source = "mixed"
             end
@@ -852,7 +865,7 @@ local function setMenu(slot)
     end
     ui.slot = slot
     if slot then
-        ui.timer = plugin:setTimeout(MENU_SECONDS * 1000, function()
+        ui.timer = after(MENU_SECONDS * 1000, function()
             ui.timer, ui.slot = nil, nil
         end)
     end
