@@ -9,6 +9,11 @@
 Wymagania: vCLU 1.13 lub nowsze i konto IFTTT. **Darmowy plan wystarcza**, ale ma mało kredytów
 (patrz niżej).
 
+## Opóźnienia
+
+Korzystanie z IFTTT może powodować kilkusekundowe opóźnienia (nawet 3-5 s), w obie strony. Polecenie
+przechodzi przez zewnętrzne usługi, więc nie używaj go tam, gdzie potrzebna jest natychmiastowa reakcja.
+
 ## Darmowy plan i kredyty
 
 Od 28.10.2026 darmowy plan IFTTT ma wszystkie usługi, w tym Webhooks, i 1000 kredytów miesięcznie.
