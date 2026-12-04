@@ -47,7 +47,8 @@
         "shopping",
         "list",
         "dashboard",
-        "voice"
+        "voice",
+        "notifications"
       ],
       "requires": {
         "vclu": ">=1.13.0"
