@@ -10,4 +10,4 @@ Zwykłe moduły Lua. To nie są wtyczki, więc nie instaluje się ich z panelu *
 
 Przed użyciem uzupełnij w pliku położenie i listę rolet. Domyślnie `DRY_RUN = true`: moduł tylko zapisuje w logu, co by zrobił.
 
-Moduł powiadomień listy zakupów jest od wersji 1.2.2 w pakiecie wtyczki: [plugins/zakupy/zakupy_powiadomienia.lua](../plugins/zakupy/zakupy_powiadomienia.lua) (wgraj jako `modules/zakupy_powiadomienia.lua`).
+Moduł powiadomień listy zakupów zapisuje od wersji 1.2.3 kreator wtyczki (README wtyczki, sekcja Powiadomienia).

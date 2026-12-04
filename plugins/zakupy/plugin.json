@@ -1,7 +1,7 @@
 {
   "id": "zakupy",
   "name": "Lista zakupów",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Shopping lists (one per shop, with your own names): a dashboard, actions for voice assistants and agents, an API and a new-item event for modules",
   "api": 2,
   "requires": {
@@ -9,10 +9,11 @@
   },
   "permissions": {},
   "author": "vCLU",
+  "form": "form.json",
   "files": [
     "init.lua",
-    "README.md",
-    "zakupy_powiadomienia.lua"
+    "form.json",
+    "README.md"
   ],
   "dashboards": [
     {

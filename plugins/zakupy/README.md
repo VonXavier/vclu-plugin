@@ -75,20 +75,25 @@ listy działają od razu, bez przeładowania pluginu i bez ponownego budowania d
 
 Powiadomienie na telefon wysyła chmura vclu (`Cloud.notify`) i pokazuje je aplikacja vclu jako push,
 więc domownicy nie potrzebują żadnej dodatkowej aplikacji. Plugin nie ma dostępu do `Cloud`
-(to API modułów) i nie może sam założyć modułu, dlatego daje zdarzenie `onAdded`, a wysyła krótki moduł.
-Od 1.2.2 gotowy moduł jest w pakiecie wtyczki: [zakupy_powiadomienia.lua](zakupy_powiadomienia.lua).
+(to API modułów), dlatego daje zdarzenie `onAdded`, a wysyła je moduł. **Moduł zapisuje kreator
+wtyczki**, niczego nie kopiujesz ręcznie:
 
-1. W panelu vCLU otwórz Edytor i utwórz plik **`modules/zakupy_powiadomienia.lua`** (płaski plik w `modules/`
-   wczytuje się sam; w podkatalogu trzeba by dopisać `require` w `modules/init.lua`).
-2. Wklej treść [zakupy_powiadomienia.lua](zakupy_powiadomienia.lua) i zapisz.
-3. W logu powinno być `zakupy_powiadomienia: włączone`. Bez tego modułu plugin minutę po starcie
-   pisze w logu `no module listens to onAdded`.
+1. W panelu vCLU wejdź w **Plugins → Lista zakupów → Configure** (kreator).
+2. Zostaw zaznaczone **Powiadomienia w aplikacji vclu o nowych pozycjach**. Ustaw, przez ile sekund
+   zbierać dopisania w jedno powiadomienie (domyślnie 20 s) i kto je dostaje (wszyscy domownicy albo
+   tylko administratorzy).
+3. W kroku „Kod modułu” kliknij **Zapisz**. vCLU zapisze `modules/plugins/vonxavier__zakupy.lua`
+   (ten sam plik, w którym kreator trzyma dostęp do dashboardu).
+4. W **Editor** kliknij **Reload Lua Runtime**. W logu powinno być `[Zakupy] powiadomienia włączone`.
 
-Najważniejsza część modułu:
+Bez tego plugin minutę po starcie pisze w logu `no module listens to onAdded`.
+Masz z wersji 1.2.2 ręcznie wgrany `modules/zakupy_powiadomienia.lua`? Usuń go, bo powiadomienia
+przychodziłyby podwójnie.
+
+Kreator pisze mniej więcej taki kod:
 
 ```lua
 local zakupy = Plugin.getPlugin("@vonxavier/zakupy")
-
 if zakupy and Cloud then
     zakupy:onAdded(function(ev)
         Cloud.notify{
@@ -207,6 +212,12 @@ wszystkie listy przy reszcie.
   `dashboardAccess`, widgety `input` i `list`, akcje pluginów).
 
 ## Zmiany
+
+### 1.2.3
+- Moduł powiadomień zapisuje kreator wtyczki (`form.json`, krok „Kod modułu”) do
+  `modules/plugins/vonxavier__zakupy.lua`: włączenie, czas zbierania dopisań, odbiorcy.
+  Nie trzeba już kopiować pliku. Dostęp do dashboardu z kroku Dashboardy zostaje w tym samym pliku.
+- Plik `zakupy_powiadomienia.lua` z 1.2.2 usunięty z pakietu.
 
 ### 1.2.2
 - Moduł powiadomień jest w pakiecie wtyczki (`zakupy_powiadomienia.lua`) z instrukcją jako płaski plik

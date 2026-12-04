@@ -24,7 +24,7 @@
 
 local plugin = Plugin:new("zakupy", {
     name = "Lista zakupów",
-    version = "1.2.2",
+    version = "1.2.3",
     description = "Shopping lists: dashboard, voice and agent actions, new-item events"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -954,6 +954,73 @@ local function buildDashboard()
         :build()
 end
 
+--------------------------------------------------------------------------------
+-- Wizard: the module it writes to modules/plugins/vonxavier__zakupy.lua
+--------------------------------------------------------------------------------
+
+local function q(s) return string.format("%q", tostring(s or "")) end
+
+-- The dashboard access the wizard's Dashboards step chose (config._dashboards.lista), written again
+-- so the module keeps it. A new chain replaces the last one, so writing it twice does no harm.
+-- A PIN is not written into the file: with auth "pin" the chain is left to the wizard.
+local function dashboardCode(d)
+    if type(d) ~= "table" or d.auth == "pin" then return nil end
+    local out = { '    zakupy:dashboard("lista")' }
+    if d.name and d.name ~= "" then out[#out + 1] = "        :name(" .. q(d.name) .. ")" end
+    if d.auth and d.auth ~= "" then out[#out + 1] = "        :auth(" .. q(d.auth) .. ")" end
+    if d.remote then out[#out + 1] = "        :remote({ pin = " .. tostring(d.remotePin == true) .. " })" end
+    if type(d.roles) == "table" and #d.roles > 0 then
+        local r = {}
+        for i, v in ipairs(d.roles) do r[i] = q(v) end
+        out[#out + 1] = "        :roles(" .. table.concat(r, ", ") .. ")"
+    end
+    return table.concat(out, "\n")
+end
+
+local NOTIFY = [==[
+    -- Powiadomienia w aplikacji vclu (przez chmurę), gdy ktoś dopisze coś do listy.
+    -- Wtyczka nie może wysłać push sama: Cloud.notify jest tylko w modułach.
+    if not Cloud then
+        Logger:getShared():warn("[Zakupy] brak Cloud (vclu niesparowane z chmurą?), powiadomienia wyłączone")
+    else
+        zakupy:onAdded(function(ev)
+            Cloud.notify{
+                title = "Zakupy: " .. ev.list.name,
+                body = ev.text,                  -- np. „Dodano („Biedronka”): mleko, chleb.”
+                tag = "zakupy-" .. ev.list.id,   -- nowsze powiadomienie z tej listy zastępuje starsze
+                open = "zakupy_lista",           -- dotknięcie otwiera dashboard z listą@@TO@@
+            }
+        end, { delay = @@DELAY@@ })                -- dopisania z tego czasu = jedno powiadomienie
+        Logger:getShared():info("[Zakupy] powiadomienia włączone (zbieranie @@DELAY@@ s)")
+    end
+]==]
+
+plugin:moduleCode(function(cfg)
+    cfg = cfg or {}
+    local out = {
+        "local zakupy = Plugin.getPlugin(" .. q(plugin.id) .. ")",
+        "if not zakupy then",
+        '    Logger:getShared():warn("[Zakupy] plugin nie jest wczytany (Plugins -> Installed, ma byc enabled)")',
+        "else",
+    }
+    local dash = dashboardCode(type(cfg._dashboards) == "table" and cfg._dashboards.lista or nil)
+    if dash then
+        out[#out + 1] = "    -- Dostęp do dashboardu (krok Dashboardy w kreatorze)"
+        out[#out + 1] = dash
+        out[#out + 1] = ""
+    end
+    if cfg.notify ~= false then
+        local delay = math.floor(tonumber(cfg.delay) or 20)
+        if delay < 0 then delay = 0 elseif delay > 600 then delay = 600 end
+        local to = (cfg.to == "admins") and '\n                to = "admins",' or ""
+        out[#out + 1] = (NOTIFY:gsub("@@DELAY@@", tostring(delay)):gsub("@@TO@@", function() return to end))
+    else
+        out[#out + 1] = "    -- Powiadomienia wyłączone w kreatorze."
+    end
+    out[#out + 1] = "end"
+    return table.concat(out, "\n")
+end)
+
 plugin:onInit(function()
     restore()
     buildDashboard()
@@ -961,8 +1028,8 @@ plugin:onInit(function()
     -- Modules load after plugins: give them time, then say once if no module sends notifications
     after(60 * 1000, function()
         if #addListeners == 0 then
-            plugin:log("info", "no module listens to onAdded, so no phone notifications: copy "
-                .. "zakupy_powiadomienia.lua from the plugin to modules/ (README, Powiadomienia)")
+            plugin:log("info", "no module listens to onAdded, so no phone notifications: turn them on "
+                .. "in the plugin wizard (Plugins -> Lista zakupów -> Configure) and reload Lua (README, Powiadomienia)")
         end
     end)
 end)
