@@ -8,12 +8,13 @@ Co dostajesz:
 - pomiary: moc (W), energia (Wh), napięcie (V), prąd (A) i temperatura (°C),
 - opcjonalnie: pomiary jako **cechy użytkownika** na CLU, do skryptów Grentona i aplikacji myGrenton.
 
-Wersja 0.3.1. Połączenie z Shelly: **HTTP** (domyślnie) albo **MQTT**, do wyboru w ustawieniach wtyczki (krok 5).
+Wersja 0.4.0 (Plugin API 2, vCLU 1.13 lub nowsze). Połączenie z Shelly: **HTTP** (domyślnie) albo **MQTT**, wybierane dla każdego urządzenia w `modules/shelly.lua` (krok 5). Aktualizujesz z 0.3.x i używasz MQTT? Przeczytaj [Aktualizacja z 0.3.x](#aktualizacja-z-03x).
 
 ---
 
 ## Czego potrzebujesz
 
+- [ ] vCLU w wersji **1.13 lub nowszej** (starsze nie wczytają tej wersji wtyczki)
 - [ ] vCLU działające w tej samej sieci co Shelly (ta sama podsieć, np. `192.168.1.x`)
 - [ ] Shelly **Gen2 lub nowsze** (Plug M Gen3, Plus, Pro, Mini Gen3 i podobne). Starsze Gen1 (np. Shelly 1, Shelly 2.5) nie działają z tą wersją
 - [ ] Shelly podłączone do Wi-Fi i dodane w aplikacji Shelly
@@ -38,7 +39,11 @@ Wtyczka to folder `shelly` z trzema plikami: `plugin.json`, `init.lua` i `README
 
 1. Wgraj folder `shelly` do katalogu wtyczek vCLU (tam, gdzie masz też `blebox`).
 2. Uruchom ponownie vCLU albo przeładuj wtyczki.
-3. W panelu vCLU, w **Debug → Logs**, wyszukaj `Shelly`. Powinna być linia `Shelly factory ready`.
+3. Przy instalacji (i przy aktualizacji, jeśli wtyczka prosi o więcej niż wcześniej) vCLU pokaże, o jakie **uprawnienia** prosi wtyczka. Zatwierdź je na stronie **Plugins**. Wtyczka prosi tylko o:
+   - **Sieć lokalna, port 80**: HTTP do Shelly i szukanie ich w podsieci po identyfikatorze,
+   - **MQTT, tylko tematy Shelly RPC**: subskrypcja `+/online`, `+/events/rpc` (oraz te same dla prefiksów z 2 i 3 poziomami, np. `+/+/online`) i `vclu/shelly/+/rpc` (odpowiedzi na komendy); publikacja tylko na `+/rpc`, `+/+/rpc`, `+/+/+/rpc` (komendy do Shelly).
+   Nie korzystasz z MQTT? Na stronie **Plugins** możesz zawęzić albo wyłączyć uprawnienie MQTT, HTTP działa bez niego.
+4. W panelu vCLU, w **Debug → Logs**, wyszukaj `Shelly`. Powinna być linia `Shelly factory ready`.
 
 ---
 
@@ -192,29 +197,36 @@ Wymaga **brokera MQTT**, do którego podłączone jest vCLU. Shelly musi łączy
 2. Zaznacz **Włączyć**.
 3. W polu z adresem serwera wpisz adres brokera z kroku 5.1 razem z portem, np. `192.168.1.10:1883`.
 4. Jeśli broker wymaga logowania, wpisz **nazwę użytkownika** i **hasło**.
-5. Zostaw zaznaczone **Powiadomienia o stanie RPC przez MQTT**. Pozostałe pola (identyfikator klienta, prefiks tematu) zostaw domyślne.
+5. Zostaw zaznaczone **Powiadomienia o stanie RPC przez MQTT**. Identyfikator klienta zostaw domyślny. **Prefiks tematu** najlepiej też zostaw domyślny (np. `shellyplugmg3-907069747f40`), wtedy wtyczka rozpozna urządzenie sama. Własny prefiks też działa (np. `dom/kuchnia/czajnik`), patrz krok 5.3.
 6. Kliknij **Zapisz**. Shelly poprosi o **ponowne uruchomienie** urządzenia (w ustawieniach urządzenia jest pozycja **Ponowne uruchomienie**). Wykonaj je.
 7. Po restarcie wróć do zakładki MQTT. Czerwony komunikat **Urządzenie jest odłączone** powinien zniknąć.
 
-### 5.3. Wybierz MQTT w ustawieniach wtyczki
+### 5.3. Wybierz MQTT dla urządzenia w `modules/shelly.lua`
 
-1. W panelu vCLU otwórz stronę **Plugins** i znajdź kafelek **Shelly**.
-2. Kliknij ikonę zębatki (**Configure**).
-3. W polu **transport** wybierz (lub wpisz) `mqtt`. Domyślnie jest `http`.
-4. Kliknij **Save**. Wtyczka przeładuje się i od tej chwili wszystkie Twoje Shelly łączą się przez MQTT.
-
-Jeśli chcesz, możesz też wybrać transport **osobno dla jednego urządzenia** w `modules/shelly.lua`. Taki wpis ma pierwszeństwo przed ustawieniem wtyczki:
+Od wersji 0.4.0 wtyczka nie ma własnych ustawień (Plugin API 2: wtyczka do urządzeń konfiguruje się w kodzie). Transport wybierasz **dla każdego urządzenia** w `modules/shelly.lua`:
 
 ```lua
     {
         deviceId  = "907069747f40",
         name      = "Gniazdo Shelly",
-        transport = "http",           -- to urządzenie zostaje na HTTP, mimo że wtyczka ma mqtt
+        transport = "mqtt",           -- bez tej linii urządzenie łączy się przez HTTP
         dout      = "CLU.DOU5048",
     },
 ```
 
-> Zmieniłeś w Shelly prefiks tematu MQTT? Dopisz go w polu `topic`, np. `topic = "moj/prefiks"`. Bez zmiany prefiksu nie wpisuj nic, wtyczka rozpozna urządzenie sama.
+Zapisz plik. vCLU przeładuje moduły i od tej chwili to Shelly łączy się przez MQTT.
+
+**Własny prefiks tematu.** Zmieniłeś w Shelly prefiks tematu MQTT? Dopisz go w polu `topic`:
+
+```lua
+        transport = "mqtt",
+        topic     = "dom/kuchnia/czajnik",   -- dokładnie tak jak w Shelly
+```
+
+- prefiks może mieć **od 1 do 3 poziomów** (`czajnik`, `kuchnia/czajnik`, `dom/kuchnia/czajnik`); dłuższego nie obejmują uprawnienia wtyczki i `create()` zgłosi błąd,
+- bez `+`, `#`, bez `/` na początku i na końcu,
+- nie może zaczynać się od `vclu/shelly/` (tam Shelly odsyła wtyczce odpowiedzi),
+- bez zmiany prefiksu nie wpisuj nic, wtyczka rozpozna urządzenie sama po `deviceId`.
 
 ### 5.4. Sprawdź
 
@@ -222,7 +234,15 @@ Jeśli chcesz, możesz też wybrać transport **osobno dla jednego urządzenia**
 2. Wciśnij przycisk na gniazdku. DOUT w Object Managerze powinien zmienić stan od razu.
 3. Przełącz DOUT w Grentonie. Gniazdko powinno kliknąć.
 
-> Nie możesz używać HTTP i MQTT naraz dla tego samego Shelly. Chcesz wrócić do HTTP? W ustawieniach wtyczki wybierz `http` i kliknij **Save**.
+> Nie możesz używać HTTP i MQTT naraz dla tego samego Shelly. Chcesz wrócić do HTTP? Usuń linię `transport = "mqtt"` (albo wpisz `"http"`) i zapisz plik.
+
+### Aktualizacja z 0.3.x
+
+W 0.3.x transport ustawiało się w konfiguracji wtyczki (**Plugins → Shelly → Configure**). W 0.4.0 tej konfiguracji już nie ma.
+
+1. Jeśli miałeś tam `mqtt`: przed aktualizacją albo zaraz po niej dopisz `transport = "mqtt"` w każdym urządzeniu w `modules/shelly.lua`.
+2. Na stronie **Plugins** zatwierdź nowe uprawnienia (sieć lokalna port 80 i tematy MQTT z kroku 2). Do czasu zatwierdzenia aktualizacja czeka.
+3. Jeśli vCLU nadal przekazuje wtyczce starą wartość `mqtt`, wtyczka ją uszanuje, ale wypisze w logach ostrzeżenie `Transport z konfiguracji pluginu (mqtt) jest przestarzaly`. Po dopisaniu `transport` w module możesz je zignorować.
 
 ---
 
@@ -232,7 +252,11 @@ Jeśli chcesz, możesz też wybrać transport **osobno dla jednego urządzenia**
 |---|---|
 | W logach nie ma `online` | Sprawdź `deviceId` (te same znaki co w aplikacji Shelly), czy Shelly ma Wi-Fi i czy jest w tej samej podsieci co vCLU. Jeśli podsieć jest inna niż `192.168.1`, odkomentuj w `shelly.lua` linię `sh:setSubnet("192.168.0")` i wpisz swoją |
 | W logach: `ma wlaczone haslo` | Wyłącz hasło w Shelly (krok 1) |
-| `nieznany transport` albo `Nieznany transport w konfiguracji` | W polu `transport` (ustawienia wtyczki lub `shelly.lua`) wpisz `http` albo `mqtt` |
+| `nieznany transport` | W polu `transport` w `shelly.lua` wpisz `http` albo `mqtt` |
+| `niepoprawny topic` albo `ma wiecej niz 3 poziomy` | Popraw `topic` w `shelly.lua` (krok 5.3). Prefiks dłuższy niż 3 poziomy skróć w ustawieniach MQTT Shelly |
+| Po aktualizacji MQTT nic nie robi, HTTP działa | Zatwierdź uprawnienie MQTT na stronie **Plugins** i sprawdź, czy nie jest zawężone tak, że nie obejmuje Twojego prefiksu |
+| `Nie znaleziono Shelly ... kolejny skan za` | Urządzenia o tym `deviceId` nie ma w podsieci. Wtyczka szuka dalej coraz rzadziej (do 10 minut). Sprawdź `deviceId` i podsieć |
+| `obiekt ... juz istnieje, zwracam istniejacy` | To samo urządzenie i kanał są w `DEVICES` dwa razy. Usuń duplikat |
 | MQTT: w logach nie ma `temat MQTT` | Shelly nie jest połączone z brokerem. Sprawdź w Shelly zakładkę MQTT (adres, port, login, brak komunikatu o odłączeniu) i czy to ten sam broker co w vCLU (**Integracje → MQTT**) |
 | MQTT: jest `online`, ale komenda kończy się `timeout` | Sprawdź w Shelly, czy RPC przez MQTT nie zostało wyłączone, i czy broker przepuszcza tematy z prefiksem Shelly |
 | MQTT: urządzenie wciąż `offline` po restarcie Shelly | Poczekaj kilkanaście sekund na ponowne połączenie z brokerem. Jeśli to nie pomaga, zrestartuj Shelly jeszcze raz |
@@ -263,8 +287,8 @@ local gniazdo = sh:create({ deviceId = "907069747f40", channel = 0, name = "Gnia
 | `ip` | - | podpowiedź adresu (tylko transport `http`) |
 | `subnet` | `192.168.1` | podsieć do skanowania (3 pierwsze oktety) |
 | `polling`, `pollInterval` | `true`, `2` s | odpytywanie stanu (tylko transport `http`) |
-| `transport` | z ustawień wtyczki | `"http"` albo `"mqtt"`, nadpisuje ustawienie wtyczki |
-| `topic` | id Shelly | prefiks tematu MQTT, tylko gdy go zmieniłeś w Shelly (transport `mqtt`) |
+| `transport` | `"http"` | `"http"` albo `"mqtt"` |
+| `topic` | id Shelly | prefiks tematu MQTT, tylko gdy go zmieniłeś w Shelly (transport `mqtt`, 1 do 3 poziomów) |
 
 ### Sterowanie i zdarzenia
 
@@ -285,9 +309,26 @@ gniazdo:onMeasure(function(m) print(m.power, m.voltage) end)
 
 `plugin:setSubnet("192.168.0")`, `plugin:scan()`, `plugin:getDevices()`, `plugin:getDiscovered()`.
 
-### Wymagania i ograniczenia v0.2
+Drugie `create()` z tym samym `id` (to samo urządzenie i kanał) zwraca istniejący obiekt i wypisuje błąd w logach.
 
+### Wymagania, uprawnienia i ograniczenia
+
+- vCLU 1.13 lub nowsze (Plugin API 2).
+- Uprawnienia: `lan` tylko port 80; `mqtt` subskrypcja `+/online`, `+/+/online`, `+/+/+/online`, `+/events/rpc`, `+/+/events/rpc`, `+/+/+/events/rpc`, `vclu/shelly/+/rpc`, publikacja `+/rpc`, `+/+/rpc`, `+/+/+/rpc`. Bez internetu.
 - Shelly Gen2 lub nowszy (RPC). Gen1 (`/relay/0`) nie jest obsługiwany.
 - Transport `http`: urządzenie bez hasła (`auth_en = false`). Transport `mqtt`: broker MQTT wspólny dla vCLU i Shelly.
 - Obsługiwany komponent `switch`. Rolety, światła i wejścia dojdą później.
 - Plugin sam nie zmienia stanu obiektów vCLU, więc przypisanie do DOUT (most do Grentona) robi się w `modules/shelly.lua` (krok 3).
+
+## Zmiany
+
+### 0.4.0
+- Plugin API 2: `api: 2`, wymaga vCLU 1.13+, najwęższe uprawnienia (`lan` port 80, tematy MQTT tylko Shelly RPC).
+- Wtyczka bez własnej konfiguracji: `transport` podaje się w `create()`. Stary zapis z konfiguracji jest jeszcze honorowany z ostrzeżeniem.
+- Własny prefiks tematu MQTT sprawdzany w `create()` (1-3 poziomy, bez `+` i `#`).
+- Skan podsieci rzadziej, gdy urządzenia brak (30 s, potem 60 s ... do 10 min). Skan nie dotyka już urządzeń na MQTT.
+- Drugie `create()` z tym samym `id` zwraca istniejący obiekt.
+- Poprawka: `plugin:setTimeout` w runtime vCLU 1.13 przyjmuje `(fn, ms)`, a dokumentacja `(ms, fn)`. W 0.3.1 MQTT wywracało `create()` (timeout RPC) i odtwarzanie stanu w `onChange`. Wtyczka działa teraz z obiema kolejnościami.
+
+### 0.3.1
+- Transport MQTT obok HTTP.

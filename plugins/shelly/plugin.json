@@ -1,23 +1,39 @@
 {
   "id": "shelly",
   "name": "Shelly",
-  "version": "0.3.1",
-  "description": "Fabryka obiektow dla Shelly Gen2/Gen3 (przekaznik + pomiar mocy) po lokalnym HTTP lub MQTT (create)",
+  "version": "0.4.0",
+  "api": 2,
+  "requires": { "vclu": ">=1.13.0" },
+  "permissions": {
+    "lan": {
+      "ports": [80],
+      "why": { "pl": "Sterowanie Shelly po lokalnym HTTP (RPC) i szukanie ich w sieci domowej po identyfikatorze", "en": "Controls Shelly devices over local HTTP (RPC) and finds them on the home network by id" }
+    },
+    "mqtt": {
+      "subscribe": [
+        "+/online",
+        "+/+/online",
+        "+/+/+/online",
+        "+/events/rpc",
+        "+/+/events/rpc",
+        "+/+/+/events/rpc",
+        "vclu/shelly/+/rpc"
+      ],
+      "publish": [
+        "+/rpc",
+        "+/+/rpc",
+        "+/+/+/rpc"
+      ],
+      "why": { "pl": "Tylko tematy Shelly RPC: stan i komendy pod prefiksem urzadzenia (domyslny lub wlasny, do 3 poziomow), odpowiedzi na vclu/shelly/", "en": "Only Shelly RPC topics: state and commands under the device prefix (default or custom, up to 3 levels), replies on vclu/shelly/" }
+    }
+  },
+  "description": "Fabryka obiektow dla Shelly Gen2/Gen3/Gen4 (przekaznik + pomiar mocy) po lokalnym HTTP lub MQTT, takze z wlasnym prefiksem tematu (create)",
   "author": "VonXavier",
   "homepage": "https://github.com/VonXavier/vclu-plugin",
   "files": [
-    "init.lua"
+    "init.lua",
+    "README.md"
   ],
-  "config": {
-    "transport": {
-      "type": "string",
-      "enum": [
-        "http",
-        "mqtt"
-      ],
-      "default": "http"
-    }
-  },
   "docs": [
     {
       "title": "README",
@@ -29,14 +45,5 @@
     "relay",
     "mqtt",
     "http"
-  ],
-  "configSchema": [
-    {
-      "key": "transport",
-      "type": "string",
-      "label": "Transport (http lub mqtt)",
-      "description": "Jak wtyczka rozmawia z Shelly: http (odpytywanie) albo mqtt (przez broker). Mozna nadpisac w create({transport=...}).",
-      "default": "http"
-    }
   ]
 }
