@@ -428,20 +428,21 @@ local function visible(slot) return sectionOpts["Lista " .. slot].visible() end
 check("a section for each of the 10 slots and one to add a list", #d.sections == 11 and d.sections[1].name == "Lista 1"
     and d.sections[10].name == "Lista 10" and d.sections[11].name == "Nowa lista")
 check("only slots with a list are visible", visible(1) and visible(2) and not visible(3) and not visible(10))
-check("the list's name is a widget value", d.widgets.name.getValue() == "Zakupy" and d.widgets.name_2.getValue() == "Lidl"
-    and d.widgets.name_3.getValue() == "")
+check("no name tile, the name is in the card title", d.widgets.name == nil and d.widgets.items.label == "Zakupy - do kupienia"
+    and d.widgets.items_2.label == "Lidl - do kupienia" and d.widgets.items_3.label == "Do kupienia")
 check("each slot has its own widgets", d.widgets.items_2 and d.widgets.clear_done_2 and d.widgets.rename_2 and d.widgets.delete_list_2)
 local addList = d.widgets.new_list
 check("new_list widget creates a list", env.submit("zakupy_lista", "new_list", "Apteka") == true and #plugin:lists() == 3)
-check("the new list shows at once, no rebuild", visible(3) and d.widgets.name_3.getValue() == "Apteka"
-    and env.pendingTimers() == 0 and env.dashboards.zakupy_lista == d)
+check("the new list shows at once and gets its title", visible(3)
+    and env.dashboards.zakupy_lista.widgets.items_3.label == "Apteka - do kupienia")
+d = env.dashboards.zakupy_lista
 ok, err = env.submit("zakupy_lista", "new_list", "apteka")
 check("a taken name is shown as an error", ok == false and err ~= nil)
 check("a slot adds to its own list", env.submit("zakupy_lista", "items_3", "aspiryna") == true
     and plugin:pending("Apteka").count == 1 and d.widgets.items_3.getItems()[1].label == "aspiryna")
 check("and shows only its own items", #d.widgets.items_2.getItems() == 0 or d.widgets.items_2.getItems()[1].label ~= "aspiryna")
 ok = env.submit("zakupy_lista", "rename_2", "Lidl 24h")
-check("rename shows in the same slot", ok == true and d.widgets.name_2.getValue() == "Lidl 24h")
+check("rename shows in the same slot", ok == true and env.dashboards.zakupy_lista.widgets.items_2.label == "Lidl 24h - do kupienia")
 ok, err = env.submit("zakupy_lista", "rename_2", "zakupy")
 check("a taken name on rename is an error", ok == false and err ~= nil)
 d.widgets.menu_2.onTap()
@@ -451,7 +452,7 @@ check("opening another closes the first", d.widgets.rename.opts.visible() and no
 d.widgets.menu_2.onTap()
 d.widgets.delete_list_2.onTap()
 check("deleting a list closes its menu", not d.widgets.delete_list.opts.visible() and not d.widgets.delete_list_2.opts.visible())
-check("delete list: the next one moves up a slot", #plugin:lists() == 2 and d.widgets.name_2.getValue() == "Apteka"
+check("delete list: the next one moves up a slot", #plugin:lists() == 2 and env.dashboards.zakupy_lista.widgets.items_2.label == "Apteka - do kupienia"
     and visible(2) and not visible(3) and d.widgets.items_2.getItems()[1].label == "aspiryna")
 check("the add section is there while there is room", sectionOpts["Nowa lista"].visible() == true)
 for i = 1, 8 do plugin:createList("s" .. i) end

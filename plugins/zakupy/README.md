@@ -48,9 +48,12 @@ o wskazanie listy.
 
 ## Dashboard
 
-Na co dzień każda lista to kafelek z nazwą, pozycje, pole dopisywania i mały przycisk **⋮**.
-Sekcje nazywają się „Lista 1”, „Lista 2” itd., a nazwa Twojej listy (np. „Biedronka”) jest w kafelku
-„Lista”. Sekcji bez listy nie widać.
+Na co dzień każda lista to karta z tytułem „<nazwa> - do kupienia” (np. „Apteka - do kupienia”),
+pozycjami, polem dopisywania i małym przyciskiem **⋮** pod spodem. Sekcji bez listy nie widać.
+
+vclu ma stałe etykiety, więc nazwa jest wpisana w tytuł przy budowie dashboardu. Po utworzeniu,
+zmianie nazwy lub usunięciu listy plugin buduje dashboard na nowo, a aplikacja pokaże nowy tytuł
+po zamknięciu i otwarciu (zachowuje układ, który ma).
 
 - lista: dotknięcie odhacza produkt jako kupiony, krzyżyk go usuwa, a pole na dole dopisuje
   jeden produkt albo kilka naraz, np. `mleko, 2 chleby i masło`;
@@ -224,6 +227,10 @@ wszystkie listy przy reszcie.
   `modules/zakupy_powiadomienia.lua`. Poprzednia instrukcja (`modules/zakupy_powiadomienia/init.lua`)
   nie działała bez dopisania `require` w `modules/init.lua`.
 - Gdy żaden moduł nie słucha `onAdded`, plugin minutę po starcie pisze o tym w logu.
+
+### 1.2.4
+- Dashboard: nazwa listy w tytule karty („Apteka - do kupienia”), bez osobnego kafelka „Lista”
+  i bez napisu „Lista jest pusta”.
 
 ### 1.2.1
 - Poprawka: `plugin:setTimeout` w runtime vclu 1.13 przyjmuje `(fn, ms)`, a dokumentacja `(ms, fn)`.

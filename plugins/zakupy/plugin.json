@@ -1,7 +1,7 @@
 {
   "id": "zakupy",
   "name": "Lista zakupów",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Shopping lists (one per shop, with your own names): a dashboard, actions for voice assistants and agents, an API and a new-item event for modules",
   "api": 2,
   "requires": {

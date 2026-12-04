@@ -24,7 +24,7 @@
 
 local plugin = Plugin:new("zakupy", {
     name = "Lista zakupów",
-    version = "1.2.3",
+    version = "1.2.4",
     description = "Shopping lists: dashboard, voice and agent actions, new-item events"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -200,9 +200,12 @@ local function save()
     plugin:kvSet("nextListId", ids.nextList)
 end
 
+local syncDashboard   -- defined below, once the dashboard is
+
 -- listId: the list that changed, nil when more than one did
 local function changed(listId)
     save()
+    syncDashboard()
     local list = snapshot()
     for _, cb in ipairs(listeners) do
         local ok, err = pcall(cb, list, listId)
@@ -879,6 +882,8 @@ end
 
 -- A list is its name, the items and the field to add to it, with one small ⋮ button. The button opens
 -- the rest for that list only: remove bought, clear, rename, delete. vclu has no menu widget.
+local cardTitle   -- below, with buildDashboard
+
 local function sectionFor(b, slot)
     local function mine() return lists[slot] end
     local function open() return ui.slot == slot and mine() ~= nil end
@@ -891,8 +896,7 @@ local function sectionFor(b, slot)
         return false
     end
     b:section("Lista " .. slot, "cart", { visible = function() return mine() ~= nil end })
-        :status(wid("name", slot), "Lista", "tag", function() return mine() and mine().name or "" end, "")
-        :list(wid("items", slot), "Do kupienia", function()
+        :list(wid("items", slot), cardTitle(slot), function()
             local list, out = mine(), {}
             if not list then return out end
             for i, it in ipairs(plugin:items(list.id)) do
@@ -902,7 +906,7 @@ local function sectionFor(b, slot)
         end, {
             icon = "cart",
             placeholder = "mleko, 2 chleby i masło",
-            empty = "Lista jest pusta",
+            empty = " ",
             onToggle = function(id, done) plugin:setDone(id, done) end,
             onDelete = function(id) plugin:removeId(id) end,
             onAdd = function(text) return addFromDashboard(slot, text) end,
@@ -938,11 +942,29 @@ local function sectionFor(b, slot)
         })
 end
 
+-- Labels are fixed text in vclu, so the list's name is written into the card title when the dashboard
+-- is built: "Apteka - do kupienia". A new or renamed list builds it again; the app shows the new
+-- title after it is reopened (it keeps the layout it has).
+cardTitle = function(slot)
+    local list = lists[slot]
+    if list then return list.name .. " - do kupienia" end
+    return "Do kupienia"
+end
+
+local function titles()
+    local out = {}
+    for slot = 1, MAX_LISTS do out[slot] = cardTitle(slot) end
+    return table.concat(out, "\n")
+end
+
+local builtTitles
+
 local function buildDashboard()
     if type(plugin.dashboard) ~= "function" then
         plugin:log("warn", "this vclu has no plugin dashboards (1.13 needed)")
         return
     end
+    builtTitles = titles()
     local b = plugin:dashboard("lista"):icon("cart"):auth("session"):poll(5)
     for slot = 1, MAX_LISTS do sectionFor(b, slot) end
     b:section("Nowa lista", "plus-circle", { visible = function() return #lists < MAX_LISTS end })
@@ -952,6 +974,10 @@ local function buildDashboard()
             return true
         end, { placeholder = "Biedronka" })
         :build()
+end
+
+syncDashboard = function()
+    if builtTitles and builtTitles ~= titles() then buildDashboard() end
 end
 
 --------------------------------------------------------------------------------
