@@ -11,3 +11,7 @@ W panelu vCLU: **Plugins → Repositories**, dodaj `https://github.com/VonXavier
 | [InPost Paczki](plugins/inpost/README.md) | Znajduje numery paczek w Gmailu i daje Grentonowi sygnał: nowa, do odbioru, odebrana. |
 | [Shelly](plugins/shelly/README.md) | Łączy Shelly Gen2 i nowsze z Grentonem po HTTP lub MQTT: przekaźnik i pomiar mocy. |
 | [Lista zakupów](plugins/zakupy/README.md) | Kilka list zakupów na dashboardzie, z obsługą głosową i przez agentów. |
+
+## Moduły
+
+Moduły Lua, które nie są wtyczkami: [modules/](modules/README.md).

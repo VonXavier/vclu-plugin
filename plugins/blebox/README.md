@@ -1,4 +1,6 @@
-# BleBox plugin (vCLU) v0.3.0
+# BleBox plugin (vCLU) v0.4.1
+
+Wymaga vCLU 1.13 lub nowszego (Plugin API 2). Po aktualizacji z 0.3.0 wejdź w **Plugins → Installed** i jeśli karta pokazuje **czeka na zgodę**, kliknij **Zezwól** (dostęp do sieci domowej, port 80).
 
 Fabryka obiektów dla urządzeń BleBox z API `switchBox` (switchBox, switchBoxD) i `gateBox` (sterownik bramy) po lokalnym HTTP. Bez chmury i bez zmiany firmware. Działa tak jak `@vclu/tasmota-switch`: plugin nie ma własnej konfiguracji, a urządzenia tworzysz w kodzie przez `create()`. Dzięki temu możesz mieć dowolnie wiele urządzeń.
 
@@ -12,7 +14,7 @@ Fabryka obiektów dla urządzeń BleBox z API `switchBox` (switchBox, switchBoxD
 
 1. **Zainstaluj plugin** z repozytorium w panelu vclu. Konfiguracja nie jest potrzebna (`"config": {}`).
 2. **Sprawdź Identyfikator urządzenia** w aplikacji BleBox (Szczegóły, aktualizacja i pomoc → *Identyfikator urządzenia*), np. `ee64c9c7496d`.
-3. **Dodaj plik w `modules/`**, np. `blebox-bridge.lua`, z `examples/blebox-bridge.lua` i wpisz swoje urządzenia (nie używaj `user.lua`, bo to plik OM nadpisywany przy synchronizacji).
+3. **Dodaj plik `modules/blebox-bridge.lua`**: skopiuj przykład `blebox-bridge.lua` z katalogu pluginu (`plugins/blebox/` w repozytorium), odkomentuj potrzebne wiersze i wpisz swoje urządzenia (nie używaj `user.lua`, bo to plik OM nadpisywany przy synchronizacji).
 4. **Przeładuj Lua**. W logu pojawi się `Created: ...`, a po chwili `BleBox <id> online @ <adres>`.
 
 Jeśli Twoja sieć to nie `192.168.1.x`, dodaj w module `bb:setSubnet("192.168.0")` (adres jest potrzebny tylko do znalezienia urządzeń).
@@ -40,7 +42,7 @@ Przy pierwszym odczycie stanu po starcie `onChange` dostaje `old = nil`.
 
 ## Most do Object Managera (DOUT)
 
-Plugin nie może sam zmieniać obiektów vclu (zabezpieczenie sandboxa), dlatego most jest w Twoim module. Przykład w `examples/blebox-bridge.lua`:
+Plugin nie może sam zmieniać obiektów vclu (zabezpieczenie sandboxa), dlatego most jest w Twoim module. Przykład w `blebox-bridge.lua` (w katalogu pluginu):
 
 ```lua
 bridge(lampa, "CLU221062464->DOU6243")
@@ -86,7 +88,7 @@ local brama = bb:createGate({ deviceId = "aa48fafe697f", name = "Brama" })
 bridgeGate(brama, "CLU221062464->DOU0144")
 ```
 
-Pełny przykład z `bridgeGate()` jest w `examples/blebox-bridge.lua`.
+Pełny przykład z `bridgeGate()` jest w `blebox-bridge.lua` (w katalogu pluginu).
 
 ### Opcje `createGate()`
 
@@ -127,7 +129,7 @@ Plugin: `bb:create(opts)`, `bb:createGate(opts)`, `bb:setSubnet("192.168.0")`, `
 
 ## Jak to działa
 
-- Skan podsieci (`GET /api/device/state` po adresach `.1`–`.254`) odpala się tylko wtedy, gdy urządzenie nie ma znanego adresu albo przestało odpowiadać (3 błędy z rzędu). Ostatni adres jest zapamiętany, więc zwykły start jest szybki.
+- Skan podsieci (`GET /api/device/state` po adresach `.1`–`.254`) odpala się tylko wtedy, gdy urządzenie nie ma znanego adresu albo przestało odpowiadać (3 błędy z rzędu). Ostatni adres jest zapamiętany, więc zwykły start jest szybki. Gdy skan nie znajdzie urządzenia, kolejny rusza coraz później (30 s, 60 s, 2 min, 4 min, 8 min, potem co 10 min), żeby urządzenie, którego nie ma w sieci, nie skanowało jej bez przerwy. Po znalezieniu urządzenia albo ręcznym `bb:scan()` odstęp wraca do 30 s.
 - Co 60 s plugin sprawdza, czy pod adresem nadal jest to samo urządzenie (po id), żeby nie sterować cudzym BleBoxem po zmianie adresu.
 - Jedno urządzenie = jedno odpytywanie, niezależnie od liczby przekaźników.
 
@@ -142,24 +144,39 @@ sudo journalctl -u vclu -f | grep -i blebox
 | `skipping @vonxavier/blebox: not configured` | Wpis pluginu w `.vclu.json` nie ma bloku `config`. Ta wersja ma `"config": {}` w `plugin.json`, więc po aktualizacji powinno przejść. Jeśli nie, dopisz do wpisu `"config": {}` przy zatrzymanym vclu. |
 | `blebox-bridge: plugin @vonxavier/blebox niedostepny` | Plugin nie jest zainstalowany albo został pominięty (wiersz wyżej). |
 | `Skan 192.168.1.x (...) zakonczony, znaleziono: 0` | Zła podsieć (`bb:setSubnet(...)`), albo vclu i BleBox są w różnych sieciach. |
+| `Nie znaleziono BleBox <id> w 192.168.1.x, kolejny skan za ... s` | Urządzenia z tym `deviceId` nie ma w podsieci: sprawdź identyfikator w aplikacji BleBox i podsieć. Plugin szuka dalej, ale coraz rzadziej. |
+| `@vonxavier/blebox wymaga vclu 1.13 lub nowszego` | Zaktualizuj vCLU albo zostań przy BleBox 0.3.0. |
 | `nie znaleziono DOUT ...` | Nieprawidłowe id DOUT-a. Sprawdź w OM i czy moduł wirtualny jest w wizardzie i zsynchronizowany. |
 | `Znaleziono BleBox <id> ...` | Skan znalazł urządzenie. Użyj tego id w `create({ deviceId = ... })` (przełączniki) albo `createGate({ deviceId = ... })` (gateBox). |
 
 Nie znasz Identyfikatora? Wywołaj w module `bb:scan()` i zajrzyj do logu.
+
+## Zmiany w 0.4.1
+
+- skan podsieci dla urządzenia, którego nie ma w sieci, rusza coraz rzadziej (do co 10 min) zamiast co 30 s bez końca; w logu jest ostrzeżenie z identyfikatorem,
+- na vCLU 1.12 plugin od razu zgłasza, że wymaga 1.13 lub nowszego (1.12 nie czyta `requires`),
+- `plugin.json` ma tagi; API obiektów i most bez zmian.
+
+## Zmiany w 0.4.0
+
+- Plugin API 2: `plugin.json` ma `"api": 2`, wymaga vCLU 1.13 lub nowszego i deklaruje uprawnienie `lan` (port 80),
+- po aktualizacji z 0.3.0 plugin może czekać na zgodę: dopóki nie klikniesz **Zezwól** w **Plugins → Installed**, most w `modules/` nie dostanie pluginu (w logu `blebox-bridge: plugin @vonxavier/blebox niedostepny`), więc przełączniki i brama nie działają,
+- kod i API obiektów bez zmian: `create()`, `createGate()` i most działają jak w 0.3.0,
+- przykład `blebox-bridge.lua` ma urządzenia zakomentowane, z miejscem na Twoje identyfikatory.
 
 ## Zmiany w 0.3.0
 
 - obsługa **gateBox**: `bb:createGate()` i obiekt bramy z `trigger()`,
 - skan podsieci znajduje teraz też gateBox (`type: gateBox`), nie tylko switchBox,
 - zabezpieczenia impulsu: uzbrajanie po starcie, odstęp między impulsami, brak ponowień, odmowa przy offline,
-- `examples/blebox-bridge.lua` ma `bridgeGate()` (DOUT jako przycisk, tylko narastające zbocze),
+- `blebox-bridge.lua` (w katalogu pluginu) ma `bridgeGate()` (DOUT jako przycisk, tylko narastające zbocze),
 - przełączniki działają jak w 0.2.0 (bez zmian w API).
 
 ## Zmiany względem 0.1.x
 
 - plugin nie ma już własnej konfiguracji (`subnet`, `bindings`...): urządzenia konfiguruje się w kodzie przez `create()`,
 - zniknęły obiekty `status`/`dev_*` i zdarzenie `blebox:changed`: zamiast nich jest `onChange()` na obiekcie,
-- most w `modules/` trzeba zastąpić nową wersją z `examples/blebox-bridge.lua`,
+- most w `modules/` trzeba zastąpić nową wersją z `blebox-bridge.lua` (w katalogu pluginu),
 - blok `config` dopisany ręcznie w `.vclu.json` można zostawić (jest ignorowany).
 
 ## Ograniczenia
