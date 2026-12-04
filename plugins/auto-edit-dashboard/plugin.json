@@ -1,12 +1,30 @@
 {
   "id": "auto-edit-dashboard",
   "name": "Auto & Edit Dashboard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność. Kreator generuje moduł.",
-  "author": "vonxavier",
+  "author": "VonXavier",
   "api": 2,
-  "requires": { "vclu": ">=1.13.0" },
+  "requires": {
+    "vclu": ">=1.13.0"
+  },
   "permissions": {},
   "form": "form.json",
-  "files": ["init.lua", "form.json", "README.md"]
+  "files": [
+    "init.lua",
+    "form.json",
+    "README.md"
+  ],
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "tags": [
+    "dashboard",
+    "edit",
+    "android"
+  ],
+  "docs": [
+    {
+      "title": "README",
+      "file": "README.md"
+    }
+  ]
 }

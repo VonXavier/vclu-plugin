@@ -4,7 +4,7 @@
 
 local plugin = Plugin:new("auto-edit-dashboard", {
   name = "Auto & Edit Dashboard",
-  version = "0.1.0"
+  version = "0.1.1"
 })
 
 local TEMPLATE = [==[
@@ -14,6 +14,7 @@ local CFG = {
   columns   = @@COLUMNS@@,
   poll      = @@POLL@@,
   remote    = @@REMOTE@@,
+  login     = @@LOGIN@@,     -- widok bez PIN-u: logowanie do vCLU także w domu
   pin       = @@PIN@@,
   roles     = @@ROLES@@,
   editPin   = @@EDITPIN@@,
@@ -26,10 +27,10 @@ local CFG = {
 
 local reg = _registry or _
 if not reg or not Dashboard or not persist then
-  Logger:warn("auto-edit-dashboard: brak rejestru, Dashboard albo persist")
+  Logger:getShared():warn("auto-edit-dashboard: brak rejestru, Dashboard albo persist")
   return
 end
-
+@@WARN@@
 -- Poprawki użytkownika. Po zmianie tabeli w środku trzeba wywołać st:save().
 local st = persist("autoedit", { names = {}, groups = {}, alias = {}, hidden = {}, order = {}, sorder = {} })
 local selected -- ścieżka edytowanego obiektu (wspólna dla wszystkich, nie zapisywana)
@@ -176,13 +177,16 @@ end
 
 local function addWidget(s, w)
   local o, id, text = w.obj, "w_" .. slug(w.path), label(w)
-  local opts = nil
+  local opts, sensitive = nil, false
   -- wrażliwość sprawdzana po ścieżce i obu nazwach: zmiana nazwy jej nie zdejmuje
-  if hasMatch(CFG.sensitive, w.path .. " " .. w.name .. " " .. text, true) then opts = { remote = false }
+  if hasMatch(CFG.sensitive, w.path .. " " .. w.name .. " " .. text, true) then
+    opts, sensitive = { remote = false }, true
   elseif hasMatch(CFG.readonly, w.path) then opts = { remote = "readonly" } end
 
   if w.kind == "toggle" then
-    s:toggle(id, text, "lightbulb",
+    -- wrażliwy przełącznik (brama, zamek) działa dopiero po przytrzymaniu, nie po stuknięciu
+    if sensitive then opts.hold = true end
+    s:toggle(id, text, sensitive and "shield-lock" or "lightbulb",
       function() return o:getValue() end,
       function(on) if on then o:switchOn() else o:switchOff() end end, opts)
   elseif w.kind == "dimmer" then
@@ -204,8 +208,9 @@ local function addWidget(s, w)
   end
 end
 
-local function access(b, pin, roles)
-  if pin then b:pin(pin) end
+-- PIN, a bez niego logowanie do vCLU (login = false: widok otwarty w sieci domowej)
+local function access(b, pin, roles, login)
+  if pin then b:auth("pin"):pin(pin) elseif login then b:auth("session") end
   if CFG.remote then
     b:remote({ pin = pin ~= nil, poll = CFG.poll })
     if roles then b:roles(roles) end
@@ -214,7 +219,7 @@ end
 
 Dashboard.dynamic("autoedit", function(b)
   b:name(CFG.title):icon("house"):columns(CFG.columns):poll(2)
-  access(b, CFG.pin, CFG.roles)
+  access(b, CFG.pin, CFG.roles, CFG.login)
   local groups, order = layout()
   for _, g in ipairs(order) do
     local visible = {}
@@ -225,7 +230,7 @@ Dashboard.dynamic("autoedit", function(b)
       local s = b:section(g, "grid")
       for _, w in ipairs(visible) do
         local ok, err = pcall(addWidget, s, w)
-        if not ok then Logger:warn("auto-edit-dashboard: " .. w.path .. ": " .. tostring(err)) end
+        if not ok then Logger:getShared():warn("auto-edit-dashboard: " .. w.path .. ": " .. tostring(err)) end
       end
     end
   end
@@ -233,9 +238,8 @@ end)
 
 Dashboard.dynamic("autoedit_cfg", function(b)
   b:name(CFG.title .. " - edycja"):icon("pencil"):columns(1):poll(2)
-  -- PIN edytora; w przeglądarce w domu też wymagany
-  if CFG.editPin then b:auth("pin") end
-  access(b, CFG.editPin, CFG.editRoles)
+  -- edytor nigdy nie jest publiczny: PIN edytora albo logowanie do vCLU
+  access(b, CFG.editPin, CFG.editRoles, true)
   local groups, order = layout()
 
   local objects, sections = {}, {}
@@ -337,11 +341,23 @@ plugin:moduleCode(function(cfg, devices)
   cfg = cfg or {}
   local sensitive = bool(cfg.hideSensitive, true)
       and list(cfg.sensitiveWords or "BRAMA,GARAZ,ALARM,ZAMEK,DRZWI") or "{}"
+  -- PIN, który nie ma 4 cyfr, jest pomijany: moduł mówi o tym w logu przy każdym starcie
+  local warn = {}
+  for key, what in pairs({ pin = "widoku", editPin = "edytora" }) do
+    local v = tostring(cfg[key] or "")
+    if v ~= "" and pinValue(v) == "nil" then
+      warn[#warn + 1] = 'Logger:getShared():warn(' .. q("auto-edit-dashboard: PIN " .. what
+        .. " musi mieć 4 cyfry, pominięty") .. ')'
+    end
+  end
+  table.sort(warn)
   local values = {
     TITLE     = q((cfg.title and cfg.title ~= "") and cfg.title or "Dom"),
     COLUMNS   = tostring(math.floor(tonumber(cfg.columns) or 3)),
     POLL      = tostring(math.floor(tonumber(cfg.poll) or 5)),
     REMOTE    = tostring(bool(cfg.remote, true)),
+    LOGIN     = tostring(bool(cfg.login, true)),
+    WARN      = table.concat(warn, "\n"),
     PIN       = pinValue(cfg.pin),
     ROLES     = textValue(cfg.roles),
     EDITPIN   = pinValue(cfg.editPin),

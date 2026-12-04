@@ -1,4 +1,4 @@
-# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.1.0
+# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.1.1
 
 Automatyczny dashboard z edycją w aplikacji vclu. Dwa dashboardy:
 
@@ -7,15 +7,25 @@ Automatyczny dashboard z edycją w aplikacji vclu. Dwa dashboardy:
 
 ## Instalacja
 1. Dodaj repozytorium w **Plugins → Repositories**.
-2. Zainstaluj plugin, kliknij **Konfiguruj**, ustaw PIN edytora i zapisz wygenerowany moduł.
+2. Zainstaluj plugin, kliknij **Konfiguruj**, ustaw PIN edytora (albo zostaw puste: wtedy logowanie do vCLU) i zapisz wygenerowany moduł.
 
 ## Edycja
 Wybierz obiekt z listy, potem zmień. Poprawki są zapisane w `persist("autoedit")`,
 kluczem jest ścieżka obiektu. Po zmianie ścieżki w OM poprawki tego obiektu przepadają.
 
-## Ograniczenia 0.1.0
-- Wersja nieprzetestowana: ani testami, ani na żywym vCLU.
+## Dostęp
+- Edytor nigdy nie jest publiczny: PIN edytora albo logowanie do vCLU.
+- Widok: PIN widoku, a bez niego logowanie do vCLU (opcja „wymagaj logowania”; wyłączona = widok otwarty w sieci domowej).
+- PIN, który nie ma 4 cyfr, jest pomijany, a moduł pisze o tym w logu.
+- Wrażliwe przełączniki (słowa BRAMA, GARAZ, ALARM, ZAMEK, DRZWI) nie są widoczne w aplikacji przez chmurę, a w domu działają dopiero po przytrzymaniu.
+
+## Ograniczenia
+- Przetestowana w sandboxie vCLU; kreator i aplikacja na żywym vCLU jeszcze nie.
 - Wybrany obiekt w edytorze jest wspólny dla wszystkich.
 - Listy wyboru mogą się odświeżyć dopiero po ponownym otwarciu dashboardu.
-- Bez PIN-u i roli edytować może każdy domownik.
+- Bez PIN-u i roli edytować może każdy zalogowany domownik.
 - Ukrycie obiektu to porządek na ekranie, nie zabezpieczenie.
+
+## Zmiany
+- 0.1.1: edytor i widok domyślnie za logowaniem, wrażliwe przełączniki z przytrzymaniem, ostrzeżenie o złym PIN-ie.
+- 0.1.0: pierwsza wersja.
