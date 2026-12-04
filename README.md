@@ -2,6 +2,10 @@
 
 W panelu vCLU: **Plugins → Repositories**, dodaj `https://github.com/VonXavier/vclu-plugin`.
 
+## Założenia w tworzeniu wtyczek
+
+Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w większości przypadków trzeba dokonać konfiguracji wtyczek.
+
 ## Lista wtyczek
 
 | Wtyczka | Co robi |
