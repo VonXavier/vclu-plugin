@@ -10,19 +10,21 @@
     Actions for agents and voice: add, remove, done, list, clear_done, clear_all, lists,
     create_list, rename_list, delete_list.
 
-    Notifications: a plugin has no way to push to phones (the "notify" permission is only
-    reserved) nor to call another plugin, so it announces new items with onAdded and the
-    user's module forwards them (Telegram, ...). The dashboard marks fresh items itself.
+    Notifications: a plugin has no way to push to phones (Cloud.notify is for modules, not for the
+    plugin sandbox) nor to call another plugin, so it announces new items with onAdded and a short
+    module of the user's sends them to the vclu app with Cloud.notify. onAdded can merge a burst
+    of items into one event (the cloud allows 5 notifications a minute). The dashboard marks fresh
+    items itself.
 
         local zakupy = Plugin.getPlugin("@vonxavier/zakupy")
         zakupy:add("mleko, 2 chleby i masło", "Biedronka")
-        local off = zakupy:onAdded(function(ev) Logger:info(ev.text) end)
+        local off = zakupy:onAdded(function(ev) Cloud.notify("Zakupy", ev.text) end, { delay = 30 })
         for _, it in ipairs(zakupy:items()) do Logger:info(it.list .. ": " .. it.label) end
 ]]
 
 local plugin = Plugin:new("zakupy", {
     name = "Lista zakupów",
-    version = "1.1.1",
+    version = "1.2.0",
     description = "Shopping lists: dashboard, voice and agent actions, new-item events"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -36,15 +38,16 @@ local MAX_QTY = 99
 local MAX_LISTS = 10
 local MAX_LIST_NAME = 40  -- characters
 local DEFAULT_LIST = "Zakupy"
+local MENU_SECONDS = 300   -- an open ⋮ menu closes by itself after 5 minutes
 local FRESH_SECONDS = 3600  -- an item added within the last hour is "new" on the dashboard
 
 -- Changed in place, never reassigned: gopher-lua can lose a reassigned upvalue after a pcall
 local lists = {}        -- { id, name }, in the order they were created; the first is the default
 local items = {}        -- { id, listId, label, done, qty, addedAt }, in the order they were added
 local ids = { next = 1, nextList = 1 }
+local ui = { slot = nil, timer = nil }   -- the list whose ⋮ menu is open on the dashboard (shared by everyone who has it open)
 local listeners = {}    -- onChange
-local addListeners = {} -- onAdded
-local rebuild = { pending = false }
+local addListeners = {} -- onAdded: { cb, delay (s), buckets, active }
 
 local function clear(t)
     for i = #t, 1, -1 do t[i] = nil end
@@ -194,15 +197,57 @@ local function changed(listId)
     end
 end
 
-local function announce(ev)
-    for _, cb in ipairs(addListeners) do
-        local mine = { list = { id = ev.list.id, name = ev.list.name }, added = {}, restored = {}, increased = {},
-            text = ev.text, source = ev.source }
-        for _, field in ipairs({ "added", "restored", "increased" }) do
-            for i, label in ipairs(ev[field]) do mine[field][i] = label end
+local newsText   -- defined below, once tag() exists
+
+local function deliver(cb, ev)
+    local mine = { list = { id = ev.list.id, name = ev.list.name }, added = {}, restored = {}, increased = {},
+        text = ev.text, source = ev.source }
+    for _, field in ipairs({ "added", "restored", "increased" }) do
+        for i, label in ipairs(ev[field]) do mine[field][i] = label end
+    end
+    local ok, err = pcall(cb, mine)
+    if not ok then plugin:log("warn", "onAdded: " .. tostring(err)) end
+end
+
+local function append(dst, src)
+    for _, label in ipairs(src) do
+        local known = false
+        for _, have in ipairs(dst) do
+            if have == label then known = true break end
         end
-        local ok, err = pcall(cb, mine)
-        if not ok then plugin:log("warn", "onAdded: " .. tostring(err)) end
+        if not known then dst[#dst + 1] = label end
+    end
+end
+
+-- A listener with a delay gets one event per list for everything added during the delay; the
+-- first item starts the clock. The cloud lets a home send only 5 notifications a minute.
+local function flush(rec, listId)
+    local b = rec.buckets[listId]
+    rec.buckets[listId] = nil
+    if not b or not rec.active then return end
+    deliver(rec.cb, { list = { id = listId, name = listName(listId) or "?" }, added = b.added,
+        restored = b.restored, increased = b.increased,
+        text = newsText(listId, b.added, b.restored, b.increased), source = b.source })
+end
+
+local function announce(ev)
+    for _, rec in ipairs(addListeners) do
+        if rec.delay > 0 then
+            local b = rec.buckets[ev.list.id]
+            if not b then
+                b = { added = {}, restored = {}, increased = {}, source = ev.source }
+                rec.buckets[ev.list.id] = b
+                local listId = ev.list.id
+                plugin:setTimeout(rec.delay * 1000, function() flush(rec, listId) end)
+            elseif b.source ~= ev.source then
+                b.source = "mixed"
+            end
+            append(b.added, ev.added)
+            append(b.restored, ev.restored)
+            append(b.increased, ev.increased)
+        else
+            deliver(rec.cb, ev)
+        end
     end
 end
 
@@ -264,6 +309,16 @@ local function sentence(...)
         if p then out[#out + 1] = p end
     end
     return table.concat(out, " ")
+end
+
+function newsText(listId, added, restored, increased)
+    local t = tag(listId)
+    local text = sentence(
+        #added > 0 and ("Dodano" .. t .. ": " .. names(added) .. ".") or nil,
+        #restored > 0 and ("Z powrotem na liście" .. t .. ": " .. names(restored) .. ".") or nil,
+        #increased > 0 and ("Więcej" .. t .. ": " .. names(increased) .. ".") or nil
+    )
+    return text
 end
 
 --------------------------------------------------------------------------------
@@ -377,11 +432,7 @@ local function addItems(text, listRef, source)
         end
     end
     local t = tag(list.id)
-    local news = sentence(
-        #r.added > 0 and ("Dodano" .. t .. ": " .. names(r.added) .. ".") or nil,
-        #r.restored > 0 and ("Z powrotem na liście" .. t .. ": " .. names(r.restored) .. ".") or nil,
-        #r.increased > 0 and ("Więcej" .. t .. ": " .. names(r.increased) .. ".") or nil
-    )
+    local news = newsText(list.id, r.added, r.restored, r.increased)
     local touched = #r.added + #r.increased + #r.restored
     if touched > 0 then
         changed(list.id)
@@ -583,15 +634,22 @@ end
 
 --- cb(ev) when something new lands on a list, from the dashboard, a voice assistant or a module:
 -- ev = { list = { id, name }, added, restored, increased (labels), text (a Polish sentence),
--- source = "dashboard" | "action" | "module" }. Items that were already there do not count.
--- This is how a module sends a notification (Telegram, ...): the plugin has no way to push.
--- Returns a function that unsubscribes.
-function plugin:onAdded(cb)
+-- source = "dashboard" | "action" | "module" | "mixed" }. Items that were already there do not count.
+-- opts.delay (seconds, 0 to 600): wait that long after the first item and send one event per list
+-- for everything added meanwhile; the vclu cloud allows 5 notifications a minute per home, so a
+-- delay of 20 to 30 s keeps "milk, bread, butter" typed one by one to a single notification.
+-- A module sends the notification: plugins have no Cloud.notify.
+-- Returns a function that unsubscribes (an event still waiting for its delay is dropped).
+function plugin:onAdded(cb, opts)
     if type(cb) ~= "function" then error("onAdded(fn): fn is a function", 2) end
-    addListeners[#addListeners + 1] = cb
+    local delay = type(opts) == "table" and tonumber(opts.delay) or 0
+    delay = math.max(0, math.min(600, delay))
+    local rec = { cb = cb, delay = delay, buckets = {}, active = true }
+    addListeners[#addListeners + 1] = rec
     return function()
-        for i, c in ipairs(addListeners) do
-            if c == cb then table.remove(addListeners, i) return end
+        rec.active = false
+        for i, r in ipairs(addListeners) do
+            if r == rec then table.remove(addListeners, i) return end
         end
     end
 end
@@ -599,8 +657,6 @@ end
 --------------------------------------------------------------------------------
 -- The lists
 --------------------------------------------------------------------------------
-
-local scheduleRebuild   -- set below, once the dashboard code is there
 
 --- The lists: { { id, name, count (to buy), total } }, the first is the default
 function plugin:lists()
@@ -629,7 +685,6 @@ function plugin:createList(name)
     ids.nextList = ids.nextList + 1
     lists[#lists + 1] = list
     changed(list.id)
-    scheduleRebuild()
     return { id = list.id, name = list.name, text = "Utworzono listę „" .. name .. "”." }
 end
 
@@ -645,7 +700,6 @@ function plugin:renameList(listRef, name)
     local old = list.name
     list.name = name
     changed(list.id)
-    scheduleRebuild()
     return { id = list.id, name = name, text = "Lista „" .. old .. "” nazywa się teraz „" .. name .. "”." }
 end
 
@@ -664,7 +718,6 @@ function plugin:deleteList(listRef)
         if l == list then table.remove(lists, i) break end
     end
     changed(list.id)
-    scheduleRebuild()
     return { removed = list.name, items = n,
         text = "Usunięto listę „" .. list.name .. "”" .. (n > 0 and (" razem z pozycjami: " .. n) or "") .. "." }
 end
@@ -762,11 +815,18 @@ action("delete_list", function(p)
 end)
 
 --------------------------------------------------------------------------------
--- Dashboard: a section per list, then one to start another
+-- Dashboard: fixed slots for MAX_LISTS lists, shown while a list is in them
 --------------------------------------------------------------------------------
 
-local function addFromDashboard(listId, text)
-    local r, err = addItems(text, listId, "dashboard")
+-- The dashboard is built once. Whether a section is there and what a widget shows are read on every
+-- refresh (visible, getItems, getValue), so creating, renaming and deleting a list needs no rebuild
+-- (the app keeps a built dashboard for a while and does not promise to pick up a new layout).
+-- Slot n shows lists[n]. Deleting a list moves the later ones up a slot.
+
+local function addFromDashboard(slot, text)
+    local list = lists[slot]
+    if not list then return false, "tej listy już nie ma" end
+    local r, err = addItems(text, list.id, "dashboard")
     if not r then return false, err end
     if #r.added + #r.increased + #r.restored == 0 and #r.already > 0 then
         return false, "Już na liście: " .. names(r.already)
@@ -784,26 +844,45 @@ local function freshNote(it)
     return "nowe: " .. math.floor(age / 60) .. " min temu"
 end
 
-local function freshCount()
-    local n = 0
-    for _, it in ipairs(items) do
-        if freshNote(it) then n = n + 1 end
+-- Open the ⋮ menu of a slot, close it with nil. One menu is open at a time.
+local function setMenu(slot)
+    if ui.timer then
+        plugin:clearTimer(ui.timer)
+        ui.timer = nil
     end
-    return n
+    ui.slot = slot
+    if slot then
+        ui.timer = plugin:setTimeout(MENU_SECONDS * 1000, function()
+            ui.timer, ui.slot = nil, nil
+        end)
+    end
 end
 
--- The first list keeps the widget ids of 1.0.0
-local function wid(base, list)
-    if list.id == "1" then return base end
-    return base .. "_" .. list.id
+-- Slot 1 keeps the widget ids of 1.0.0
+local function wid(base, slot)
+    if slot == 1 then return base end
+    return base .. "_" .. slot
 end
 
-local function sectionFor(b, list)
-    local listId = list.id
-    b:section(list.name, "cart")
-        :list(wid("items", list), "Do kupienia", function()
-            local out = {}
-            for i, it in ipairs(plugin:items(listId)) do
+-- A list is its name, the items and the field to add to it, with one small ⋮ button. The button opens
+-- the rest for that list only: remove bought, clear, rename, delete. vclu has no menu widget.
+local function sectionFor(b, slot)
+    local function mine() return lists[slot] end
+    local function open() return ui.slot == slot and mine() ~= nil end
+    local function hasDone()
+        local list = mine()
+        if not list then return false end
+        for _, it in ipairs(items) do
+            if it.listId == list.id and it.done then return true end
+        end
+        return false
+    end
+    b:section("Lista " .. slot, "cart", { visible = function() return mine() ~= nil end })
+        :status(wid("name", slot), "Lista", "tag", function() return mine() and mine().name or "" end, "")
+        :list(wid("items", slot), "Do kupienia", function()
+            local list, out = mine(), {}
+            if not list then return out end
+            for i, it in ipairs(plugin:items(list.id)) do
                 out[i] = { id = it.id, label = show(it), done = it.done, note = freshNote(it) }
             end
             return out
@@ -813,27 +892,35 @@ local function sectionFor(b, list)
             empty = "Lista jest pusta",
             onToggle = function(id, done) plugin:setDone(id, done) end,
             onDelete = function(id) plugin:removeId(id) end,
-            onAdd = function(text) return addFromDashboard(listId, text) end,
+            onAdd = function(text) return addFromDashboard(slot, text) end,
         })
-        :button(wid("clear_done", list), "Usuń kupione", "check2-all", function() plugin:clearDone(listId) end, {
-            disabled = function()
-                for _, it in ipairs(items) do
-                    if it.listId == listId and it.done then return false end
-                end
-                return true
-            end,
-        })
-        :button(wid("clear_all", list), "Wyczyść wszystko", "trash", function() plugin:clearAll(listId) end, {
+        :button(wid("menu", slot), "Opcje listy", "three-dots-vertical", function()
+            if open() then setMenu(nil) else setMenu(slot) end
+        end, { color = function() return open() and "warning" or nil end })
+        :button(wid("clear_done", slot), "Usuń kupione", "check2-all", function()
+            if mine() then plugin:clearDone(mine().id) end
+        end, { visible = open, disabled = function() return not hasDone() end })
+        :button(wid("clear_all", slot), "Wyczyść wszystko", "trash", function()
+            if mine() then plugin:clearAll(mine().id) end
+        end, {
             hold = true,
-            disabled = function() return #inScope(listId) == 0 end,
+            visible = open,
+            disabled = function() return not mine() or #inScope(mine().id) == 0 end,
         })
-        :input(wid("rename", list), "Zmień nazwę listy", "pencil", function(text)
-            local r, err = plugin:renameList(listId, text)
+        :input(wid("rename", slot), "Zmień nazwę listy", "pencil", function(text)
+            if not mine() then return false, "tej listy już nie ma" end
+            local r, err = plugin:renameList(mine().id, text)
             if not r then return false, err end
             return true
-        end, { placeholder = list.name })
-        :button(wid("delete_list", list), "Usuń listę", "x-circle", function() plugin:deleteList(listId) end, {
+        end, { placeholder = "Nowa nazwa", visible = open })
+        :button(wid("delete_list", slot), "Usuń listę", "x-circle", function()
+            if mine() then
+                setMenu(nil)
+                plugin:deleteList(mine().id)
+            end
+        end, {
             hold = true,
+            visible = open,
             disabled = function() return #lists <= 1 end,
         })
 end
@@ -844,28 +931,14 @@ local function buildDashboard()
         return
     end
     local b = plugin:dashboard("lista"):icon("cart"):auth("session"):poll(5)
-    for _, list in ipairs(lists) do sectionFor(b, list) end
-    b:section("Nowa lista", "plus-circle")
+    for slot = 1, MAX_LISTS do sectionFor(b, slot) end
+    b:section("Nowa lista", "plus-circle", { visible = function() return #lists < MAX_LISTS end })
         :input("new_list", "Nowa lista (np. sklep)", "plus", function(text)
             local r, err = plugin:createList(text)
             if not r then return false, err end
             return true
         end, { placeholder = "Biedronka" })
-        :status("fresh", "Nowe w ostatniej godzinie", "bell", freshCount, "", { decimals = 0 })
         :build()
-end
-
--- Lists come and go from inside the dashboard's own callbacks: build the sections again after them
-function scheduleRebuild()
-    if rebuild.pending then return end
-    rebuild.pending = true
-    plugin:setTimeout(0, function()
-        rebuild.pending = false
-        local ok, err = pcall(buildDashboard)
-        if not ok then
-            plugin:log("warn", "dashboard not rebuilt, reload the plugin to see the lists: " .. tostring(err))
-        end
-    end)
 end
 
 plugin:onInit(function()
@@ -875,9 +948,10 @@ plugin:onInit(function()
 end)
 
 plugin:onCleanup(function()
+    setMenu(nil)
     clear(listeners)
+    for _, rec in ipairs(addListeners) do rec.active = false end
     clear(addListeners)
-    rebuild.pending = false
 end)
 
 return plugin

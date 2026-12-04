@@ -1,8 +1,9 @@
 # Lista zakupów
 
 Wspólne listy zakupów domu, np. osobna na każdy sklep: na dashboardzie, z asystenta głosowego
-albo agenta i z kodu w module (np. bot Telegram). Listy są zapisane w pluginie i przetrwają
-restart vclu. Plugin zgłasza też każdą nową pozycję, żeby moduł mógł wysłać powiadomienie.
+albo agenta i z kodu w module. Listy są zapisane w pluginie i przetrwają
+restart vclu. Plugin zgłasza też każdą nową pozycję, a krótki moduł zamienia to na powiadomienie
+w aplikacji vclu u wszystkich domowników (przez chmurę vclu, bez Telegrama).
 Plugin nie potrzebuje żadnych uprawnień: nie łączy się z siecią ani z urządzeniami.
 Wymaga vclu 1.13.
 
@@ -47,48 +48,74 @@ o wskazanie listy.
 
 ## Dashboard
 
-Każda lista ma swoją sekcję:
+Na co dzień każda lista to kafelek z nazwą, pozycje, pole dopisywania i mały przycisk **⋮**.
+Sekcje nazywają się „Lista 1”, „Lista 2” itd., a nazwa Twojej listy (np. „Biedronka”) jest w kafelku
+„Lista”. Sekcji bez listy nie widać.
 
 - lista: dotknięcie odhacza produkt jako kupiony, krzyżyk go usuwa, a pole na dole dopisuje
   jeden produkt albo kilka naraz, np. `mleko, 2 chleby i masło`;
-- „Usuń kupione”: zdejmuje z listy odhaczone;
-- „Wyczyść wszystko”: trzeba przytrzymać, czyści tę jedną listę;
-- „Zmień nazwę listy” i „Usuń listę”.
+- **⋮** („Opcje listy”) rozwija opcje tej jednej listy: „Usuń kupione”, „Wyczyść wszystko”
+  (przytrzymać), „Zmień nazwę listy” i „Usuń listę” (przytrzymać). Dotknięcie ⋮ jeszcze raz je zwija,
+  a bez tego zwijają się same po 5 minutach. Naraz jest otwarte jedno menu.
 
-Pozycje dopisane w ostatniej godzinie mają przy sobie znacznik „nowe: 5 min temu”, a na dole
-liczy je „Nowe w ostatniej godzinie”. Dashboard odświeża się co 5 s, więc widzi to każdy, kto ma
-go otwartego. Telefon, na którym dashboard nie jest otwarty, dostanie powiadomienie dopiero
-z modułu (niżej).
+vclu nie ma widżetu menu ani zwijanych sekcji, więc ⋮ to zwykły przycisk, który pokazuje i chowa
+pozostałe kafelki (opcja `visible`). Otwarte menu jest wspólne dla wszystkich, którzy mają dashboard
+otwarty (plugin nie rozróżnia osób).
+
+Nową listę dodajesz polem „Nowa lista” na samym dole (znika, gdy jest już 10 list).
+
+Pozycje dopisane w ostatniej godzinie mają przy sobie znacznik „nowe: 5 min temu”. Dashboard
+odświeża się co 5 s, więc widzi to każdy, kto ma go otwartego. Telefon, na którym dashboard nie jest
+otwarty, dostaje powiadomienie z modułu (niżej).
+
+Dashboard jest zbudowany raz, ze stałymi miejscami na 10 list. Utworzenie, zmiana nazwy i usunięcie
+listy działają od razu, bez przeładowania pluginu i bez ponownego budowania dashboardu.
 
 ## Powiadomienia o nowych pozycjach
 
-Plugin sam nie wyśle powiadomienia: vclu nie ma jeszcze dla pluginów uprawnienia `notify`, a plugin
-nie może wywoływać metod innego pluginu (np. Telegrama). Daje za to zdarzenie `onAdded`, a wysyła
-moduł, bo to Ty decydujesz, dokąd idzie powiadomienie. Przykład z pluginem Telegram
-(`modules/zakupy_powiadomienia.lua`):
+Powiadomienie na telefon wysyła chmura vclu (`Cloud.notify`) i pokazuje je aplikacja vclu jako push,
+więc domownicy nie potrzebują żadnej dodatkowej aplikacji. Plugin nie ma dostępu do `Cloud`
+(to API modułów), dlatego daje zdarzenie `onAdded`, a wysyła krótki moduł. Gotowy jest w tym repozytorium
+([modules/zakupy_powiadomienia](../../modules/zakupy_powiadomienia/init.lua)); wgraj go w vCLU jako
+`modules/zakupy_powiadomienia/init.lua`:
 
 ```lua
 local zakupy = Plugin.getPlugin("@vonxavier/zakupy")
-local tg = Plugin.getPlugin("@vclu/telegram")
 
-if zakupy and tg then
+if zakupy and Cloud then
     zakupy:onAdded(function(ev)
-        tg:send("🛒 " .. ev.text)   -- np. „Dodano („Biedronka”): mleko, chleb.”
-    end)
+        Cloud.notify{
+            title = "Zakupy: " .. ev.list.name,
+            body = ev.text,                       -- np. „Dodano („Biedronka”): mleko, chleb.”
+            tag = "zakupy-" .. ev.list.id,        -- nowsze powiadomienie z tej listy zastępuje starsze
+            open = "zakupy_lista",                -- dotknięcie otwiera dashboard z listą
+        }
+    end, { delay = 20 })
 end
 ```
 
-Żeby dostali go wszyscy domownicy, `chatId` pluginu Telegram ustaw na wspólną grupę.
+`to` pomijasz, bo wtedy powiadomienie dostają wszyscy domownicy (`"all"`). Można je zawęzić:
+`to = "admins"` albo lista osób (`"cloud:<id>"`).
+
+**Po co `delay`.** Chmura przyjmuje 5 powiadomień na minutę i 30 na godzinę na dom, a produkty
+dopisuje się zwykle po jednym. Z `{ delay = 20 }` plugin czeka 20 s od pierwszego dopisanego
+produktu i wysyła jedno zdarzenie na listę ze wszystkim, co w tym czasie doszło („Dodano: mleko,
+chleb, masło.”). Bez `delay` każdy produkt to osobne zdarzenie. Można podać 0 do 600 s.
+
+**Co trzeba mieć.** Vclu sparowane z chmurą, aplikację vclu u każdego domownika i włączone
+powiadomienia: w aplikacji menu ⋮ → **Powiadomienia** (jest tam też **Wyślij testowe
+powiadomienie**). Zwykłe wiadomości trafiają na kanał „Wiadomości z domu”.
 
 `ev` to `{ list = { id, name }, added, restored, increased, text, source }`:
 
 - `added`, `restored` (kupiony wrócił na listę), `increased` (większa ilość): nazwy produktów;
 - `text`: gotowe zdanie po polsku;
-- `source`: skąd to przyszło, `"dashboard"`, `"action"` (głos, agent) albo `"module"`.
-  Dashboard nie przekazuje, kto dopisał, więc plugin tego nie zna.
+- `source`: skąd to przyszło, `"dashboard"`, `"action"` (głos, agent), `"module"` albo `"mixed"`
+  (w jednym oknie `delay` dopisano z kilku źródeł).
 
-Produkt, który już był na liście, powiadomienia nie wywołuje. Każde dopisanie to osobne
-zdarzenie, więc kilka pozycji dopisywanych po jednej da kilka wiadomości.
+Plugin nie wie, kto dopisał (dashboard tego nie przekazuje), więc powiadomienie dostaje też osoba,
+która dopisała produkt, i nie da się go od niej odciąć. Produkt, który już był na liście,
+powiadomienia nie wywołuje, tak samo jak odhaczanie i usuwanie.
 
 ## Głos i agenci
 
@@ -160,7 +187,7 @@ wszystkie listy przy reszcie.
 | `zakupy:lists()` | `{ { id, name, count, total } }`, pierwsza jest domyślna |
 | `zakupy:createList(name)`, `zakupy:renameList(listRef, name)`, `zakupy:deleteList(listRef)` | zarządzanie listami; `nil, błąd`, gdy nazwa jest zajęta, listy nie ma albo to ostatnia |
 | `zakupy:onChange(fn(items, listId))` | po każdej zmianie, `items` ze wszystkich list, `listId` listy, która się zmieniła (`nil`, gdy kilku); zwraca funkcję, która wyrejestrowuje `fn` |
-| `zakupy:onAdded(fn(ev))` | gdy coś nowego trafia na listę (sekcja o powiadomieniach); zwraca funkcję, która wyrejestrowuje `fn` |
+| `zakupy:onAdded(fn(ev), { delay })` | gdy coś nowego trafia na listę (sekcja o powiadomieniach); `delay` w sekundach łączy serię dopisań w jedno zdarzenie; zwraca funkcję, która wyrejestrowuje `fn` |
 
 `addedAt` to czas ostatniego dopisania produktu, także gdy wrócił na listę albo urosła ilość.
 
@@ -168,7 +195,6 @@ wszystkie listy przy reszcie.
 
 - Do 10 list, na każdej do 200 pozycji, nazwa produktu do 100 znaków, listy do 40.
 - Bez kategorii w obrębie listy.
-- Dashboard buduje sekcje po zmianie listy w ułamku sekundy; gdyby się nie odświeżył, wyłącz i włącz plugin (w logu będzie ostrzeżenie).
 - Odmiana nie jest rozpoznawana: `2 mleka` i `mleko` to dwa różne produkty.
 - Dashboard, pole „Dodaj”, lista i akcje wymagają vclu 1.13 (dashboardy pluginów i
   `dashboardAccess`, widgety `input` i `list`, akcje pluginów).

@@ -18,6 +18,20 @@ local env = harness.install({ dashboards = { lista = "Zakupy" }, actions = {
     lists = {}, create_list = { params = { name = NAME } },
     rename_list = { params = { list = NAME, name = NAME } }, delete_list = { params = { list = NAME }, confirm = true },
 } })
+-- The harness builder keeps no section options (visible): record them here, by section name
+local sectionOpts = {}
+do
+    local build = Plugin.dashboard
+    function Plugin.dashboard(self, id)
+        local b = build(self, id)
+        local section = b.section
+        function b.section(me, name, icon, o)
+            sectionOpts[name] = o
+            return section(me, name, icon)
+        end
+        return b
+    end
+end
 local plugin = dofile(here .. "/init.lua")
 plugin._init({})
 
@@ -199,14 +213,32 @@ check("delete", labels() == "mleko|jajkax2")
 
 check("no separate counter: the list shows it", d.widgets.left == nil)
 local clearDone, clearAll = d.widgets.clear_done, d.widgets.clear_all
-check("nothing bought: clear_done disabled", clearDone.opts.disabled() == true)
+local menu = d.widgets.menu
+check("the ⋮ button is there, the rest is not shown", menu and menu.opts.color() == nil and clearDone.opts.visible() == false
+    and clearAll.opts.visible() == false and d.widgets.rename.opts.visible() == false and d.widgets.delete_list.opts.visible() == false)
+menu.onTap()
+check("the ⋮ button opens the options and is highlighted", menu.opts.color() == "warning" and clearDone.opts.visible()
+    and clearAll.opts.visible() and d.widgets.rename.opts.visible() and d.widgets.delete_list.opts.visible())
+check("nothing bought: Usuń kupione is disabled", clearDone.opts.disabled() == true)
 plugin:done("mleko")
-check("something bought: clear_done enabled", clearDone.opts.disabled() == false)
+check("something bought: Usuń kupione is enabled", clearDone.opts.disabled() == false)
 clearDone.onTap()
-check("Usuń kupione", labels() == "jajkax2")
-check("Wyczyść wszystko is held", clearAll.opts.hold == true)
+check("Usuń kupione", labels() == "jajkax2" and clearDone.opts.disabled() == true)
+check("Wyczyść wszystko is held", clearAll.opts.hold == true and d.widgets.delete_list.opts.hold == true)
 clearAll.onTap()
 check("Wyczyść wszystko", #plugin:items() == 0 and clearAll.opts.disabled() == true)
+menu.onTap()
+check("tapping ⋮ again closes it", clearAll.opts.visible() == false and menu.opts.color() == nil)
+menu.onTap()
+check("it closes itself after 5 minutes", clearAll.opts.visible() and env.pendingTimers() == 1)
+local timerMs
+for _, t in pairs(env.timers) do timerMs = t.ms end
+check("the delay is 5 minutes", timerMs == 300000)
+env.runTimers()
+check("closed after the timer", clearAll.opts.visible() == false)
+menu.onTap()
+menu.onTap()
+check("closing by hand drops the timer", env.pendingTimers() == 0)
 
 --------------------------------------------------------------------------------
 -- Several lists
@@ -315,8 +347,7 @@ plugin:add("ser", "Lidl")
 check("the list is in the event", evs[4].list.name == "Lidl")
 env.callAction("add", { item = "kawa", list = "Lidl" })
 check("from an action", evs[5].source == "action" and evs[5].list.name == "Lidl")
-env.runTimers()   -- the dashboard is built again after createList
-env.submit("zakupy_lista", "items_" .. plugin:lists()[2].id, "herbata")
+env.submit("zakupy_lista", "items_2", "herbata")
 check("from the dashboard", evs[6].source == "dashboard" and evs[6].added[1] == "herbata")
 evs[1].added[1] = "zmienione"
 plugin:add("jajka")
@@ -331,6 +362,40 @@ check("unsubscribed is quiet", #evs == n)
 plugin:onAdded(function() error("boom") end)
 check("a failing onAdded listener does not break add", plugin:add("sól") ~= nil and env.log[#env.log]:find("onAdded"))
 check("onAdded wants a function", not pcall(plugin.onAdded, plugin, 5))
+
+--------------------------------------------------------------------------------
+-- onAdded with a delay: one notification for a burst (the cloud allows 5 a minute)
+--------------------------------------------------------------------------------
+
+plugin:clearAll("Zakupy")
+plugin:clearAll("Lidl")
+local burst = {}
+local offBurst = plugin:onAdded(function(ev) burst[#burst + 1] = ev end, { delay = 30 })
+plugin:add("mleko")
+plugin:add("chleb, 2 jajka")
+plugin:add("mleko")
+plugin:add("ser", "Lidl")
+check("nothing is sent before the delay", #burst == 0 and env.pendingTimers() == 2)
+env.runTimers()
+check("one event per list after the delay", #burst == 2)
+check("it holds everything added meanwhile", burst[1].list.name == "Zakupy" and #burst[1].added == 3
+    and burst[1].text == "Dodano („Zakupy”): mleko, chleb, jajka ×2." and burst[1].source == "module")
+check("the other list has its own", burst[2].list.name == "Lidl" and burst[2].text == "Dodano („Lidl”): ser.")
+plugin:add("kawa")
+check("a new burst starts a new clock", #burst == 2 and env.pendingTimers() == 1)
+env.callAction("add", { item = "herbata" })
+env.runTimers()
+check("a mixed source is said so", #burst == 3 and burst[3].source == "mixed" and #burst[3].added == 2)
+plugin:add("sól")
+offBurst()
+env.runTimers()
+check("unsubscribed before the delay ends: dropped", #burst == 3)
+local okLimit, offLimit = pcall(plugin.onAdded, plugin, function() end, { delay = 99999 })
+check("a huge delay is accepted and capped at 10 minutes", okLimit and type(offLimit) == "function")
+plugin:add("pieprz")
+check("capped to 600 s", env.timers[next(env.timers)].ms == 600000)
+offLimit()
+env.runTimers()
 
 --------------------------------------------------------------------------------
 -- Actions for lists
@@ -358,34 +423,52 @@ check("clear_all of a named list", env.callAction("clear_all", { list = "Lidl" }
 -- Dashboard with lists
 --------------------------------------------------------------------------------
 
-env.runTimers()
 d = env.dashboards.zakupy_lista
-check("a section per list and one to add a list", #d.sections == 3 and d.sections[1].name == "Zakupy"
-    and d.sections[2].name == "Lidl" and d.sections[3].name == "Nowa lista")
-local lidl = plugin:lists()[2].id
-check("each list has its own widgets", d.widgets["items_" .. lidl] and d.widgets["clear_done_" .. lidl] and d.widgets["rename_" .. lidl])
+local function visible(slot) return sectionOpts["Lista " .. slot].visible() end
+check("a section for each of the 10 slots and one to add a list", #d.sections == 11 and d.sections[1].name == "Lista 1"
+    and d.sections[10].name == "Lista 10" and d.sections[11].name == "Nowa lista")
+check("only slots with a list are visible", visible(1) and visible(2) and not visible(3) and not visible(10))
+check("the list's name is a widget value", d.widgets.name.getValue() == "Zakupy" and d.widgets.name_2.getValue() == "Lidl"
+    and d.widgets.name_3.getValue() == "")
+check("each slot has its own widgets", d.widgets.items_2 and d.widgets.clear_done_2 and d.widgets.rename_2 and d.widgets.delete_list_2)
+local addList = d.widgets.new_list
 check("new_list widget creates a list", env.submit("zakupy_lista", "new_list", "Apteka") == true and #plugin:lists() == 3)
+check("the new list shows at once, no rebuild", visible(3) and d.widgets.name_3.getValue() == "Apteka"
+    and env.pendingTimers() == 0 and env.dashboards.zakupy_lista == d)
 ok, err = env.submit("zakupy_lista", "new_list", "apteka")
 check("a taken name is shown as an error", ok == false and err ~= nil)
-check("the dashboard is built again after the callback", env.pendingTimers() == 1 and env.runTimers() == 1
-    and #env.dashboards.zakupy_lista.sections == 4)
-env.submit("zakupy_lista", "rename_" .. lidl, "Lidl 24h")
-env.runTimers()
-check("rename shows in the section name", env.dashboards.zakupy_lista.sections[2].name == "Lidl 24h")
-local apteka = plugin:lists()[3].id
-env.dashboards.zakupy_lista.widgets["delete_list_" .. apteka].onTap()
-env.runTimers()
-check("delete list from the dashboard", #plugin:lists() == 2 and #env.dashboards.zakupy_lista.sections == 3)
-plugin:deleteList("Lidl 24h")
-check("one list: delete is disabled", env.dashboards.zakupy_lista.widgets.delete_list.opts.disabled() == true)
+check("a slot adds to its own list", env.submit("zakupy_lista", "items_3", "aspiryna") == true
+    and plugin:pending("Apteka").count == 1 and d.widgets.items_3.getItems()[1].label == "aspiryna")
+check("and shows only its own items", #d.widgets.items_2.getItems() == 0 or d.widgets.items_2.getItems()[1].label ~= "aspiryna")
+ok = env.submit("zakupy_lista", "rename_2", "Lidl 24h")
+check("rename shows in the same slot", ok == true and d.widgets.name_2.getValue() == "Lidl 24h")
+ok, err = env.submit("zakupy_lista", "rename_2", "zakupy")
+check("a taken name on rename is an error", ok == false and err ~= nil)
+d.widgets.menu_2.onTap()
+check("each list has its own menu: only slot 2 is open", d.widgets.rename_2.opts.visible() and not d.widgets.rename.opts.visible())
+d.widgets.menu.onTap()
+check("opening another closes the first", d.widgets.rename.opts.visible() and not d.widgets.rename_2.opts.visible())
+d.widgets.menu_2.onTap()
+d.widgets.delete_list_2.onTap()
+check("deleting a list closes its menu", not d.widgets.delete_list.opts.visible() and not d.widgets.delete_list_2.opts.visible())
+check("delete list: the next one moves up a slot", #plugin:lists() == 2 and d.widgets.name_2.getValue() == "Apteka"
+    and visible(2) and not visible(3) and d.widgets.items_2.getItems()[1].label == "aspiryna")
+check("the add section is there while there is room", sectionOpts["Nowa lista"].visible() == true)
+for i = 1, 8 do plugin:createList("s" .. i) end
+check("at 10 lists the add section goes", sectionOpts["Nowa lista"].visible() == false and visible(10))
+for i = 1, 8 do plugin:deleteList("s" .. i) end
+plugin:deleteList("Apteka")
+check("one list: delete is disabled", d.widgets.delete_list.opts.disabled() == true)
+check("a callback for an empty slot does nothing", d.widgets.delete_list_5.onTap() == nil and d.widgets.items_5.getItems()[1] == nil
+    and select(1, env.submit("zakupy_lista", "items_5", "x")) == false)
 
 plugin:clearAll()
 local fresh = env.dashboards.zakupy_lista
 plugin:add("mleko")
 local row = fresh.widgets.items.getItems()[1]
-check("a new item is marked on the dashboard", row.note == "nowe: przed chwilą" and fresh.widgets.fresh.getValue() == 1)
+check("a new item is marked on the dashboard", row.note == "nowe: przed chwilą" and fresh.widgets.fresh == nil)
 plugin:done("mleko")
-check("a bought one is not new", fresh.widgets.items.getItems()[1].note == nil and fresh.widgets.fresh.getValue() == 0)
+check("a bought one is not new", fresh.widgets.items.getItems()[1].note == nil)
 plugin:add("ser")
 for _, it in ipairs(env.kv.items) do it.addedAt = os.time() - 600 end
 plugin._cleanup()
