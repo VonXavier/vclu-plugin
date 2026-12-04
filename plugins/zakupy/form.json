@@ -1,0 +1,23 @@
+{
+  "code": true,
+  "settings": {
+    "notify": {
+      "type": "boolean", "default": true,
+      "label": { "pl": "Powiadomienia w aplikacji vclu o nowych pozycjach", "en": "Notifications in the vclu app about new items" },
+      "description": { "pl": "Kreator zapisze moduł, który wysyła je przez chmurę vclu (Cloud.notify). Wymaga vclu sparowanego z chmurą.", "en": "The wizard writes a module that sends them through the vclu cloud (Cloud.notify). Needs vclu paired with the cloud." }
+    },
+    "delay": {
+      "type": "number", "default": 20, "min": 0, "max": 600, "unit": "s", "showIf": { "notify": true },
+      "label": { "pl": "Zbieraj dopisania przez", "en": "Collect additions for" },
+      "description": { "pl": "Wszystko, co dopisano w tym czasie, idzie w jednym powiadomieniu (chmura przyjmuje 5 na minutę). 0 = każde dopisanie osobno.", "en": "Everything added in this time goes in one notification (the cloud takes 5 a minute). 0 = each addition on its own." }
+    },
+    "to": {
+      "type": "enum", "options": ["all", "admins"], "default": "all", "required": true, "showIf": { "notify": true },
+      "optionLabels": {
+        "all": { "pl": "Wszyscy domownicy", "en": "Everyone in the house" },
+        "admins": { "pl": "Tylko administratorzy", "en": "Admins only" }
+      },
+      "label": { "pl": "Kto dostaje powiadomienia", "en": "Who gets the notifications" }
+    }
+  }
+}
