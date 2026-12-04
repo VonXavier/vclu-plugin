@@ -11,6 +11,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | Wtyczka | Co robi |
 |---|---|
 | [Automatyczny Dashboard](plugins/auto-dashboard/README.md) | Sam buduje dashboard ze świateł, ściemniaczy, rolet i czujników w vCLU, także dla aplikacji vclu. |
+| [Auto & Edit Dashboard](plugins/auto-edit-dashboard/README.md) | Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność. |
 | [BleBox](plugins/blebox/README.md) | Steruje urządzeniami switchBox, switchBoxD i gateBox po lokalnym HTTP, bez chmury. |
 | [IFTTT](plugins/ifttt/README.md) | Wysyła zdarzenia do IFTTT i przyjmuje z niego polecenia, bez otwierania portów. |
 | [InPost Paczki](plugins/inpost/README.md) | Znajduje numery paczek w Gmailu i daje Grentonowi sygnał: nowa, do odbioru, odebrana. |

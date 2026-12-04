@@ -7,6 +7,26 @@
   "url": "https://github.com/VonXavier/vclu-plugin",
   "plugins": [
     {
+      "id": "auto-dashboard",
+      "name": "Automatyczny Dashboard",
+      "version": "0.3.0",
+      "description": "Sam buduje dashboard ze wszystkich obiektów w rejestrze i udostępnia go w aplikacji vclu na Androida. Kreator generuje moduł",
+      "author": "VonXavier",
+      "path": "plugins/auto-dashboard",
+      "tags": ["dashboard", "automatyczny", "android"],
+      "requires": { "vclu": ">=1.13.0" }
+    },
+    {
+      "id": "auto-edit-dashboard",
+      "name": "Auto & Edit Dashboard",
+      "version": "0.1.1",
+      "description": "Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność",
+      "author": "VonXavier",
+      "path": "plugins/auto-edit-dashboard",
+      "tags": ["dashboard", "edit", "android"],
+      "requires": { "vclu": ">=1.13.0" }
+    },
+    {
       "id": "blebox",
       "name": "BleBox",
       "version": "0.4.1",
@@ -14,6 +34,26 @@
       "author": "VonXavier",
       "path": "plugins/blebox",
       "tags": ["blebox", "relay", "gate", "http"],
+      "requires": { "vclu": ">=1.13.0" }
+    },
+    {
+      "id": "ifttt",
+      "name": "IFTTT",
+      "version": "0.1.0",
+      "description": "IFTTT Webhooks: zdarzenia do IFTTT i polecenia z IFTTT przez ntfy.sh",
+      "author": "VonXavier",
+      "path": "plugins/ifttt",
+      "tags": ["ifttt", "webhooks", "ntfy"],
+      "requires": { "vclu": ">=1.13.0" }
+    },
+    {
+      "id": "inpost",
+      "name": "InPost Paczki",
+      "version": "0.2.0",
+      "description": "Powiadomienia o paczkach InPost: nowa, gotowa do odbioru, doręczona",
+      "author": "VonXavier",
+      "path": "plugins/inpost",
+      "tags": ["inpost", "parcels", "factory"],
       "requires": { "vclu": ">=1.13.0" }
     },
     {
@@ -27,52 +67,13 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
-      "id": "auto-dashboard",
-      "name": "Automatyczny Dashboard",
-      "version": "0.3.0",
-      "description": "Sam buduje dashboard ze wszystkich obiektów w rejestrze i udostępnia go w aplikacji vclu na Androida. Zero konfiguracji",
-      "author": "VonXavier",
-      "path": "plugins/auto-dashboard",
-      "tags": ["dashboard", "autamatyczny", "android"],
-      "requires": { "vclu": ">=1.13.0" }
-    },
-    {
       "id": "zakupy",
       "name": "Lista zakupów",
       "version": "1.2.4",
       "description": "Listy zakupów (np. po jednej na sklep) na dashboardzie, dla asystentów głosowych i agentów (akcje) oraz modułów (API Lua, zdarzenie o nowych pozycjach); bez uprawnień",
       "author": "vCLU",
       "path": "plugins/zakupy",
-      "tags": [
-        "shopping",
-        "list",
-        "dashboard",
-        "voice",
-        "notifications"
-      ],
-      "requires": {
-        "vclu": ">=1.13.0"
-      }
-    },
-
-    {
-      "id": "inpost",
-      "name": "InPost Paczki",
-      "version": "0.2.0",
-      "description": "Powiadomienia o paczkach InPost: nowa, gotowa do odbioru, doręczona",
-      "author": "VonXavier",
-      "path": "plugins/inpost",
-      "tags": ["inpost", "parcels", "factory"],
-      "requires": { "vclu": ">=1.13.0" }
-    },
-    {
-      "id": "ifttt",
-      "name": "IFTTT",
-      "version": "0.1.0",
-      "description": "IFTTT Webhooks: zdarzenia do IFTTT i polecenia z IFTTT przez ntfy.sh",
-      "author": "VonXavier",
-      "path": "plugins/ifttt",
-      "tags": ["ifttt", "webhooks", "ntfy"],
+      "tags": ["shopping", "list", "dashboard", "voice", "notifications"],
       "requires": { "vclu": ">=1.13.0" }
     }
   ]
