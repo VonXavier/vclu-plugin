@@ -83,21 +83,26 @@ else
 
     -- ---------------------------------------------------------------- twoje urzadzenia
 
-    -- switchBoxD (id ee6496d): dwa przekazniki
-    local lampa = bb:create({ deviceId = "ee6496d", relay = 0, name = "Lampa" })
-    bridge(lampa, "CLU22164->DOU43")
+    -- Odkomentuj potrzebne wiersze i wpisz swoje dane:
+    --   IDENTYFIKATOR-Z-APLIKACJI - np. "ee64c9c7496d" (12 znakow, aplikacja BleBox albo log po bb:scan())
+    --   CLU...->DOU...            - id DOUT-a z Object Managera, np. "CLU221062464->DOU6243"
+    -- Nie zostawiaj wymyslonego id: urzadzenia, ktorego nie ma w sieci, plugin szuka skanem podsieci bez konca.
 
-    local lampa2 = bb:create({ deviceId = "ee6496d", relay = 1, name = "Lampa 2" })
-    bridge(lampa2, "CLU22104->DOU66")
+    -- switchBoxD: dwa przekazniki (relay = 0 i relay = 1)
+    -- local lampa = bb:create({ deviceId = "IDENTYFIKATOR-Z-APLIKACJI", relay = 0, name = "Lampa" })
+    -- bridge(lampa, "CLU...->DOU...")
+    --
+    -- local lampa2 = bb:create({ deviceId = "IDENTYFIKATOR-Z-APLIKACJI", relay = 1, name = "Lampa 2" })
+    -- bridge(lampa2, "CLU...->DOU...")
 
-    -- gateBox (id aa48f): brama sterowana impulsem
+    -- gateBox: brama sterowana impulsem
     -- opcje: cooldown (s miedzy impulsami, domyslnie 5), armDelay (s ignorowania po starcie, domyslnie 10)
-    local brama = bb:createGate({ deviceId = "aa497f", name = "Brama" })
-    bridgeGate(brama, "CLU22164->DOU01")
+    -- local brama = bb:createGate({ deviceId = "IDENTYFIKATOR-Z-APLIKACJI", name = "Brama" })
+    -- bridgeGate(brama, "CLU...->DOU...")
 
-    -- pojedynczy switchBox (jeden przekaznik, relay = 0): -- konfiguracja identyczna jak dla SwichtBoxD
+    -- pojedynczy switchBox (jeden przekaznik, relay = 0), konfiguracja jak dla switchBoxD:
     -- local gniazdo = bb:create({ deviceId = "IDENTYFIKATOR-Z-APLIKACJI", name = "Gniazdo" })
-    -- bridge(gniazdo, "CLU22164->DOU....")
+    -- bridge(gniazdo, "CLU...->DOU...")
 
     -- Opcjonalnie: wystaw w HA / HomeKit (brama: swiadomie, bo to otwieranie bramy z zewnatrz)
     -- expose(lampa, "switch", { name = "Lampa" })
