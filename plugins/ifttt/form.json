@@ -6,6 +6,11 @@
       "label": { "pl": "IFTTT: klucz Webhooks", "en": "IFTTT: Webhooks key" },
       "description": { "pl": "ifttt.com/maker_webhooks -> Documentation (README, krok 1)", "en": "ifttt.com/maker_webhooks -> Documentation (README, step 1)" }
     },
+    "dailyLimit": {
+      "type": "number", "default": 5, "min": 0, "max": 1000,
+      "label": { "pl": "Limit wysyłek do IFTTT na dzień", "en": "Sends to IFTTT per day" },
+      "description": { "pl": "Chroni darmowe kredyty IFTTT. 0 = bez limitu", "en": "Saves the free IFTTT credits. 0 = no limit" }
+    },
     "receive": {
       "type": "boolean", "default": false,
       "label": { "pl": "Odbieraj polecenia z IFTTT", "en": "Receive commands from IFTTT" },
