@@ -13,7 +13,7 @@
 
 local plugin = Plugin:new("ifttt", {
     name = "IFTTT",
-    version = "0.1.0",
+    version = "0.2.0",
     description = "IFTTT Webhooks: send events, receive commands through ntfy.sh"
 })
 if type(plugin.has) ~= "function" then
@@ -26,12 +26,14 @@ local NTFY = "wss://ntfy.sh/"
 local SEND_PER_MINUTE = 30      -- a loop in an automation must not flood IFTTT
 local RECEIVE_PER_MINUTE = 30
 local MIN_TOKEN = 12
+local DAILY_DEFAULT = 5         -- every Applet run costs IFTTT credits; the free plan has few
 local SILENCE_LIMIT = 180       -- s; ntfy sends a keepalive well within this
 local BACKOFF_MIN, BACKOFF_MAX = 5, 300
 
 local handlers = {}             -- command -> list of functions
 local anyHandlers = {}
 local sentAt, receivedAt = {}, {}
+local daily = { limit = DAILY_DEFAULT, day = nil, count = 0 }  -- in memory: a restart zeroes it
 local seen, seenOrder = {}, {}
 local state = { listening = false, connected = false, sent = 0, received = 0, rejected = 0,
     lastError = nil, lastCommand = nil }
@@ -50,6 +52,12 @@ local function allow(times, limit)
     if #times >= limit then return false end
     times[#times + 1] = now
     return true
+end
+
+local function today()
+    local day = os.date("%Y-%m-%d", os.time())
+    if daily.day ~= day then daily.day, daily.count = day, 0 end
+    return daily.count
 end
 
 local function validName(s)
@@ -73,6 +81,11 @@ local function post(path, body, done)
         finish(false, err)
         return nil, err
     end
+    if daily.limit > 0 and today() >= daily.limit then
+        local _, err = fail("dzienny limit wysylek (" .. daily.limit .. ") wyczerpany, pomijam")
+        finish(false, err)
+        return nil, err
+    end
     if not allow(sentAt, SEND_PER_MINUTE) then
         local _, err = fail("za duzo zdarzen (limit " .. SEND_PER_MINUTE .. " na minute), pomijam")
         finish(false, err)
@@ -81,6 +94,8 @@ local function post(path, body, done)
     local request = { url = IFTTT .. path .. "/with/key/" .. key, method = "POST", timeout = 10000,
         parseJson = "never" }
     if body then request.json = body end
+    today()
+    daily.count = daily.count + 1
     -- no retry: a repeated POST would run the Applet twice
     plugin:httpRequest(request, function(resp)
         if resp.err or not resp.ok then
@@ -295,7 +310,7 @@ end
 function plugin:getState()
     return { listening = state.listening, connected = state.connected, sent = state.sent,
         received = state.received, rejected = state.rejected, lastError = state.lastError,
-        lastCommand = state.lastCommand }
+        lastCommand = state.lastCommand, sentToday = today(), dailyLimit = daily.limit }
 end
 
 plugin:action("send", function(p)
@@ -310,6 +325,7 @@ end)
 
 plugin:onInit(function(cfg)
     cfg = cfg or {}
+    daily.limit = tonumber(cfg.dailyLimit) or DAILY_DEFAULT
     stopListening()
     if plugin:coerceBool(cfg.receive, false) then startListening() end
 end)

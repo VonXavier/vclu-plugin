@@ -6,7 +6,23 @@
 - **IFTTT → vCLU:** Applet wysyła polecenie na Twój tajny temat [ntfy.sh](https://ntfy.sh), a wtyczka go nasłuchuje.
   Nie otwierasz portów na routerze i nie wystawiasz vCLU do internetu.
 
-Wymagania: vCLU 1.13 lub nowsze, **IFTTT Pro** (usługa Webhooks nie działa w darmowym planie).
+Wymagania: vCLU 1.13 lub nowsze i konto IFTTT. **Darmowy plan wystarcza**, ale ma mało kredytów
+(patrz niżej).
+
+## Darmowy plan i kredyty
+
+Od 28.10.2026 darmowy plan IFTTT ma wszystkie usługi, w tym Webhooks, i 1000 kredytów miesięcznie.
+Każde uruchomienie Appletu zużywa kredyty, także tego, który wysyła polecenie do vCLU. IFTTT podaje, że
+darmowy plan wystarcza na prosty Applet mniej więcej raz dziennie. Koszt kroków widać przy tworzeniu
+Appletu. Po wyczerpaniu kredytów Applety stają do odnowienia.
+
+Dlatego:
+
+- Wtyczka ma dzienny limit wysyłek (domyślnie 5, ustawiany w konfiguracji, 0 = bez limitu). Licznik
+  zeruje się też po restarcie. To zabezpieczenie, a nie dokładne rozliczenie kredytów.
+- Nie podpinaj często zmieniających się obiektów (czujniki ruchu, pomiary).
+- Limit nie obejmuje poleceń przychodzących, bo ich kredyty zużywa Applet po stronie IFTTT.
+- ntfy.sh w tej wtyczce nie wymaga płatnego konta.
 
 ## 1. Klucz Webhooks
 
