@@ -1,0 +1,50 @@
+{
+  "id": "ifttt",
+  "name": "IFTTT",
+  "version": "0.1.0",
+  "description": "IFTTT Webhooks: zdarzenia z vCLU do IFTTT i polecenia z IFTTT do vCLU (przez ntfy.sh, bez otwierania portow)",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.13.0"
+  },
+  "permissions": {
+    "internet": {
+      "hosts": ["maker.ifttt.com", "ntfy.sh"],
+      "why": {
+        "pl": "Wysylanie zdarzen do IFTTT Webhooks; odbior polecen z Twojego tajnego tematu ntfy.sh",
+        "en": "Sending events to IFTTT Webhooks; receiving commands from your secret ntfy.sh topic"
+      }
+    }
+  },
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "docs": [
+    { "title": "README", "file": "README.md" }
+  ],
+  "tags": ["ifttt", "webhooks", "ntfy"],
+  "actions": [
+    {
+      "name": "send",
+      "description": {
+        "pl": "Wyslij zdarzenie do IFTTT (Webhooks), co uruchamia Applet o tej nazwie zdarzenia.",
+        "en": "Send an event to IFTTT (Webhooks); it runs the Applet with that event name."
+      },
+      "confirm": true,
+      "params": {
+        "event": { "type": "string", "required": true, "description": { "pl": "Nazwa zdarzenia (Event Name) z Appletu", "en": "The Applet's Event Name" } },
+        "value1": { "type": "string", "required": false, "description": { "pl": "Wartosc 1", "en": "Value 1" } },
+        "value2": { "type": "string", "required": false, "description": { "pl": "Wartosc 2", "en": "Value 2" } },
+        "value3": { "type": "string", "required": false, "description": { "pl": "Wartosc 3", "en": "Value 3" } }
+      }
+    },
+    {
+      "name": "status",
+      "description": {
+        "pl": "Stan polaczenia z IFTTT: czy nasluchuje, liczniki i ostatni blad.",
+        "en": "State of the IFTTT link: listening, counters and the last error."
+      }
+    }
+  ]
+}

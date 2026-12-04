@@ -64,6 +64,16 @@
       "path": "plugins/inpost",
       "tags": ["inpost", "parcels", "factory"],
       "requires": { "vclu": ">=1.13.0" }
+    },
+    {
+      "id": "ifttt",
+      "name": "IFTTT",
+      "version": "0.1.0",
+      "description": "IFTTT Webhooks: zdarzenia do IFTTT i polecenia z IFTTT przez ntfy.sh",
+      "author": "VonXavier",
+      "path": "plugins/ifttt",
+      "tags": ["ifttt", "webhooks", "ntfy"],
+      "requires": { "vclu": ">=1.13.0" }
     }
   ]
 }

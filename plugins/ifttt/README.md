@@ -1,0 +1,87 @@
+# IFTTT
+
+Łączy vCLU z IFTTT w obie strony:
+
+- **vCLU → IFTTT:** zmiana obiektu (albo kod Lua) uruchamia Applet przez usługę Webhooks.
+- **IFTTT → vCLU:** Applet wysyła polecenie na Twój tajny temat [ntfy.sh](https://ntfy.sh), a wtyczka go nasłuchuje.
+  Nie otwierasz portów na routerze i nie wystawiasz vCLU do internetu.
+
+Wymagania: vCLU 1.13 lub nowsze, **IFTTT Pro** (usługa Webhooks nie działa w darmowym planie).
+
+## 1. Klucz Webhooks
+
+1. Wejdź na <https://ifttt.com/maker_webhooks> i kliknij **Connect**.
+2. Otwórz **Documentation**. Skopiuj klucz (Your key is: ...).
+
+## 2. Instalacja i konfiguracja
+
+1. **Plugins → Repositories**, dodaj `https://github.com/VonXavier/vclu-plugin`, zainstaluj **IFTTT**.
+2. **Konfiguruj:** wklej klucz. Jeśli chcesz odbierać polecenia, włącz odbiór i wpisz dwa różne losowe ciągi:
+   temat ntfy i token poleceń. Wygenerujesz je tak:
+
+   ```bash
+   openssl rand -hex 24
+   ```
+
+3. W kroku z listą dodaj powiązania: kierunek, nazwę zdarzenia lub polecenia, obiekt (z **Debug → Registry**).
+4. Zapisz kod modułu i zrób **Reload Lua Runtime**.
+
+## 3. vCLU → IFTTT
+
+Applet: **If** Webhooks → *Receive a web request*, Event Name taki jak nazwa w vCLU. **Then** dowolna akcja.
+
+Przy powiązaniu z obiektem `Value1` to ścieżka obiektu, a `Value2` to jego stan.
+Przez pierwsze 10 s po starcie modułu zmiany nie są wysyłane.
+
+Z własnego kodu:
+
+```lua
+local ifttt = Plugin.getPlugin("@vonxavier/ifttt")
+ifttt:send("pralka_skonczyla", "Pralka", 42, nil, function(ok, err)
+    if not ok then Logger:warn(err) end
+end)
+ifttt:sendJson("raport", { temp = 21.5 })  -- trigger "with a JSON payload"
+```
+
+## 4. IFTTT → vCLU
+
+Applet: **If** cokolwiek. **Then** Webhooks → *Make a web request*:
+
+| Pole | Wartość |
+|---|---|
+| URL | `https://ntfy.sh/TWÓJ_TEMAT` |
+| Method | `POST` |
+| Content Type | `text/plain` |
+| Body | `TWÓJ_TOKEN brama` |
+
+`brama` to nazwa polecenia z powiązania. Po niej możesz dać wartość, np. `TWÓJ_TOKEN roleta 40`.
+Działa też JSON: `{"token":"...","command":"roleta","value":40}`.
+
+Test bez IFTTT:
+
+```bash
+curl -d "TWÓJ_TOKEN brama" https://ntfy.sh/TWÓJ_TEMAT
+```
+
+Z własnego kodu:
+
+```lua
+ifttt:onCommand("brama", function(value) _:get("CLU123456789.DOU0001"):switchOn(1000) end)
+```
+
+## 5. Akcje i stan
+
+Akcje dla agentów i asystenta: `send` (z potwierdzeniem) i `status`. `ifttt:getState()` pokazuje, czy
+wtyczka nasłuchuje, liczniki i ostatni błąd.
+
+## 6. Bezpieczeństwo i ograniczenia
+
+- Kto zna temat **i** token, może wysyłać polecenia. ntfy.sh to zewnętrzna usługa i widzi treść wiadomości,
+  także token. Do bramy, zamków i alarmu podchodź ostrożnie.
+- Temat może pojawić się w logu serwera vCLU po zerwaniu połączenia. Sam temat bez tokenu nie wykona polecenia,
+  ale nie udostępniaj logów bez ich przejrzenia.
+- Polecenia wysłane, gdy vCLU jest offline, przepadają. To celowe: brama nie otworzy się z opóźnieniem.
+- Limity: 30 zdarzeń i 30 wiadomości na minutę. ntfy.sh ma też własne limity. Gdyby IFTTT dostawał błąd 429,
+  załóż konto ntfy, wpisz jego token w konfiguracji i dodaj w Applecie w **Additional Headers**:
+  `Authorization: Bearer tk_...`
+- Wysyłka nie jest ponawiana, żeby Applet nie uruchomił się dwa razy.

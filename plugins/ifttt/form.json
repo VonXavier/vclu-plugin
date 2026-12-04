@@ -1,0 +1,73 @@
+{
+  "code": true,
+  "settings": {
+    "key": {
+      "type": "secret", "required": true,
+      "label": { "pl": "IFTTT: klucz Webhooks", "en": "IFTTT: Webhooks key" },
+      "description": { "pl": "ifttt.com/maker_webhooks -> Documentation (README, krok 1)", "en": "ifttt.com/maker_webhooks -> Documentation (README, step 1)" }
+    },
+    "receive": {
+      "type": "boolean", "default": false,
+      "label": { "pl": "Odbieraj polecenia z IFTTT", "en": "Receive commands from IFTTT" },
+      "description": { "pl": "Przez ntfy.sh, bez otwierania portów", "en": "Through ntfy.sh, with no open ports" }
+    },
+    "topic": {
+      "type": "secret", "required": true, "showIf": { "receive": true },
+      "label": { "pl": "Temat ntfy.sh", "en": "ntfy.sh topic" },
+      "description": { "pl": "Długi losowy ciąg, 16-64 znaki: litery, cyfry, _ i -", "en": "A long random string, 16-64 characters: letters, digits, _ and -" }
+    },
+    "token": {
+      "type": "secret", "required": true, "showIf": { "receive": true },
+      "label": { "pl": "Token poleceń", "en": "Command token" },
+      "description": { "pl": "Drugi losowy ciąg, min. 12 znaków; musi być w każdej wiadomości", "en": "A second random string, 12+ characters; every message must carry it" }
+    },
+    "ntfyToken": {
+      "type": "secret", "showIf": { "receive": true },
+      "label": { "pl": "ntfy: token dostępu (opcjonalnie)", "en": "ntfy: access token (optional)" },
+      "description": { "pl": "Tylko jeśli masz konto ntfy i chroniony temat", "en": "Only with an ntfy account and a protected topic" }
+    }
+  },
+  "devices": {
+    "max": 50,
+    "fields": {
+      "direction": {
+        "type": "enum", "required": true, "default": "wyslij", "options": ["wyslij", "odbierz"],
+        "label": { "pl": "Kierunek", "en": "Direction" },
+        "optionLabels": {
+          "wyslij": { "pl": "vCLU → IFTTT", "en": "vCLU → IFTTT" },
+          "odbierz": { "pl": "IFTTT → vCLU", "en": "IFTTT → vCLU" }
+        }
+      },
+      "name": {
+        "type": "string", "required": true,
+        "label": { "pl": "Nazwa zdarzenia / polecenia", "en": "Event / command name" },
+        "description": { "pl": "Bez spacji i polskich znaków, np. brama", "en": "No spaces, e.g. gate" }
+      },
+      "object": {
+        "type": "object", "required": true,
+        "label": { "pl": "Obiekt", "en": "Object" },
+        "description": { "pl": "Ścieżka z Debug → Registry", "en": "Path from Debug → Registry" }
+      },
+      "when": {
+        "type": "enum", "default": "on", "options": ["on", "off", "change"], "showIf": { "direction": "wyslij" },
+        "label": { "pl": "Wyślij gdy", "en": "Send when" },
+        "optionLabels": {
+          "on": { "pl": "włączy się", "en": "turns on" },
+          "off": { "pl": "wyłączy się", "en": "turns off" },
+          "change": { "pl": "każda zmiana", "en": "any change" }
+        }
+      },
+      "op": {
+        "type": "enum", "default": "toggle", "options": ["on", "off", "toggle", "pulse", "set"], "showIf": { "direction": "odbierz" },
+        "label": { "pl": "Co zrobić", "en": "What to do" },
+        "optionLabels": {
+          "on": { "pl": "włącz", "en": "switch on" },
+          "off": { "pl": "wyłącz", "en": "switch off" },
+          "toggle": { "pl": "przełącz", "en": "toggle" },
+          "pulse": { "pl": "impuls 1 s", "en": "1 s pulse" },
+          "set": { "pl": "ustaw wartość z value", "en": "set to value" }
+        }
+      }
+    }
+  }
+}
