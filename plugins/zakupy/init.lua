@@ -24,7 +24,7 @@
 
 local plugin = Plugin:new("zakupy", {
     name = "Lista zakupów",
-    version = "1.2.1",
+    version = "1.2.2",
     description = "Shopping lists: dashboard, voice and agent actions, new-item events"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -958,6 +958,13 @@ plugin:onInit(function()
     restore()
     buildDashboard()
     plugin:log("info", #lists .. " lists, " .. #pendingIn(nil) .. " to buy, " .. #items .. " in all")
+    -- Modules load after plugins: give them time, then say once if no module sends notifications
+    after(60 * 1000, function()
+        if #addListeners == 0 then
+            plugin:log("info", "no module listens to onAdded, so no phone notifications: copy "
+                .. "zakupy_powiadomienia.lua from the plugin to modules/ (README, Powiadomienia)")
+        end
+    end)
 end)
 
 plugin:onCleanup(function()

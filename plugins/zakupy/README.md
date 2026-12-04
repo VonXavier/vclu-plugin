@@ -75,9 +75,16 @@ listy działają od razu, bez przeładowania pluginu i bez ponownego budowania d
 
 Powiadomienie na telefon wysyła chmura vclu (`Cloud.notify`) i pokazuje je aplikacja vclu jako push,
 więc domownicy nie potrzebują żadnej dodatkowej aplikacji. Plugin nie ma dostępu do `Cloud`
-(to API modułów), dlatego daje zdarzenie `onAdded`, a wysyła krótki moduł. Gotowy jest w tym repozytorium
-([modules/zakupy_powiadomienia](../../modules/zakupy_powiadomienia/init.lua)); wgraj go w vCLU jako
-`modules/zakupy_powiadomienia/init.lua`:
+(to API modułów) i nie może sam założyć modułu, dlatego daje zdarzenie `onAdded`, a wysyła krótki moduł.
+Od 1.2.2 gotowy moduł jest w pakiecie wtyczki: [zakupy_powiadomienia.lua](zakupy_powiadomienia.lua).
+
+1. W panelu vCLU otwórz Edytor i utwórz plik **`modules/zakupy_powiadomienia.lua`** (płaski plik w `modules/`
+   wczytuje się sam; w podkatalogu trzeba by dopisać `require` w `modules/init.lua`).
+2. Wklej treść [zakupy_powiadomienia.lua](zakupy_powiadomienia.lua) i zapisz.
+3. W logu powinno być `zakupy_powiadomienia: włączone`. Bez tego modułu plugin minutę po starcie
+   pisze w logu `no module listens to onAdded`.
+
+Najważniejsza część modułu:
 
 ```lua
 local zakupy = Plugin.getPlugin("@vonxavier/zakupy")
@@ -200,6 +207,12 @@ wszystkie listy przy reszcie.
   `dashboardAccess`, widgety `input` i `list`, akcje pluginów).
 
 ## Zmiany
+
+### 1.2.2
+- Moduł powiadomień jest w pakiecie wtyczki (`zakupy_powiadomienia.lua`) z instrukcją jako płaski plik
+  `modules/zakupy_powiadomienia.lua`. Poprzednia instrukcja (`modules/zakupy_powiadomienia/init.lua`)
+  nie działała bez dopisania `require` w `modules/init.lua`.
+- Gdy żaden moduł nie słucha `onAdded`, plugin minutę po starcie pisze o tym w logu.
 
 ### 1.2.1
 - Poprawka: `plugin:setTimeout` w runtime vclu 1.13 przyjmuje `(fn, ms)`, a dokumentacja `(ms, fn)`.
