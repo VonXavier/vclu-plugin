@@ -4,7 +4,7 @@
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
-  version = "0.1.0"
+  version = "0.2.0"
 })
 
 local MIN_PASSWORD = 8
@@ -54,28 +54,60 @@ local READABLE = { temperature = true, humidity = true, sensor = true, motion = 
 -- Nazwy wymagające przytrzymania
 local SENSITIVE = { "BRAMA", "GARA", "ALARM", "ZAMEK", "DRZWI", "FURT", "GATE", "DOOR", "LOCK" }
 
-local layout = persist("wwwdash_layout", { items = {} })
-local photo  = persist("wwwdash_photo", { data = "" })
+local MAX_VIEWS = 6
+local layout = persist("wwwdash_layout", {})
+-- Zdjęcie na widok; slot 1 ma nazwę z wersji 0.1
+local photos = { persist("wwwdash_photo", { data = "" }) }
+for i = 2, MAX_VIEWS do photos[i] = persist("wwwdash_photo_" .. i, { data = "" }) end
+
+-- Układ z 0.1 (jedna lista) staje się widokiem "Dom"
+if type(layout.views) ~= "table" or not layout.views[1] then
+  layout.views = { { id = 1, name = "Dom", items = layout.items or {} } }
+  layout:save()
+end
 
 local function sensitive(path, o)
   local s = (tostring(o.name or "") .. " " .. path):upper()
   for _, w in ipairs(SENSITIVE) do
     if s:find(w, 1, true) then return true end
   end
-  return o.confirm == true
+  return o.confirm == true or o.device_class == "garage"
+end
+
+local function call(obj, method)
+  if type(obj) ~= "table" or type(obj[method]) ~= "function" then return nil end
+  local ok, v = pcall(obj[method], obj)
+  if ok then return v end
+end
+
+-- Roleta: pozycja 0 = zamknięta, 100 = otwarta; ruch 1 = w górę, 2 = w dół
+local function describeCover(d, h)
+  local o, obj = h.options or {}, h.object
+  local grenton = type(obj) == "table" and obj._hasPosition ~= nil
+  if not (grenton and obj._hasPosition == false) then
+    local pos
+    if type(obj) == "table" and type(obj.getPosition) == "function" then pos = call(obj, "getPosition")
+    else pos = h:getValue() end
+    d.value = tonumber(pos)
+  end
+  if grenton then d.movement = tonumber(call(obj, "getState")) end
+  d.control = type(obj) == "table" and type(obj.open) == "function" and type(obj.close) == "function"
+    and not o.readonly and not o.pin
+  d.stop = type(obj) == "table" and type(obj.stop) == "function"
+  return d
 end
 
 local function describe(path, h)
   local o = h.options or {}
-  if not (SWITCHABLE[h.type] or READABLE[h.type]) then return nil end
+  if not (h.type == "cover" or SWITCHABLE[h.type] or READABLE[h.type]) then return nil end
+  local d = { path = path, type = h.type, name = tostring(o.name or path), area = o.area, hold = sensitive(path, o) }
+  if h.type == "cover" then return describeCover(d, h) end
   local v = h:getValue()
   if type(v) == "boolean" then v = v and 1 or 0 end
   if type(v) ~= "number" and type(v) ~= "string" then v = nil end
-  return {
-    path = path, type = h.type, name = tostring(o.name or path), area = o.area, value = v,
-    control = SWITCHABLE[h.type] == true and not o.readonly and not o.pin,
-    hold = sensitive(path, o),
-  }
+  d.value = v
+  d.control = SWITCHABLE[h.type] == true and not o.readonly and not o.pin
+  return d
 end
 
 local function reply(status, ctype, body)
@@ -95,7 +127,12 @@ local PAGE = [==[<!DOCTYPE html>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#0e1a20;color:#eef5f4;font:15px system-ui,sans-serif}
 header{display:flex;gap:8px;align-items:center;padding:8px;flex-wrap:wrap}
-header b{margin-right:auto;font-size:18px}
+#tabs{display:flex;gap:6px;flex-wrap:wrap;margin-right:auto}
+#tabs button.active{background:#7fd1c1;color:#06231e;font-weight:700}
+.btns{display:flex;gap:4px;justify-content:center;margin-top:4px}
+.btns button{padding:6px 0;width:38px;border-radius:8px;touch-action:none}
+.btns button.holding{outline:3px solid #7fd1c1}
+.edit .btns{pointer-events:none;opacity:.5}
 button,select,.btn{background:#26424a;color:inherit;border:0;border-radius:10px;padding:10px 12px;font:inherit;max-width:100%}
 #stage{position:relative;margin:0 auto;max-width:100%;width:fit-content;min-width:min(100%,320px)}
 #bg{display:block;max-width:100%;max-height:calc(100vh - 70px)}
@@ -112,7 +149,10 @@ button,select,.btn{background:#26424a;color:inherit;border:0;border-radius:10px;
 .only-edit{display:none}.edit .only-edit{display:inline-block}
 #msg{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:10px;display:none}
 </style></head><body>
-<header><b>Dom</b>
+<header><div id="tabs"></div>
+<button id="newview" class="only-edit">+ Widok</button>
+<button id="rename" class="only-edit">Nazwa</button>
+<button id="delview" class="only-edit">Usuń widok</button>
 <select id="add" class="only-edit"></select>
 <label class="btn only-edit">Zdjęcie<input id="file" type="file" accept="image/*" hidden></label>
 <button id="edit">Edytuj</button></header>
@@ -120,14 +160,14 @@ button,select,.btn{background:#26424a;color:inherit;border:0;border-radius:10px;
 <div id="msg"></div>
 <script>
 var $=function(i){return document.getElementById(i)};
-var items=[],objs={},editing=false,dragging=false;
+var views=[],cur=0,items=[],objs={},photos={},editing=false,dragging=false,last="";
 function msg(t){var m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(m.t);m.t=setTimeout(function(){m.style.display='none'},2500)}
 function api(path,body,type){
  var o={credentials:'same-origin'};
  if(body!==undefined){o.method='POST';o.headers={'X-Dash':'1','Content-Type':type||'application/json'};o.body=body}
  return fetch('/dashboard/api/'+path,o).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t)});return r.json()})
 }
-function save(){api('layout',JSON.stringify({items:items})).catch(function(e){msg('Błąd zapisu: '+e.message)})}
+function save(){api('layout',JSON.stringify({views:views})).catch(function(e){msg('Błąd zapisu: '+e.message)})}
 function label(o){
  if(!o)return 'brak';
  if(o.value===undefined||o.value===null)return '?';
@@ -136,46 +176,64 @@ function label(o){
  if(o.type==='humidity')return Math.round(o.value)+' %';
  return String(o.value)
 }
+function coverLabel(o){
+ if(o.movement===1)return '▲ w górę';
+ if(o.movement===2)return '▼ w dół';
+ if(o.value===undefined||o.value===null)return 'stoi';
+ var p=Math.round(o.value);return p<=0?'zamknięta':p>=100?'otwarta':p+' %'
+}
 function draw(){
  if(dragging)return;
+ // przerysowanie tylko po zmianie, żeby nie gubić dotknięć
+ var sig=JSON.stringify([cur,editing,items,items.map(function(i){return objs[i.path]})]);
+ if(sig===last)return;last=sig;
  var s=$('stage');s.querySelectorAll('.pin').forEach(function(p){p.remove()});
  items.forEach(function(it,n){
-  var o=objs[it.path],p=document.createElement('div');
-  p.className='pin'+(o&&(o.type==='switch'||o.type==='light'||o.type==='dimmer')&&Number(o.value)>0?' on':'')+(o?'':' off-line');
+  var o=objs[it.path],p=document.createElement('div'),sw=o&&(o.type==='switch'||o.type==='light'||o.type==='dimmer');
+  p.className='pin'+(sw&&Number(o.value)>0?' on':'')+(o?'':' off-line');
   p.style.left=it.x+'%';p.style.top=it.y+'%';
   p.textContent=o?o.name:it.path;
-  var i=document.createElement('i');i.textContent=label(o);p.appendChild(i);
+  var i=document.createElement('i');i.textContent=o&&o.type==='cover'?coverLabel(o):label(o);p.appendChild(i);
+  if(o&&o.type==='cover'&&o.control)p.appendChild(coverButtons(o));
   var rm=document.createElement('span');rm.className='rm';rm.textContent='×';p.appendChild(rm);
   rm.onpointerdown=function(e){e.stopPropagation()};
   rm.onclick=function(e){e.stopPropagation();items.splice(n,1);save();draw();fillAdd()};
-  bind(p,it,o);s.appendChild(p)
+  if(editing)drag(p,it);else if(sw&&o.control)press(p,o.hold,function(){send({path:o.path,on:!(Number(o.value)>0)})});
+  p.oncontextmenu=function(e){e.preventDefault()};
+  s.appendChild(p)
  })
 }
-function toggle(o){
- api('set',JSON.stringify({path:o.path,on:!(Number(o.value)>0)})).then(function(){setTimeout(refresh,300)}).catch(function(e){msg(e.message)})
+function send(cmd){
+ api('set',JSON.stringify(cmd)).then(function(){setTimeout(refresh,300)}).catch(function(e){msg(e.message)})
 }
-var holding=false;
-function bind(p,it,o){
- var timer;
- p.oncontextmenu=function(e){e.preventDefault()};
+// dotknięcie albo przytrzymanie 800 ms (obiekty wrażliwe)
+function press(el,hold,action){
+ if(!hold){el.onclick=action;return}
+ var timer,held=false;
+ function end(){clearTimeout(timer);if(held){held=false;dragging=false;el.classList.remove('holding')}}
+ el.onpointerdown=function(){held=true;dragging=true;el.classList.add('holding');timer=setTimeout(function(){end();action()},800)};
+ el.onpointerup=el.onpointerleave=el.onpointercancel=end;
+ el.onclick=function(){msg('Przytrzymaj, aby przełączyć')};
+}
+function coverButtons(o){
+ var box=document.createElement('div');box.className='btns';
+ [['up','▲','W górę'],['stop','■','Stop'],['down','▼','W dół']].forEach(function(c){
+  if(c[0]==='stop'&&!o.stop)return;
+  var b=document.createElement('button');b.textContent=c[1];b.setAttribute('aria-label',c[2]);b.dataset.cmd=c[0];
+  press(b,o.hold&&c[0]!=='stop',function(){send({path:o.path,cmd:c[0]})});
+  box.appendChild(b)
+ });
+ return box
+}
+function drag(p,it){
  p.onpointerdown=function(e){
-  if(editing){
-   if(e.target.className==='rm')return;
-   dragging=true;p.setPointerCapture(e.pointerId);
-   p.onpointermove=function(ev){var r=$('stage').getBoundingClientRect();
-    it.x=Math.round(Math.max(0,Math.min(100,(ev.clientX-r.left)/r.width*100))*10)/10;
-    it.y=Math.round(Math.max(0,Math.min(100,(ev.clientY-r.top)/r.height*100))*10)/10;
-    p.style.left=it.x+'%';p.style.top=it.y+'%'};
-   p.onpointerup=p.onpointercancel=function(){p.onpointermove=null;dragging=false;save()};
-  }else if(o&&o.control&&o.hold){
-   holding=true;dragging=true;p.classList.add('holding');
-   timer=setTimeout(function(){end();toggle(o)},800);
-  }
- };
- function end(){clearTimeout(timer);if(holding){holding=false;dragging=false;p.classList.remove('holding')}}
- if(!editing){
-  p.onpointerup=p.onpointerleave=p.onpointercancel=end;
-  p.onclick=function(){if(!o||!o.control)return;if(o.hold){msg('Przytrzymaj, aby przełączyć');return}toggle(o)}
+  if(e.target.className==='rm')return;
+  dragging=true;p.setPointerCapture(e.pointerId);
+  p.onpointermove=function(ev){var r=$('stage').getBoundingClientRect();
+   it.x=Math.round(Math.max(0,Math.min(100,(ev.clientX-r.left)/r.width*100))*10)/10;
+   it.y=Math.round(Math.max(0,Math.min(100,(ev.clientY-r.top)/r.height*100))*10)/10;
+   p.style.left=it.x+'%';p.style.top=it.y+'%'};
+  p.onpointerup=p.onpointercancel=function(){p.onpointermove=null;dragging=false;save()};
  }
 }
 function fillAdd(){
@@ -190,21 +248,62 @@ function refresh(){
   objs={};(Array.isArray(r.objects)?r.objects:[]).forEach(function(o){objs[o.path]=o});draw()
  }).catch(function(){msg('Brak połączenia z vCLU')})
 }
-function setPhoto(d){var b=$('bg');if(d){b.src=d;b.hidden=false;$('stage').classList.remove('empty')}}
-$('edit').onclick=function(){editing=!editing;document.body.classList.toggle('edit',editing);this.textContent=editing?'Gotowe':'Edytuj';fillAdd();draw()};
+function showPhoto(){
+ var b=$('bg'),d=views[cur]&&photos[views[cur].id];
+ if(d){b.src=d;b.hidden=false;$('stage').classList.remove('empty')}
+ else{b.removeAttribute('src');b.hidden=true;$('stage').classList.add('empty')}
+}
+function tabs(){
+ var t=$('tabs');t.innerHTML='';
+ views.forEach(function(v,n){var b=document.createElement('button');b.textContent=v.name;
+  if(n===cur)b.className='active';b.onclick=function(){show(n)};t.appendChild(b)})
+}
+function show(n){
+ cur=Math.max(0,Math.min(views.length-1,n));var v=views[cur];items=v.items;
+ try{localStorage.setItem('wwwdash_view',v.id)}catch(e){}
+ tabs();fillAdd();showPhoto();draw();
+ api('photo/'+v.id).then(function(r){photos[v.id]=r.photo||'';showPhoto()}).catch(function(e){msg('Błąd: '+e.message)})
+}
+function load(){
+ var want;try{want=Number(localStorage.getItem('wwwdash_view'))}catch(e){}
+ if(views[cur])want=views[cur].id;
+ return api('layout').then(function(r){
+  views=r.views.map(function(v){return{id:v.id,name:v.name,items:Array.isArray(v.items)?v.items:[]}});
+  var n=0;views.forEach(function(v,i){if(v.id===want)n=i});
+  return refresh().then(function(){show(n)})
+ }).catch(function(e){msg('Błąd: '+e.message)})
+}
+function setEditing(on){editing=on;document.body.classList.toggle('edit',on);$('edit').textContent=on?'Gotowe':'Edytuj';fillAdd();draw()}
+// przed edycją pobierz aktualny układ (mógł go zmienić inny ekran)
+$('edit').onclick=function(){if(editing)setEditing(false);else load().then(function(){setEditing(true)})};
+$('newview').onclick=function(){
+ var free=[1,2,3,4,5,6].filter(function(i){return !views.some(function(v){return v.id===i})})[0];
+ if(!free){msg('Najwyżej 6 widoków');return}
+ var name=(prompt('Nazwa widoku','Piętro')||'').trim().slice(0,30);if(!name)return;
+ views.push({id:free,name:name,items:[]});photos[free]='';save();show(views.length-1)
+};
+$('rename').onclick=function(){
+ var name=(prompt('Nazwa widoku',views[cur].name)||'').trim().slice(0,30);if(!name)return;
+ views[cur].name=name;save();tabs()
+};
+$('delview').onclick=function(){
+ if(views.length<2){msg('Musi zostać jeden widok');return}
+ if(!confirm('Usunąć widok „'+views[cur].name+'” razem ze zdjęciem?'))return;
+ delete photos[views[cur].id];views.splice(cur,1);save();show(0)
+};
 $('add').onchange=function(){if(!this.value)return;items.push({path:this.value,x:50,y:50});save();draw();fillAdd()};
 $('file').onchange=function(){
- var f=this.files[0];if(!f)return;var img=new Image(),url=URL.createObjectURL(f);
+ var f=this.files[0];if(!f)return;var id=views[cur].id;var img=new Image(),url=URL.createObjectURL(f);
  img.onload=function(){
   var w=1280,q=0.78,d;
   do{var k=Math.min(1,w/img.width),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
    c.getContext('2d').drawImage(img,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);w=Math.round(w*.85);q=Math.max(.55,q-.05)}while(d.length>190000&&w>400);
   URL.revokeObjectURL(url);
-  api('photo',d,'text/plain').then(function(){setPhoto(d);msg('Zdjęcie zapisane')}).catch(function(e){msg('Błąd: '+e.message)})
+  api('photo/'+id,d,'text/plain').then(function(){photos[id]=d;showPhoto();msg('Zdjęcie zapisane')}).catch(function(e){msg('Błąd: '+e.message)})
  };
  img.onerror=function(){msg('Nie można otworzyć tego pliku')};img.src=url;this.value=''
 };
-api('layout').then(function(r){items=Array.isArray(r.items)?r.items:[];setPhoto(r.photo);return refresh()}).catch(function(e){msg('Błąd: '+e.message)});
+load();
 setInterval(refresh,2000);
 </script></body></html>]==]
 
@@ -242,43 +341,72 @@ end)
 route("/dashboard/api/set", "POST", function(req)
   if not ours(req) then return text(403, "Odrzucone") end
   local data = JSON:decode(req.body)
-  if type(data) ~= "table" or type(data.path) ~= "string" or type(data.on) ~= "boolean" then
-    return text(400, "Złe dane")
-  end
+  if type(data) ~= "table" or type(data.path) ~= "string" then return text(400, "Złe dane") end
   local h = ExposedObjects:get(data.path)
   local d = h and describe(data.path, h)
   if not d or not d.control then return text(403, "Tego obiektu nie można przełączać") end
-  if h:setValue(data.on and 1 or 0) == false then return text(500, "Nie udało się przełączyć") end
+  if d.type == "cover" then
+    local method = ({ up = "open", down = "close", stop = "stop" })[data.cmd]
+    if not method or type(h.object[method]) ~= "function" then return text(400, "Złe polecenie") end
+    local ok, err = pcall(h.object[method], h.object)
+    if not ok then
+      Logger:getShared():warn("[WWW] " .. data.path .. " " .. method .. ": " .. tostring(err))
+      return text(500, "Nie udało się sterować roletą")
+    end
+  else
+    if type(data.on) ~= "boolean" then return text(400, "Złe dane") end
+    if h:setValue(data.on and 1 or 0) == false then return text(500, "Nie udało się przełączyć") end
+  end
   return json({ ok = true })
 end)
 
-route("/dashboard/api/layout", "GET,POST", function(req)
-  if req.method == "GET" then
-    return json({ items = layout:toTable().items, photo = photo.data })
-  end
-  if not ours(req) then return text(403, "Odrzucone") end
-  local data = JSON:decode(req.body)
-  if type(data) ~= "table" or type(data.items) ~= "table" then return text(400, "Złe dane") end
+local function cleanItems(list)
   local items = {}
-  for _, it in ipairs(data.items) do
+  for _, it in ipairs(list) do
     if #items < 100 and type(it) == "table" and type(it.path) == "string"
        and type(it.x) == "number" and type(it.y) == "number" then
       items[#items + 1] = { path = it.path, x = it.x, y = it.y }
     end
   end
-  layout.items = items
+  return items
+end
+
+route("/dashboard/api/layout", "GET,POST", function(req)
+  if req.method == "GET" then return json({ views = layout:toTable().views }) end
+  if not ours(req) then return text(403, "Odrzucone") end
+  local data = JSON:decode(req.body)
+  if type(data) ~= "table" or type(data.views) ~= "table" then return text(400, "Złe dane") end
+  local views, used = {}, {}
+  for _, v in ipairs(data.views) do
+    local id = type(v) == "table" and v.id
+    if type(id) == "number" and photos[id] and not used[id] and type(v.items) == "table" then
+      used[id] = true
+      local name = v.name
+      if type(name) ~= "string" or name == "" or #name > 120 then name = "Widok " .. id end
+      views[#views + 1] = { id = id, name = name, items = cleanItems(v.items) }
+    end
+  end
+  if #views == 0 then return text(400, "Złe dane") end
+  layout.views = views
+  layout.items = nil
   layout:save()
+  for i = 1, MAX_VIEWS do
+    if not used[i] and photos[i].data ~= "" then photos[i].data = ""; photos[i]:save() end
+  end
   return json({ ok = true })
 end)
 
-route("/dashboard/api/photo", "POST", function(req)
-  if not ours(req) then return text(403, "Odrzucone") end
-  local d = req.body or ""
-  if d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 200000 then return text(400, "Złe zdjęcie") end
-  photo.data = d
-  photo:save()
-  return json({ ok = true })
-end)
+for i = 1, MAX_VIEWS do
+  route("/dashboard/api/photo/" .. i, "GET,POST", function(req)
+    if req.method == "GET" then return json({ photo = photos[i].data }) end
+    if not ours(req) then return text(403, "Odrzucone") end
+    local d = req.body or ""
+    if d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 200000 then return text(400, "Złe zdjęcie") end
+    photos[i].data = d
+    photos[i]:save()
+    return json({ ok = true })
+  end)
+end
 
 Logger:getShared():info("[WWW] Dashboard: port " .. PORT .. " /dashboard/www")
 ]===]

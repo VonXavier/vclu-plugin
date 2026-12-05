@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.1.0
+# www dash (@vonxavier/www-dash) 0.2.0
 
 Własny dashboard WWW: zdjęcie domu w tle, obiekty przeciągane palcem, stan odświeżany co 2 s.
 
@@ -11,8 +11,15 @@ Własny dashboard WWW: zdjęcie domu w tle, obiekty przeciągane palcem, stan od
 Jeśli masz ręczny moduł `modules/www.lua`, usuń z `modules/init.lua` linię `require("www")`.
 Układ i zdjęcie zostają.
 
+## Aktualizacja
+Zaktualizuj plugin, otwórz **Konfiguruj** i zapisz moduł od nowa. Układ z 0.1.0 staje się widokiem „Dom”.
+
+## Widoki
+W trybie **Edytuj**: **+ Widok**, **Nazwa**, **Usuń widok**. Najwyżej 6 widoków, każdy z własnym zdjęciem.
+
 ## Co obsługuje
-- Przełączniki, światła i ściemniacze (wł./wył.), czujniki do odczytu. Rolet jeszcze nie ma.
+- Przełączniki, światła i ściemniacze (wł./wył.), czujniki do odczytu.
+- Rolety: ▲ góra, ■ stop, ▼ dół; stan to ruch albo procent otwarcia. Lameli jeszcze nie ma.
 - Obiekty o nazwach BRAMA, GARA, ALARM, ZAMEK, DRZWI, FURT i podobnych wymagają przytrzymania.
 - Obiekty z PIN-em lub tylko do odczytu nie dają się przełączać.
 
@@ -27,4 +34,5 @@ Układ i zdjęcie zostają.
 - Zmiana portu może wymagać restartu vCLU.
 
 ## Zmiany
+- 0.2.0: widoki i rolety.
 - 0.1.0: pierwsza wersja.

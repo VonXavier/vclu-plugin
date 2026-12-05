@@ -1,7 +1,7 @@
 {
   "id": "www-dash",
   "name": "www dash",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Własny dashboard WWW: zdjęcie domu z przeciąganymi obiektami, za loginem i hasłem. Kreator generuje moduł.",
   "author": "VonXavier",
   "api": 2,
