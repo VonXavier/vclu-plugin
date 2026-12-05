@@ -1,0 +1,34 @@
+{
+  "id": "tuya",
+  "name": "Tuya",
+  "version": "0.2.0",
+  "description": "Urzadzenia Tuya i Smart Life przez chmure: logowanie kodem QR jak w Home Assistant, przelaczniki, swiatla z jasnoscia i kolorem, czujniki, termostaty, wentylatory i sceny",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.14.0"
+  },
+  "permissions": {
+    "internet": {
+      "hosts": [
+        "apigw.iotbing.com",
+        "*.iotbing.com",
+        "*.tuyaeu.com",
+        "*.tuyaus.com",
+        "*.tuyain.com",
+        "*.tuyacn.com"
+      ],
+      "why": {
+        "pl": "Logowanie i sterowanie przez chmure Tuya: serwer API konta i broker MQTT z natychmiastowymi zmianami (region zalezy od konta)",
+        "en": "Signs in and controls devices through the Tuya cloud: the account's API server and the MQTT broker with instant changes (the region depends on the account)"
+      }
+    }
+  },
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "docs": [
+    { "title": "README", "file": "README.md" }
+  ],
+  "tags": ["tuya", "smart-life", "cloud", "qr"]
+}

@@ -1,0 +1,185 @@
+{
+  "code": true,
+  "settings": {
+    "userCode": {
+      "type": "string",
+      "required": true,
+      "label": {
+        "pl": "User Code z aplikacji Smart Life",
+        "en": "User Code from the Smart Life app"
+      },
+      "description": {
+        "pl": "Smart Life lub Tuya Smart: Ja → ustawienia → Konto i bezpieczeństwo → User Code. Zapisz ustawienia i kliknij Zaloguj",
+        "en": "Smart Life or Tuya Smart: Me → settings → Account and Security → User Code. Save the settings, then click Sign in"
+      }
+    },
+    "home": {
+      "type": "string",
+      "label": {
+        "pl": "Dom (puste = wszystkie)",
+        "en": "Home (empty = all)"
+      },
+      "description": {
+        "pl": "Nazwa lub id domu ze Smart Life. Kilka domów oddziel przecinkiem. Dotyczy wykrywania, odczytu i scen",
+        "en": "Name or id of a Smart Life home. Separate several homes with a comma. Applies to discovery, reading and scenes"
+      }
+    },
+    "interval": {
+      "type": "number",
+      "default": 60,
+      "min": 15,
+      "max": 600,
+      "unit": "s",
+      "label": {
+        "pl": "Pełny odczyt stanu co",
+        "en": "Read the whole state every"
+      },
+      "description": {
+        "pl": "Zmiany przychodzą od razu przez MQTT; odczyt jest zabezpieczeniem",
+        "en": "Changes arrive at once over MQTT; this read is the backup"
+      }
+    }
+  },
+  "devices": {
+    "discover": true,
+    "max": 128,
+    "fields": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": {
+          "pl": "Id",
+          "en": "Id"
+        }
+      },
+      "device": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": {
+          "pl": "Urządzenie Tuya",
+          "en": "Tuya device"
+        }
+      },
+      "code": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": {
+          "pl": "Kod funkcji",
+          "en": "Function code"
+        }
+      },
+      "name": {
+        "type": "string",
+        "required": true,
+        "label": {
+          "pl": "Nazwa",
+          "en": "Name"
+        }
+      },
+      "area": {
+        "type": "string",
+        "label": {
+          "pl": "Pomieszczenie",
+          "en": "Room"
+        }
+      },
+      "expose": {
+        "type": "enum",
+        "options": [
+          "switch",
+          "light",
+          "number",
+          "binary_sensor",
+          "motion",
+          "occupancy",
+          "climate",
+          "fan",
+          "scene",
+          "text",
+          "none"
+        ],
+        "default": "switch",
+        "optionLabels": {
+          "switch": {
+            "pl": "Przełącznik",
+            "en": "Switch"
+          },
+          "light": {
+            "pl": "Światło",
+            "en": "Light"
+          },
+          "number": {
+            "pl": "Czujnik (liczba)",
+            "en": "Sensor (number)"
+          },
+          "binary_sensor": {
+            "pl": "Czujnik tak/nie (drzwi, zalanie, dym, online)",
+            "en": "Yes/no sensor (door, flood, smoke, online)"
+          },
+          "motion": {
+            "pl": "Czujnik ruchu",
+            "en": "Motion sensor"
+          },
+          "occupancy": {
+            "pl": "Czujnik obecności",
+            "en": "Presence sensor"
+          },
+          "climate": {
+            "pl": "Termostat",
+            "en": "Thermostat"
+          },
+          "fan": {
+            "pl": "Wentylator, nawilżacz, oczyszczacz",
+            "en": "Fan, humidifier, purifier"
+          },
+          "scene": {
+            "pl": "Scena (przycisk)",
+            "en": "Scene (button)"
+          },
+          "text": {
+            "pl": "Tekst (tryb)",
+            "en": "Text (mode)"
+          },
+          "none": {
+            "pl": "Nie wystawiaj",
+            "en": "Don't expose"
+          }
+        },
+        "label": {
+          "pl": "Wystaw jako",
+          "en": "Expose as"
+        }
+      },
+      "scale": {
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 6,
+        "step": 1,
+        "label": {
+          "pl": "Miejsca po przecinku",
+          "en": "Decimal places"
+        },
+        "description": {
+          "pl": "Tuya podaje temperaturę 235 zamiast 23,5: wpisz 1. Wypełnia się samo",
+          "en": "Tuya reports 235 for 23.5: enter 1. Filled in by itself"
+        }
+      },
+      "extra": {
+        "type": "string",
+        "readonly": true,
+        "label": {
+          "pl": "Dodatkowe opcje",
+          "en": "Extra options"
+        },
+        "description": {
+          "pl": "Wypełnia się samo: kody jasności, koloru, termostatu i inne",
+          "en": "Filled in by itself: brightness, colour, thermostat codes and so on"
+        }
+      }
+    }
+  }
+}
