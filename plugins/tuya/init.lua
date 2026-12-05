@@ -63,6 +63,8 @@ local BINARY = {
     gas_sensor_status = { expose = "binary_sensor", class = "gas", label = "gaz" },
     co_state = { expose = "binary_sensor", class = "carbon_monoxide", label = "czad" },
     co_status = { expose = "binary_sensor", class = "carbon_monoxide", label = "czad" },
+    tamper_alarm = { expose = "binary_sensor", class = "tamper", label = "sabotaż" },
+    temper_alarm = { expose = "binary_sensor", class = "tamper", label = "sabotaż" },
 }
 
 -- Status codes read as numbers: unit and device_class for expose, a label for the name
@@ -77,6 +79,15 @@ local SENSORS = {
     cur_voltage = { unit = "V", class = "voltage", label = "napięcie" },
     cur_current = { unit = "mA", class = "current", label = "prąd" },
     add_ele = { unit = "kWh", class = "energy", label = "energia" },
+    -- air quality and light
+    pm25_value = { unit = "µg/m³", class = "pm25", label = "PM2.5" },
+    pm10 = { unit = "µg/m³", class = "pm10", label = "PM10" },
+    pm10_value = { unit = "µg/m³", class = "pm10", label = "PM10" },
+    co2_value = { unit = "ppm", class = "carbon_dioxide", label = "CO2" },
+    co_value = { unit = "ppm", class = "carbon_monoxide", label = "CO" },
+    voc_value = { unit = "ppm", class = "volatile_organic_compounds", label = "LZO" },
+    ch2o_value = { unit = "mg/m³", label = "formaldehyd" },
+    bright_value = { unit = "lx", class = "illuminance", label = "natężenie światła" },
 }
 
 local settings = { interval = 60, home = "" }
@@ -1435,6 +1446,12 @@ plugin:discover(function(cfg, done)
         local i = 0
 
         local function finishAll(rows, used)
+            -- the connection rows go to the end: they are rarely wanted and clutter the list
+            local main, online = {}, {}
+            for _, r in ipairs(rows) do
+                if r.code == "online" then online[#online + 1] = r else main[#main + 1] = r end
+            end
+            rows = main
             for _, s in ipairs(scenes) do
                 local id = "scena_" .. slug(s.name)
                 local n, base = 1, id
@@ -1443,6 +1460,7 @@ plugin:discover(function(cfg, done)
                 rows[#rows + 1] = { id = id, device = s.id, code = "scene", name = "Scena " .. s.name, scale = 0,
                     expose = "scene", extra = JSON:encode({ kind = "scene", home = s.home }) }
             end
+            for _, r in ipairs(online) do rows[#rows + 1] = r end
             if #rows == 0 then
                 done(nil, "W koncie nie ma urządzeń ani scen, które wtyczka obsługuje")
             else
@@ -1453,21 +1471,29 @@ plugin:discover(function(cfg, done)
         local function readSpecs()
             -- each device's functions and status ranges: a few requests at a time
             local rows, used = {}, {}
+            local specs = {}
             local nextDev, pending = 1, 0
             if #devices == 0 then finishAll(rows, used) return end
             local function launch()
                 while pending < SPEC_PARALLEL and nextDev <= #devices do
-                    local dev = devices[nextDev]
+                    local idx = nextDev
+                    local dev = devices[idx]
                     nextDev = nextDev + 1
                     pending = pending + 1
                     call("GET", "/v1.1/m/life/" .. dev.id .. "/specifications", nil, nil, function(spec, serr)
                         pending = pending - 1
                         if type(spec) == "table" then
-                            for _, r in ipairs(rowsOf(dev, spec, used)) do rows[#rows + 1] = r end
+                            specs[idx] = spec
                         else
                             plugin:log("warn", tostring(dev.name) .. ": " .. tostring(serr))
                         end
                         if nextDev > #devices and pending == 0 then
+                            -- the rows follow the order of the account, not of the answers
+                            for k, d in ipairs(devices) do
+                                if specs[k] then
+                                    for _, r in ipairs(rowsOf(d, specs[k], used)) do rows[#rows + 1] = r end
+                                end
+                            end
                             finishAll(rows, used)
                         else
                             launch()
