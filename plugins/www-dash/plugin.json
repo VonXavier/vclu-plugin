@@ -1,8 +1,8 @@
 {
   "id": "www-dash",
   "name": "www dash",
-  "version": "0.4.0",
-  "description": "Własny dashboard WWW: zdjęcie domu lub siatka kart, wskaźniki, wykresy, motywy, za loginem i hasłem. Kreator generuje moduł.",
+  "version": "0.6.0",
+  "description": "Twój panel domu w przeglądarce: automatyczny widok z pokoi, karty, historia, zawartość z pluginów, tryb tabletu; za loginem i hasłem. Kreator generuje moduł.",
   "author": "VonXavier",
   "api": 2,
   "requires": {
@@ -10,6 +10,13 @@
   },
   "permissions": {},
   "form": "form.json",
+  "dashboards": [
+    {
+      "id": "panel",
+      "name": "www dash",
+      "description": { "pl": "Kafelek otwierający stronę www dash (w sieci domowej)", "en": "A tile that opens the www dash page (on the home network)" }
+    }
+  ],
   "files": ["init.lua", "form.json", "README.md"],
   "homepage": "https://github.com/VonXavier/vclu-plugin",
   "tags": ["dashboard", "www", "tablet"],
