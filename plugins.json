@@ -69,8 +69,8 @@
     {
       "id": "www-dash",
       "name": "www dash",
-      "version": "0.2.0",
-      "description": "Własny dashboard WWW: zdjęcie domu z przeciąganymi obiektami, za loginem i hasłem",
+      "version": "0.4.0",
+      "description": "Własny dashboard WWW: zdjęcie domu lub siatka kart, wskaźniki, wykresy, motywy, za loginem i hasłem",
       "author": "VonXavier",
       "path": "plugins/www-dash",
       "tags": ["dashboard", "www", "tablet"],
