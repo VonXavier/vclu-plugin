@@ -13,7 +13,7 @@
             unit = "°C", device_class = "temperature", state_class = "measurement" })
 
     Kinds (opts.kind): switch, number, setpoint, binary, online, enum, light (brightness, colour
-    temperature, colour), climate, fan and scene; the wizard writes the right one for each device.
+    temperature, colour), climate, fan, cover and scene; the wizard writes the right one for each device.
 
     The protocol is the one of Tuya's device sharing SDK (tuya-device-sharing-sdk, MIT): every
     request is encrypted with AES-GCM and signed with HMAC-SHA256; changes are pushed over MQTT
@@ -22,7 +22,7 @@
 
 local plugin = Plugin:new("tuya", {
     name = "Tuya",
-    version = "0.2.0",
+    version = "0.3.0",
     description = "Tuya / Smart Life devices through the cloud, signed in with a QR code"
 })
 -- vclu before 1.14 has neither the wizard sign-in nor MQTT to the internet
@@ -765,6 +765,55 @@ function kinds.fan(devId, code, opts)
     return obj
 end
 
+-- A roller blind, curtain or shutter: the value is the position, 0 closed to 100 open. Tuya's
+-- percentage runs the other way (0 is open), so it is turned round unless opts.invert is false.
+function kinds.cover(devId, code, opts)
+    local obj, dev = newBase(devId)
+    local invert = opts.invert ~= false
+    local openWord, closeWord, stopWord = opts.open or "open", opts.close or "close", opts.stop or "stop"
+    local function toPosition(raw)
+        raw = tonumber(raw)
+        if not raw then return nil end
+        return clamp(round(invert and (100 - raw) or raw), 0, 100)
+    end
+    local function toRaw(p) return clamp(round(invert and (100 - p) or p), 0, 100) end
+    function obj:getPosition() return self._value end
+    function obj:_refresh()
+        local raw = opts.state and dev.status[opts.state]
+        if raw == nil and opts.pos then raw = dev.status[opts.pos] end
+        local p = toPosition(raw)
+        if p ~= nil then self:_update(p) end
+    end
+    -- the position it is going to; the device's own report (percent_state) follows
+    local function goTo(list, p)
+        commandsOf(devId, list, function(ok) if ok then obj:_update(p) end end)
+    end
+    function obj:open()
+        local list = { { code = code, value = openWord } }
+        if opts.pos then list[2] = { code = opts.pos, value = toRaw(100) } end
+        goTo(list, 100)
+    end
+    function obj:close()
+        local list = { { code = code, value = closeWord } }
+        if opts.pos then list[2] = { code = opts.pos, value = toRaw(0) } end
+        goTo(list, 0)
+    end
+    function obj:stop() commandsOf(devId, { { code = code, value = stopWord } }) end
+    function obj:setPosition(p)
+        p = tonumber(p)
+        if not p then return end
+        p = clamp(round(p), 0, 100)
+        if not opts.pos then
+            if p >= 50 then self:open() else self:close() end
+            return
+        end
+        goTo({ { code = opts.pos, value = toRaw(p) } }, p)
+    end
+    function obj:set(_, v) self:setPosition(v) end
+    listen(dev, obj, code, opts.state, opts.pos)
+    return obj
+end
+
 -- A Tuya scene (tap to run): expose(obj, "scene")
 function kinds.scene(sceneId, _, opts)
     local obj = { _cbs = {} }
@@ -1252,6 +1301,20 @@ local function rowsOf(dev, spec, used)
         if tonumber(v.max) then opts.max = tonumber(v.max) / (10 ^ sscale) end
         add("temp_set", nil, { expose = "climate" }, opts)
         claim("temp_set", "temp_current", opts.sw, opts.mode)
+    end
+
+    -- a roller blind or curtain: open, stop and close, and a position when it has one
+    if isType("control", "Enum") then
+        local range = info.control.values.range
+        local function has(word)
+            for _, r in ipairs(type(range) == "table" and range or {}) do if r == word then return true end end
+            return false
+        end
+        local opts = { kind = "cover", open = has("open") and "open" or "on", close = has("close") and "close" or "off" }
+        if isType("percent_control", "Integer") then opts.pos = "percent_control" end
+        if isType("percent_state", "Integer") then opts.state = "percent_state" end
+        add("control", nil, { expose = "cover" }, opts)
+        claim("control", opts.pos, opts.state)
     end
 
     -- a light: on and off, and what the lamp has besides

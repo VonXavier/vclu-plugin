@@ -97,6 +97,7 @@
           "occupancy",
           "climate",
           "fan",
+          "cover",
           "scene",
           "text",
           "none"
@@ -134,6 +135,10 @@
           "fan": {
             "pl": "Wentylator, nawilżacz, oczyszczacz",
             "en": "Fan, humidifier, purifier"
+          },
+          "cover": {
+            "pl": "Roleta, zasłona, żaluzja",
+            "en": "Blind, curtain, shutter"
           },
           "scene": {
             "pl": "Scena (przycisk)",
