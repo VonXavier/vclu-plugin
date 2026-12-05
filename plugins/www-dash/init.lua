@@ -4,7 +4,7 @@
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
-  version = "0.2.0"
+  version = "0.3.0"
 })
 
 local MIN_PASSWORD = 8
@@ -130,22 +130,31 @@ header{display:flex;gap:8px;align-items:center;padding:8px;flex-wrap:wrap}
 #tabs{display:flex;gap:6px;flex-wrap:wrap;margin-right:auto}
 #tabs button.active{background:#7fd1c1;color:#06231e;font-weight:700}
 .btns{display:flex;gap:4px;justify-content:center;margin-top:4px}
-.btns button{padding:6px 0;width:38px;border-radius:8px;touch-action:none}
+.btns button{padding:.45em 0;width:2.9em;border-radius:.6em;touch-action:none}
 .btns button.holding{outline:3px solid #7fd1c1}
 .edit .btns{pointer-events:none;opacity:.5}
 button,select,.btn{background:#26424a;color:inherit;border:0;border-radius:10px;padding:10px 12px;font:inherit;max-width:100%}
 #stage{position:relative;margin:0 auto;max-width:100%;width:fit-content;min-width:min(100%,320px)}
 #bg{display:block;max-width:100%;max-height:calc(100vh - 70px)}
 #stage.empty{width:100%;height:calc(100vh - 70px);background:#14262d}
-.pin{position:absolute;transform:translate(-50%,-50%);min-width:64px;max-width:150px;text-align:center;
- background:rgba(20,38,45,.85);border:2px solid #4b6a72;border-radius:14px;padding:6px 10px;user-select:none;cursor:pointer;font-size:13px}
-.pin i{display:block;font-style:normal;font-weight:700;font-size:15px}
+.pin{position:absolute;transform:translate(-50%,-50%);width:max-content;min-width:4.9em;max-width:11.5em;text-align:center;overflow-wrap:anywhere;line-height:1.2;
+ background:rgba(20,38,45,.85);border:2px solid #4b6a72;border-radius:1em;padding:.4em .65em;user-select:none;cursor:pointer;font-size:calc(13px * var(--k,1))}
+.pin i{display:block;font-style:normal;font-weight:700;font-size:1.15em}
 .pin.on{background:rgba(255,196,64,.95);border-color:#ffe0a0;color:#231a00}
 .pin.off-line{opacity:.45}
 .pin.holding{outline:4px solid #7fd1c1}
 .edit .pin{touch-action:none;cursor:move;border-style:dashed}
-.rm{position:absolute;top:-10px;right:-10px;width:24px;height:24px;border-radius:12px;background:#c0453a;color:#fff;line-height:24px;display:none}
-.edit .rm{display:block}
+.rm,.cfg{position:absolute;top:-10px;width:24px;height:24px;border-radius:12px;color:#fff;font-size:14px;line-height:24px;display:none}
+.rm{right:-10px;background:#c0453a}.cfg{left:-10px;background:#2f7d74}
+.edit .rm,.edit .cfg{display:block}
+.pin.circle{border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.5em}
+.pin.clear{text-shadow:0 0 4px #000,0 0 2px #000;color:#fff}
+#panel{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:420px;background:#1b3138;border-radius:16px 16px 0 0;padding:14px;display:none;z-index:5;box-shadow:0 -4px 20px #0008}
+#panel label{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+#panel input[type=text],#panel input[type=range],#panel select{flex:1;min-width:0}
+#panel input[type=text]{background:#0e1a20;color:inherit;border:1px solid #4b6a72;border-radius:8px;padding:9px;font:inherit}
+#panel input[type=color]{width:64px;height:38px;border:0;background:none}
+#panel div{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .only-edit{display:none}.edit .only-edit{display:inline-block}
 #msg{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:10px;display:none}
 </style></head><body>
@@ -153,11 +162,19 @@ button,select,.btn{background:#26424a;color:inherit;border:0;border-radius:10px;
 <button id="newview" class="only-edit">+ Widok</button>
 <button id="rename" class="only-edit">Nazwa</button>
 <button id="delview" class="only-edit">Usuń widok</button>
+<select id="size" class="only-edit" aria-label="Rozmiar kafelków"><option value="0.8">Kafelki: małe</option><option value="1" selected>Kafelki: średnie</option><option value="1.3">Kafelki: duże</option></select>
 <select id="add" class="only-edit"></select>
 <label class="btn only-edit">Zdjęcie<input id="file" type="file" accept="image/*" hidden></label>
 <button id="edit">Edytuj</button></header>
 <div id="stage" class="empty"><img id="bg" alt="" hidden></div>
 <div id="msg"></div>
+<div id="panel">
+<label>Nazwa <input id="p-name" type="text" maxlength="40"></label>
+<label id="p-colorrow">Kolor po włączeniu <input id="p-color" type="color"></label>
+<label>Przezroczystość <input id="p-alpha" type="range" min="0" max="100" step="5"></label>
+<label>Kształt <select id="p-shape"><option value="">kafelek</option><option value="circle">koło</option></select></label>
+<div><button id="p-all">Wygląd dla wszystkich w widoku</button><button id="p-close">Zamknij</button></div>
+</div>
 <script>
 var $=function(i){return document.getElementById(i)};
 var views=[],cur=0,items=[],objs={},photos={},editing=false,dragging=false,last="";
@@ -192,17 +209,69 @@ function draw(){
   var o=objs[it.path],p=document.createElement('div'),sw=o&&(o.type==='switch'||o.type==='light'||o.type==='dimmer');
   p.className='pin'+(sw&&Number(o.value)>0?' on':'')+(o?'':' off-line');
   p.style.left=it.x+'%';p.style.top=it.y+'%';
-  p.textContent=o?o.name:it.path;
+  p.textContent=it.label||(o?o.name:it.path).replace(/_/g,' ');
   var i=document.createElement('i');i.textContent=o&&o.type==='cover'?coverLabel(o):label(o);p.appendChild(i);
   if(o&&o.type==='cover'&&o.control)p.appendChild(coverButtons(o));
   var rm=document.createElement('span');rm.className='rm';rm.textContent='×';p.appendChild(rm);
   rm.onpointerdown=function(e){e.stopPropagation()};
-  rm.onclick=function(e){e.stopPropagation();items.splice(n,1);save();draw();fillAdd()};
+  rm.onclick=function(e){e.stopPropagation();closePanel();items.splice(n,1);save();draw();fillAdd()};
+  var cfg=document.createElement('span');cfg.className='cfg';cfg.textContent='⚙';p.appendChild(cfg);
+  cfg.onpointerdown=function(e){e.stopPropagation()};
+  cfg.onclick=function(e){e.stopPropagation();openPanel(it,o)};
+  style(p,it,sw&&Number(o.value)>0);
   if(editing)drag(p,it);else if(sw&&o.control)press(p,o.hold,function(){send({path:o.path,on:!(Number(o.value)>0)})});
   p.oncontextmenu=function(e){e.preventDefault()};
-  s.appendChild(p)
+  s.appendChild(p);if(it.shape==='circle')round(p);fit(p,it)
  })
 }
+// kafelek nie wychodzi poza zdjęcie (zapisana pozycja się nie zmienia)
+function fit(p,it){
+ var s=$('stage');
+ function side(v,size,own){var half=own/2;return size>own?Math.max(half,Math.min(size-half,v/100*size))+'px':'50%'}
+ p.style.left=side(it.x,s.clientWidth,p.offsetWidth);p.style.top=side(it.y,s.clientHeight,p.offsetHeight)
+}
+// wielkość kafelków zależy od szerokości zdjęcia i wyboru na tym urządzeniu
+var size=1;try{size=Number(localStorage.getItem('wwwdash_size'))||1}catch(e){}
+function rescale(){
+ var s=$('stage');s.style.setProperty('--k',Math.max(.72,Math.min(1.15,s.clientWidth/900))*size);last='';draw()
+}
+// kolor i przezroczystość tła; przy mocnej przezroczystości napis dostaje cień
+function rgb(hex){return[1,3,5].map(function(i){return parseInt(hex.substr(i,2),16)})}
+function alphaOf(it){return typeof it.alpha==='number'?it.alpha:15}
+function style(p,it,on){
+ var t=alphaOf(it),c=rgb(on?(it.color||'#ffc440'):'#14262d'),a=1-t/100;
+ p.style.background='rgba('+c+','+a+')';
+ if(on){p.style.color=(c[0]*.299+c[1]*.587+c[2]*.114)>140?'#231a00':'#fff';p.style.borderColor=it.color||'#ffe0a0'}
+ if(t>=50){p.classList.add('clear');p.style.color=''}
+}
+function round(p){p.classList.add('circle');var d=Math.max(p.offsetWidth,p.offsetHeight);p.style.maxWidth='none';p.style.width=p.style.height=d+'px'}
+var picked=null;
+function openPanel(it,o){
+ picked=it;var sw=o&&(o.type==='switch'||o.type==='light'||o.type==='dimmer');
+ $('p-name').value=it.label||'';$('p-name').placeholder=o?o.name:it.path;
+ $('p-colorrow').style.display=sw?'':'none';$('p-color').value=it.color||'#ffc440';
+ $('p-alpha').value=alphaOf(it);$('p-shape').value=it.shape||'';
+ $('panel').style.display='block'
+}
+function closePanel(){picked=null;$('panel').style.display='none'}
+function change(key,value,store){
+ if(!picked)return;
+ if(value===''||value===undefined)delete picked[key];else picked[key]=value;
+ draw();if(store)save()
+}
+$('p-name').oninput=function(){change('label',this.value.trim(),false)};
+$('p-name').onchange=function(){change('label',this.value.trim(),true)};
+$('p-color').oninput=function(){change('color',this.value,false)};
+$('p-color').onchange=function(){change('color',this.value,true)};
+$('p-alpha').oninput=function(){change('alpha',Number(this.value),false)};
+$('p-alpha').onchange=function(){change('alpha',Number(this.value),true)};
+$('p-shape').onchange=function(){change('shape',this.value,true)};
+$('p-all').onclick=function(){
+ if(!picked)return;
+ items.forEach(function(i){['color','alpha','shape'].forEach(function(k){if(picked[k]===undefined)delete i[k];else i[k]=picked[k]})});
+ save();draw();msg('Zastosowano w tym widoku')
+};
+$('p-close').onclick=closePanel;
 function send(cmd){
  api('set',JSON.stringify(cmd)).then(function(){setTimeout(refresh,300)}).catch(function(e){msg(e.message)})
 }
@@ -227,13 +296,13 @@ function coverButtons(o){
 }
 function drag(p,it){
  p.onpointerdown=function(e){
-  if(e.target.className==='rm')return;
+  if(e.target.className==='rm'||e.target.className==='cfg')return;
   dragging=true;p.setPointerCapture(e.pointerId);
   p.onpointermove=function(ev){var r=$('stage').getBoundingClientRect();
    it.x=Math.round(Math.max(0,Math.min(100,(ev.clientX-r.left)/r.width*100))*10)/10;
    it.y=Math.round(Math.max(0,Math.min(100,(ev.clientY-r.top)/r.height*100))*10)/10;
    p.style.left=it.x+'%';p.style.top=it.y+'%'};
-  p.onpointerup=p.onpointercancel=function(){p.onpointermove=null;dragging=false;save()};
+  p.onpointerup=p.onpointercancel=function(){p.onpointermove=null;dragging=false;save();fit(p,it)};
  }
 }
 function fillAdd(){
@@ -252,6 +321,7 @@ function showPhoto(){
  var b=$('bg'),d=views[cur]&&photos[views[cur].id];
  if(d){b.src=d;b.hidden=false;$('stage').classList.remove('empty')}
  else{b.removeAttribute('src');b.hidden=true;$('stage').classList.add('empty')}
+ rescale()
 }
 function tabs(){
  var t=$('tabs');t.innerHTML='';
@@ -259,6 +329,7 @@ function tabs(){
   if(n===cur)b.className='active';b.onclick=function(){show(n)};t.appendChild(b)})
 }
 function show(n){
+ closePanel();
  cur=Math.max(0,Math.min(views.length-1,n));var v=views[cur];items=v.items;
  try{localStorage.setItem('wwwdash_view',v.id)}catch(e){}
  tabs();fillAdd();showPhoto();draw();
@@ -273,7 +344,7 @@ function load(){
   return refresh().then(function(){show(n)})
  }).catch(function(e){msg('Błąd: '+e.message)})
 }
-function setEditing(on){editing=on;document.body.classList.toggle('edit',on);$('edit').textContent=on?'Gotowe':'Edytuj';fillAdd();draw()}
+function setEditing(on){if(!on)closePanel();editing=on;document.body.classList.toggle('edit',on);$('edit').textContent=on?'Gotowe':'Edytuj';fillAdd();draw()}
 // przed edycją pobierz aktualny układ (mógł go zmienić inny ekran)
 $('edit').onclick=function(){if(editing)setEditing(false);else load().then(function(){setEditing(true)})};
 $('newview').onclick=function(){
@@ -303,6 +374,9 @@ $('file').onchange=function(){
  };
  img.onerror=function(){msg('Nie można otworzyć tego pliku')};img.src=url;this.value=''
 };
+$('bg').onload=rescale;window.addEventListener('resize',rescale);
+$('size').value=String(size);
+$('size').onchange=function(){size=Number(this.value);try{localStorage.setItem('wwwdash_size',size)}catch(e){}rescale()};
 load();
 setInterval(refresh,2000);
 </script></body></html>]==]
@@ -365,7 +439,12 @@ local function cleanItems(list)
   for _, it in ipairs(list) do
     if #items < 100 and type(it) == "table" and type(it.path) == "string"
        and type(it.x) == "number" and type(it.y) == "number" then
-      items[#items + 1] = { path = it.path, x = it.x, y = it.y }
+      local item = { path = it.path, x = it.x, y = it.y }
+      if type(it.label) == "string" and it.label ~= "" and #it.label <= 160 then item.label = it.label end
+      if type(it.color) == "string" and it.color:match("^#%x%x%x%x%x%x$") then item.color = it.color end
+      if type(it.alpha) == "number" and it.alpha >= 0 and it.alpha <= 100 then item.alpha = it.alpha end
+      if it.shape == "circle" then item.shape = "circle" end
+      items[#items + 1] = item
     end
   end
   return items

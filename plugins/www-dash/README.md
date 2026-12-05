@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.2.0
+# www dash (@vonxavier/www-dash) 0.3.0
 
 Własny dashboard WWW: zdjęcie domu w tle, obiekty przeciągane palcem, stan odświeżany co 2 s.
 
@@ -17,6 +17,13 @@ Zaktualizuj plugin, otwórz **Konfiguruj** i zapisz moduł od nowa. Układ z 0.1
 ## Widoki
 W trybie **Edytuj**: **+ Widok**, **Nazwa**, **Usuń widok**. Najwyżej 6 widoków, każdy z własnym zdjęciem.
 
+## Wygląd kafelka
+W **Edytuj** kliknij **⚙**: własna nazwa, kolor po włączeniu, przezroczystość tła, kształt (kafelek lub koło).
+Własna nazwa działa tylko na tej stronie. **Wygląd dla wszystkich w widoku** kopiuje kolor, przezroczystość i kształt.
+
+## Rozmiar kafelków
+Kafelki skalują się do szerokości zdjęcia. W **Edytuj** wybierzesz małe, średnie lub duże (osobno na każdym urządzeniu).
+
 ## Co obsługuje
 - Przełączniki, światła i ściemniacze (wł./wył.), czujniki do odczytu.
 - Rolety: ▲ góra, ■ stop, ▼ dół; stan to ruch albo procent otwarcia. Lameli jeszcze nie ma.
@@ -34,5 +41,6 @@ W trybie **Edytuj**: **+ Widok**, **Nazwa**, **Usuń widok**. Najwyżej 6 widok�
 - Zmiana portu może wymagać restartu vCLU.
 
 ## Zmiany
+- 0.3.0: nazwa, kolor, przezroczystość i kształt kafelka; mniejsze kafelki na telefonie, długie nazwy się zawijają, kafelki nie wychodzą poza zdjęcie.
 - 0.2.0: widoki i rolety.
 - 0.1.0: pierwsza wersja.
