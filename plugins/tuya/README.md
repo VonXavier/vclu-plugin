@@ -49,6 +49,10 @@ To kod z liter i cyfr, który tylko wskazuje Twoje konto. Samo nie daje do niego
 3. Kliknij **Zaloguj**. Pojawi się kod QR.
 4. W aplikacji Smart Life: **Ja → ikona skanera** (prawy górny róg), zeskanuj kod i potwierdź. Kod QR ważny jest
    około 3 minut i wtyczka sama pokazuje nowy, a całe logowanie trwa do 5 minut.
+   Najlepiej otwórz kreator na komputerze, a kod zeskanuj telefonem. Jeśli kreator otwierasz na tym samym telefonie,
+   przeglądarka po przełączeniu do aplikacji może na chwilę stracić sieć i kreator pokaże **Failed to fetch**,
+   a w aplikacji pojawi się **This QR code has already been used**. Kliknij wtedy **Zaloguj** jeszcze raz,
+   nowy kod zadziała.
 5. Krok **Urządzenia**: kliknij **Wykryj**. Wtyczka pobierze urządzenia z konta. Poprawisz nazwy i pomieszczenia
    i wybierzesz, które pozycje wystawić. Czujniki mają ustawione miejsca po przecinku (Tuya podaje temperaturę
    235 zamiast 23,5).
