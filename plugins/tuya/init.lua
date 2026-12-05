@@ -126,6 +126,27 @@ local function describe(j)
     return "no answer"
 end
 
+-- The JSON of an answer. vclu parses only what comes with a JSON content type, and Tuya's
+-- gateway does not always say so: the body is read here too.
+local function answerOf(resp)
+    if type(resp.json) == "table" then return resp.json end
+    local body = resp.body
+    if type(body) == "string" and body ~= "" then
+        local j = decode(body)
+        if type(j) == "table" then return j end
+    end
+    return nil
+end
+
+-- What to say when there is no JSON: vclu's error ("HTTP 403" for a refused request, or the
+-- connection's own), and a bit of what came back
+local function troubleOf(resp)
+    local what = resp.err and tostring(resp.err) or ("HTTP " .. tostring(resp.status or 0))
+    local body = tostring(resp.body or ""):gsub("%s+", " "):sub(1, 100)
+    if body == "" then return what .. " (empty answer)" end
+    return what .. ": " .. body
+end
+
 --------------------------------------------------------------------------------
 -- Session: tokens of the account. The sign-in saves them as the plugin's secrets; a refresh
 -- gives new ones, kept in KV (secure) under the sign-in's id so a later sign-in wins.
@@ -212,9 +233,9 @@ local function send(method, path, params, body, cb)
         url = url, method = method, headers = headers, json = jsonBody,
         timeout = HTTP_TIMEOUT, parseJson = "always",
     }, function(resp)
-        local j = resp.json
+        local j = answerOf(resp)
         if type(j) ~= "table" then
-            cb(nil, resp.err or "not a Tuya answer")
+            cb(nil, "not a Tuya answer, " .. troubleOf(resp))
             return
         end
         if not j.success then
@@ -1150,11 +1171,11 @@ plugin:login(function(cfg, show, done)
         local url = plugin:url(LOGIN_API .. "/v1.0/m/life/home-assistant/qrcode/tokens",
             { clientid = CLIENT_ID, schema = SCHEMA, usercode = userCode })
         plugin:httpRequest({ url = url, method = "POST", timeout = HTTP_TIMEOUT, parseJson = "always" }, function(resp)
-            local j = resp.json
+            local j = answerOf(resp)
             if type(j) == "table" and j.success and type(j.result) == "table" and j.result.qrcode then
                 cb(tostring(j.result.qrcode))
             else
-                cb(nil, type(j) == "table" and describe(j) or resp.err or "no answer")
+                cb(nil, type(j) == "table" and describe(j) or troubleOf(resp))
             end
         end)
     end
@@ -1163,7 +1184,7 @@ plugin:login(function(cfg, show, done)
         local url = plugin:url(LOGIN_API .. "/v1.0/m/life/home-assistant/qrcode/tokens/" .. token,
             { clientid = CLIENT_ID, usercode = userCode })
         plugin:httpRequest({ url = url, timeout = HTTP_TIMEOUT, parseJson = "always" }, function(resp)
-            local j = resp.json
+            local j = answerOf(resp)
             if type(j) == "table" and j.success and type(j.result) == "table" and j.result.access_token then
                 cb(j)
             else

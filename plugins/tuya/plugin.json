@@ -1,7 +1,7 @@
 {
   "id": "tuya",
   "name": "Tuya",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Urzadzenia Tuya i Smart Life przez chmure: logowanie kodem QR jak w Home Assistant, przelaczniki, swiatla z jasnoscia i kolorem, czujniki, termostaty, wentylatory, rolety i sceny",
   "api": 2,
   "requires": {
