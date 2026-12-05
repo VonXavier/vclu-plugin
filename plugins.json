@@ -79,7 +79,7 @@
     {
       "id": "www-dash",
       "name": "www dash",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "description": "Twój panel domu w przeglądarce: automatyczny widok z pokoi, karty, historia, zawartość z pluginów, tryb tabletu; za loginem i hasłem",
       "author": "VonXavier",
       "path": "plugins/www-dash",

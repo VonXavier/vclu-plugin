@@ -11,6 +11,11 @@
       "label": { "pl": "Hasło", "en": "Password" },
       "description": { "pl": "Co najmniej 8 znaków", "en": "At least 8 characters" }
     },
+    "pin": {
+      "type": "secret",
+      "label": { "pl": "Kod PIN (opcjonalnie)", "en": "PIN code (optional)" },
+      "description": { "pl": "4–8 cyfr, dla wybranych urządzeń", "en": "4-8 digits, for chosen devices" }
+    },
     "port": {
       "type": "number", "default": 8081, "min": 1024, "max": 65535,
       "label": { "pl": "Port strony", "en": "Page port" }
