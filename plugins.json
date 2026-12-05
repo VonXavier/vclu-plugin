@@ -87,6 +87,16 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "xiaomi",
+      "name": "Xiaomi",
+      "version": "0.1.0",
+      "description": "Urządzenia Xiaomi Home przez chmurę: logowanie kodem QR, lampki, gniazdka, czujniki i odkurzacze",
+      "author": "VonXavier",
+      "path": "plugins/xiaomi",
+      "tags": ["xiaomi", "mihome", "cloud", "qr"],
+      "requires": { "vclu": ">=1.14.0" }
+    },
+    {
       "id": "zakupy",
       "name": "Lista zakupów",
       "version": "1.2.4",

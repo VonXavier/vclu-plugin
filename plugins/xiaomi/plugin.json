@@ -1,0 +1,47 @@
+{
+  "id": "xiaomi",
+  "name": "Xiaomi",
+  "version": "0.1.0",
+  "description": "Urzadzenia Xiaomi Home (Mi Home) przez chmure, logowanie kodem QR: lampki, gniazdka, czujniki i odkurzacze",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.14.0"
+  },
+  "permissions": {
+    "internet": {
+      "hosts": [
+        "account.xiaomi.com",
+        "*.account.xiaomi.com",
+        "sts.api.io.mi.com",
+        "*.sts.api.io.mi.com",
+        "api.io.mi.com",
+        "*.api.io.mi.com",
+        "miot-spec.org"
+      ],
+      "why": {
+        "pl": "Logowanie i sterowanie przez chmure Xiaomi; z miot-spec.org opis funkcji urzadzen",
+        "en": "Signs in and controls devices through the Xiaomi cloud; device descriptions come from miot-spec.org"
+      }
+    }
+  },
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": [
+    "init.lua",
+    "form.json",
+    "README.md"
+  ],
+  "docs": [
+    {
+      "title": "README",
+      "file": "README.md"
+    }
+  ],
+  "tags": [
+    "xiaomi",
+    "mihome",
+    "cloud",
+    "qr"
+  ]
+}

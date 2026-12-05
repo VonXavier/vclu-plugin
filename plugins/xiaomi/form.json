@@ -1,0 +1,150 @@
+{
+  "code": true,
+  "settings": {
+    "server": {
+      "type": "enum",
+      "options": [
+        "de",
+        "cn",
+        "us",
+        "ru",
+        "sg",
+        "i2",
+        "tw"
+      ],
+      "default": "de",
+      "label": {
+        "pl": "Region konta Xiaomi",
+        "en": "Xiaomi account region"
+      },
+      "description": {
+        "pl": "Dla Polski zwykle de (Europa). Po zmianie zaloguj się ponownie",
+        "en": "Europe is de. Sign in again after a change"
+      }
+    },
+    "interval": {
+      "type": "number",
+      "default": 30,
+      "min": 15,
+      "max": 600,
+      "unit": "s",
+      "label": {
+        "pl": "Odczyt stanu co",
+        "en": "Read the state every"
+      }
+    }
+  },
+  "devices": {
+    "discover": true,
+    "max": 128,
+    "fields": {
+      "id": {
+        "type": "string",
+        "label": {
+          "pl": "Id",
+          "en": "Id"
+        },
+        "required": true,
+        "readonly": true
+      },
+      "device": {
+        "type": "string",
+        "label": {
+          "pl": "Urządzenie Xiaomi",
+          "en": "Xiaomi device"
+        },
+        "required": true,
+        "readonly": true
+      },
+      "code": {
+        "type": "string",
+        "label": {
+          "pl": "Rodzaj",
+          "en": "Kind"
+        },
+        "required": true,
+        "readonly": true
+      },
+      "name": {
+        "type": "string",
+        "label": {
+          "pl": "Nazwa",
+          "en": "Name"
+        },
+        "required": true
+      },
+      "area": {
+        "type": "string",
+        "label": {
+          "pl": "Pomieszczenie",
+          "en": "Room"
+        }
+      },
+      "expose": {
+        "type": "enum",
+        "options": [
+          "switch",
+          "light",
+          "number",
+          "binary_sensor",
+          "motion",
+          "occupancy",
+          "scene",
+          "text",
+          "none"
+        ],
+        "default": "switch",
+        "optionLabels": {
+          "switch": {
+            "pl": "Przełącznik",
+            "en": "Switch"
+          },
+          "light": {
+            "pl": "Światło",
+            "en": "Light"
+          },
+          "number": {
+            "pl": "Czujnik (liczba)",
+            "en": "Sensor (number)"
+          },
+          "binary_sensor": {
+            "pl": "Czujnik tak/nie",
+            "en": "Yes/no sensor"
+          },
+          "motion": {
+            "pl": "Czujnik ruchu",
+            "en": "Motion sensor"
+          },
+          "occupancy": {
+            "pl": "Czujnik obecności",
+            "en": "Presence sensor"
+          },
+          "scene": {
+            "pl": "Przycisk",
+            "en": "Button"
+          },
+          "text": {
+            "pl": "Tekst",
+            "en": "Text"
+          },
+          "none": {
+            "pl": "Nie wystawiaj",
+            "en": "Don't expose"
+          }
+        },
+        "label": {
+          "pl": "Wystaw jako",
+          "en": "Expose as"
+        }
+      },
+      "extra": {
+        "type": "string",
+        "label": {
+          "pl": "Identyfikatory MIoT",
+          "en": "MIoT ids"
+        },
+        "readonly": true
+      }
+    }
+  }
+}
