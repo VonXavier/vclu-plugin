@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.7.0
+# www dash (@vonxavier/www-dash) 0.8.0
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -163,6 +163,42 @@ zdjęcie ochrony też wymaga PIN-u, a po 5 błędach jest minuta przerwy. Takie 
 „Zgaś światła” i przyciski pokoju. Zapomniany PIN: wpisz nowy w **⚙** pluginu.
 PIN działa tylko na tej stronie, nie w panelu ani aplikacji vCLU.
 
+## Więcej możliwości
+
+| Chcesz | Gdzie |
+|---|---|
+| Szersza karta, stała liczba kolumn | **⚙ → Szerokość**; **Widok → Kolumny** |
+| Motyw jasny w dzień jak w telefonie | **Ekran → Motyw → jak w telefonie** |
+| Własne plakietki u góry | **Widok → Pasek podsumowania** i **Plakietki w pasku** |
+| Lampa „świeci” na rzucie domu | widok ze zdjęciem, **⚙ → Kształt → poświata** |
+| Pokrętło termostatu lub liczby | **⚙ → Rodzaj karty → pokrętło** |
+| Wyłączenie za jakiś czas | przytrzymaj kartę → **Wyłącz za** |
+| Znaleźć urządzenie | **🔍** u góry |
+| Często używane w jednym miejscu | **+ Dodaj → Karty dodatkowe → Najczęściej używane** |
+| Kilka czujników na wykresie | **Karty dodatkowe → Wykres kilku czujników**, potem zaznacz do 4 |
+| Min, średnia, max | przytrzymaj czujnik |
+| Zużycie energii | karta licznika energii, **⚙ → Rodzaj karty → zużycie energii** |
+| Co i kiedy się zmieniło | **Karty dodatkowe → Dziennik zmian** |
+| Napis z żywą wartością | karta **Notatka**, **⚙ → Wstaw wartość** |
+| Duży alarm na ekranie | **⚙ → Alarm na ekranie** |
+| Karta tylko w wybranych godzinach lub na telefonie | **⚙ → Tylko od/do godziny**, **Tylko na ekranie** |
+| Ciemniej w nocy | **Ekran → Przyciemnij w nocy** (to urządzenie) |
+| Inny widok startowy na każdym urządzeniu | **Ekran → Widok startowy** |
+
+Warto wiedzieć:
+
+- **Pokrętło termostatu** działa tylko dla termostatu udostępnionego w vCLU jako `climate` (`expose`).
+  Nie przełącza trybów grzanie/chłodzenie.
+- **Wykresy i dziennik** sięgają około doby, bo tyle vCLU daje modułom.
+- **Dni i zużycie energii** moduł liczy sam co 10 minut, od chwili zapisania, przez 14 dni,
+  dla najwyżej 20 urządzeń leżących na kartach. Pierwsze wyniki po kilku minutach.
+- **Alarm** widać tylko na otwartej stronie. Powiadomienie na telefon ustaw w module vCLU.
+- **Przyciemnienie** to ciemna warstwa na stronie, nie jasność ekranu. Jasność i niewygaszanie ekranu
+  ustaw w tablecie lub w aplikacji typu Fully Kiosk.
+- **Godziny wschodu i zachodu słońca**: strona ich nie zna. Obejście: przełącznik w vCLU ustawiany z
+  Calendar i warunek **Pokazuj kartę** patrzący na niego.
+- **Wyłącz za** nie dotyczy zamków i bram.
+
 ## Zawartość z pluginów
 
 **✏️ Edytuj → + Dodaj → Z pluginów**. Widać tam tylko to, co masz zainstalowane i skonfigurowane.
@@ -257,6 +293,9 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
+- 0.8.0: kolumny i szerokość kart, motyw automatyczny, własne plakietki, poświata, pokrętło, wyłączanie z
+  opóźnieniem, wyszukiwarka, najczęściej używane, wykres wielu czujników, statystyki i energia, dziennik,
+  wartości w notatkach, alarm na ekranie, godziny i rodzaj ekranu, przyciemnianie, widok startowy.
 - 0.7.0: przeciąganie kart w siatce, suwaki, przyciski − + i kolory na kafelku, potwierdzenie i PIN,
   wygaszacz z pogodą i zdjęciami.
 - 0.6.0: kafelek „Otwórz panel” na liście Dashboardów vCLU, adres wykrywany sam.
