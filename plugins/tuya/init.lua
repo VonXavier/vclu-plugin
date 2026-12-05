@@ -1666,8 +1666,31 @@ plugin:moduleCode(function(cfg, rows)
                         out[#out + 1] = string.format("if %s then bind(%s, %s, { oneWay = true }) else print(%s) end",
                             g, v, g, q("tuya: no Grenton object " .. grenton))
                     else
-                        out[#out + 1] = string.format("if %s then bind(%s, %s, { initial = %s }) else print(%s) end",
-                            g, g, v, v, q("tuya: no Grenton object " .. grenton))
+                        local conv = ""
+                        local native = (kind == "light" and "fraction") or ((kind == "fan" or kind == "cover") and "percent") or nil
+                        local gt = tostring(r.gtype or "auto")
+                        if native and gt ~= "auto" then
+                            local toG, toT -- the Tuya value to Grenton's and back
+                            if gt == "onoff" then
+                                toG = "(v > 0) and 1 or 0"
+                                toT = native == "fraction" and "v" or "(v > 0) and 100 or 0"
+                            elseif gt == "fraction" then
+                                toG = native == "fraction" and "v" or "v / 100"
+                                toT = native == "fraction" and "v" or "v * 100"
+                            elseif gt == "percent" then
+                                toG = native == "fraction" and "v * 100" or "v"
+                                toT = native == "fraction" and "v / 100" or "v"
+                            elseif gt == "percent_inv" then
+                                toG = native == "fraction" and "100 - v * 100" or "100 - v"
+                                toT = native == "fraction" and "(100 - v) / 100" or "100 - v"
+                            end
+                            if toG then
+                                -- bind(grenton, tuya): map goes from the first to the second, unmap back
+                                conv = string.format(", map = function(v) return %s end, unmap = function(v) return %s end", toT, toG)
+                            end
+                        end
+                        out[#out + 1] = string.format("if %s then bind(%s, %s, { initial = %s%s }) else print(%s) end",
+                            g, g, v, v, conv, q("tuya: no Grenton object " .. grenton))
                     end
                 end
             end

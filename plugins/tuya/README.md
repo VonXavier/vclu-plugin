@@ -39,8 +39,10 @@ Na starcie obiekt dostaje stan urządzenia Tuya.
 - Przełączniki, światła, wentylatory, nawilżacze (wilgotność zadana) i rolety synchronizują się w obie strony.
 - Czujniki (liczby, tak/nie) i stan online działają w jedną stronę: z Tuya do obiektu Grenton.
 - Sceny, termostaty i tryby (tekst) nie są przypisywane.
-- Wartości przechodzą bez przeliczeń: światło to ułamek 0-1, wentylator 0-100%, roleta 0-100% (0 zamknięta). Obiekt Grenton
-  powinien mieć ten sam typ (np. wirtualny ściemniacz dla światła z jasnością).
+- **Typ obiektu Grenton** (pole obok) mówi, jak przeliczyć wartość światła, wentylatora lub rolety. Domyślnie bez przeliczeń:
+  światło to ułamek 0-1, wentylator i roleta 0-100% (0 zamknięta). Do wyboru: wł./wył. (0 lub 1), ściemniacz 0-1,
+  procenty 0-100 i procenty odwrócone (np. dla rolety, która w Grentonie ma 0 otwarte). Wł./wył. dla wentylatora
+  i rolety daje po stronie Tuya pełną prędkość lub pełne otwarcie.
 - **Wystawienie (expose) jest niezależne:** wiersz może być wystawiony, przypisany do Grentona albo jedno i drugie.
   Wybierz **Nie wystawiaj**, jeśli chcesz tylko przypisanie.
 - Gdy obiektu o takiej ścieżce nie ma, moduł zapisze to w logu (`print`) i pominie przypisanie.
