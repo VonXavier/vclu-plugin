@@ -952,19 +952,57 @@ local function refreshDevice(id, delay)
 end
 
 -- Sends commands (code and value) to a device. What Tuya took is applied to the objects at
--- once; without the push the state is read back after a moment.
+-- once; without the push the state is read back after a moment. One request per device is
+-- on its way at a time: what is asked meanwhile (a slider dragged fast) is merged, the last
+-- value of each code wins, and goes out when the answer comes. Answers cannot overtake each other.
+local inflight, queued = {}, {}
+
+local function mergeCommands(into, list)
+    for _, c in ipairs(list) do
+        local done = false
+        for _, old in ipairs(into) do
+            if old.code == c.code then old.value = c.value done = true break end
+        end
+        if not done then into[#into + 1] = { code = c.code, value = c.value } end
+    end
+end
+
 function commandsOf(devId, list, cb)
+    if inflight[devId] then
+        local q = queued[devId]
+        if not q then
+            q = { list = {}, cbs = {} }
+            queued[devId] = q
+        end
+        mergeCommands(q.list, list)
+        if cb then q.cbs[#q.cbs + 1] = cb end
+        return
+    end
+    inflight[devId] = true
+    local function finished(ok)
+        inflight[devId] = nil
+        local q = queued[devId]
+        queued[devId] = nil
+        if q then
+            commandsOf(devId, q.list, function(took)
+                for _, f in ipairs(q.cbs) do f(took) end
+            end)
+        end
+    end
+    local codes = {}
+    for i, c in ipairs(list) do codes[i] = tostring(c.code) .. "=" .. tostring(c.value) end
+    plugin:log("debug", devId .. " <- " .. table.concat(codes, " "))
     call("POST", "/v1.1/m/thing/" .. devId .. "/commands", nil, { commands = list }, function(result, err)
         if result == nil and err then
-            local codes = {}
-            for i, c in ipairs(list) do codes[i] = tostring(c.code) end
             plugin:log("warn", devId .. "/" .. table.concat(codes, "+") .. ": " .. tostring(err))
+            finished(false)
             if cb then cb(false) end
             return
         end
         local status = {}
         for i, c in ipairs(list) do status[i] = { code = c.code, value = c.value } end
         applyStatus(devId, status)
+        finished(true)
         if cb then cb(true) end
         if not (mq and mq.open) then refreshDevice(devId, 2000) end
     end)
@@ -998,6 +1036,9 @@ local function onPush(_, payload)
         for _, item in ipairs(type(data.status) == "table" and data.status or {}) do
             if item.code ~= nil then coded[#coded + 1] = item else unknown = true end
         end
+        local seen = {}
+        for i, item in ipairs(coded) do seen[i] = tostring(item.code) .. "=" .. tostring(item.value) end
+        if #seen > 0 then plugin:log("debug", data.devId .. " -> push " .. table.concat(seen, " ")) end
         applyStatus(data.devId, coded)
         -- items by dpId need Tuya's conversion tables: read the device instead
         if unknown then refreshDevice(data.devId) end
