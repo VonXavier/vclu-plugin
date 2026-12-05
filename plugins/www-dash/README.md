@@ -12,7 +12,8 @@ Jeśli masz ręczny moduł `modules/www.lua`, usuń z `modules/init.lua` linię 
 Układ i zdjęcie zostają.
 
 ## Aktualizacja
-Zaktualizuj plugin, otwórz **Konfiguruj** i zapisz moduł od nowa, potem odśwież stronę.
+**Sama aktualizacja pluginu nie zmienia strony.** Po aktualizacji otwórz **Konfiguruj**, zapisz moduł od nowa
+i odśwież stronę. Od 0.4.0 strona sama ostrzega, gdy moduł jest starszy niż plugin.
 
 ## Widoki (do 6)
 W **Edytuj**: **+ Widok** i **Widok** (nazwa, układ, kolejność, usuwanie).
@@ -56,7 +57,7 @@ powrót do pierwszego widoku, pełny ekran. Adres z `#2` otwiera widok numer 2.
 - Zmiana portu może wymagać restartu vCLU.
 
 ## Zmiany
-- 0.4.0: siatka kart, wskaźnik, wykres, suwak, termostat, sceny, karty dodatkowe, ikony, motywy, widoczność warunkowa, tryb tabletu.
+- 0.4.0: siatka kart, wskaźnik, wykres, suwak, termostat, sceny, karty dodatkowe, ikony, motywy, widoczność warunkowa, tryb tabletu, ostrzeżenie o starym module.
 - 0.3.0: nazwa, kolor, przezroczystość i kształt kafelka; mniejsze kafelki na telefonie.
 - 0.2.0: widoki i rolety.
 - 0.1.0: pierwsza wersja.

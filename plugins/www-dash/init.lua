@@ -2,9 +2,11 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Login i hasło zostają w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
+local VERSION = "0.4.0"
+
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
-  version = "0.4.0"
+  version = VERSION
 })
 
 local MIN_PASSWORD = 8
@@ -38,6 +40,11 @@ plugin:onInit(function(cfg)
   if why then plugin:log("warn", "Strona jest zablokowana: " .. why) end
 end)
 
+--- Wersja pluginu; moduł porównuje ją ze swoją
+function plugin:getVersion()
+  return VERSION
+end
+
 --- Czy nagłówek Authorization pasuje do loginu i hasła z kreatora
 function plugin:check(header)
   if problem() or type(header) ~= "string" then return false end
@@ -47,6 +54,7 @@ end
 local TEMPLATE = [===[
 -- Dashboard WWW (plugin www dash). Adres: http://IP-vclu:@@PORT@@/dashboard/www
 local PORT = @@PORT@@
+local VERSION = "@@VERSION@@"   -- wersja pluginu, która zapisała ten moduł
 
 local SWITCHABLE = { switch = true, light = true, dimmer = true }
 local READABLE = { temperature = true, humidity = true, sensor = true, binary_sensor = true, motion = true,
@@ -166,6 +174,7 @@ button,select,input,textarea,.btn{background:var(--btn);color:inherit;border:0;b
 #tabs button.active{background:var(--acc);color:var(--bg);font-weight:700}
 .only-edit{display:none}.edit .only-edit{display:inline-block}
 body.kiosk header{display:none}body.kiosk.menu header,body.kiosk.edit header{display:flex}
+#stale{display:none;background:#8a5a00;color:#fff;padding:8px 12px;text-align:center}
 #burger{display:none;position:fixed;right:4px;top:4px;opacity:.35;z-index:4;padding:4px 10px}
 body.kiosk:not(.edit) #burger{display:block}
 
@@ -231,6 +240,7 @@ body.kiosk:not(.edit) #burger{display:block}
 <label class="btn only-edit" id="photobtn">Zdjęcie<input id="file" type="file" accept="image/*" hidden></label>
 <button id="edit">Edytuj</button></header>
 <button id="burger" aria-label="Menu">☰</button>
+<div id="stale" role="alert"></div>
 <div id="stage" class="empty"><img id="bg" alt="" hidden></div>
 <div id="msg"></div>
 <div id="saver"><div id="saverbox"><b></b><span></span></div></div>
@@ -577,7 +587,9 @@ function load(){
 }
 function refresh(){
  return api('state').then(function(r){
-  objs={};(Array.isArray(r.objects)?r.objects:[]).forEach(function(o){objs[o.path]=o});draw()
+  objs={};(Array.isArray(r.objects)?r.objects:[]).forEach(function(o){objs[o.path]=o});draw();
+  var w=$('stale');w.style.display=r.stale?'block':'none';
+  if(r.stale)w.textContent='Plugin ma wersję '+r.stale+', a ta strona '+r.module+'. W vCLU: Plugins → www dash → Konfiguruj → zapisz moduł od nowa.'
  }).catch(function(){msg('Brak połączenia z vCLU')})
 }
 function loadHistory(){
@@ -675,7 +687,10 @@ route("/dashboard/api/state", "GET", function()
     local ok, d = pcall(describe, path, h)
     if ok and d then list[#list + 1] = d end
   end
-  return json({ objects = list })
+  -- aktualizacja pluginu nie nadpisuje modułu: strona o tym przypomina
+  local p = Plugin.getPlugin("@vonxavier/www-dash")
+  local latest = p and p:getVersion()
+  return json({ objects = list, module = VERSION, stale = latest ~= VERSION and latest or nil })
 end)
 
 local function failed(path, what, err)
@@ -815,7 +830,7 @@ Logger:getShared():info("[WWW] Dashboard: port " .. PORT .. " /dashboard/www")
 plugin:moduleCode(function(cfg)
   local port = math.floor(tonumber(cfg and cfg.port) or 8081)
   if port < 1024 or port > 65535 then port = 8081 end
-  local code = TEMPLATE:gsub("@@PORT@@", tostring(port))
+  local code = TEMPLATE:gsub("@@PORT@@", tostring(port)):gsub("@@VERSION@@", VERSION)
   return code
 end)
 
