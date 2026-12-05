@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.6.0
+# www dash (@vonxavier/www-dash) 0.7.0
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -33,10 +33,11 @@ Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
 1. Przejdź do zainstalowanych pluginów. Na karcie **www dash** kliknij **⚙**.
 2. **Nazwa użytkownika**: np. `dom` (bez dwukropka).
 3. **Hasło**: wymyśl **nowe**, co najmniej 8 znaków. Zapamiętaj je.
-4. **Port strony**: zostaw `8081`.
-5. **Adres vCLU**: zostaw puste, vCLU wykryje swój adres sam.
-6. Kliknij **Dalej**.
-7. Krok **Dashboardy**: tu decydujesz, kto widzi kafelek **www dash** na liście Dashboardów.
+4. **Kod PIN (opcjonalnie)**: 4–8 cyfr, jeśli chcesz chronić np. bramę. Można dodać później.
+5. **Port strony**: zostaw `8081`.
+6. **Adres vCLU**: zostaw puste, vCLU wykryje swój adres sam.
+7. Kliknij **Dalej**.
+8. Krok **Dashboardy**: tu decydujesz, kto widzi kafelek **www dash** na liście Dashboardów.
    Na początek wybierz **Zalogowani do panelu** i kliknij **Dalej**.
 
 **Krok 4. Zapisz moduł. Tego kroku nie pomijaj!**
@@ -100,7 +101,8 @@ Kliknij **✏️ Edytuj**. Na koniec **✔ Gotowe**. Zmiany zapisują się same.
 | **Zdjęcie** | wgrywa zdjęcie lub rzut domu (tylko w układzie „zdjęcie z obiektami”) |
 | **⚙** na karcie | ustawienia tej karty |
 | **×** na karcie | usuwa kartę |
-| **◀ ▶** na karcie | przesuwa (w siatce kart) |
+| **✥** na karcie | przeciągnij palcem, aby zmienić kolejność (w siatce kart) |
+| **◀ ▶** na karcie | przesuwa o jedno miejsce (w siatce kart) |
 
 ### Dwa układy widoku
 
@@ -134,7 +136,8 @@ Kliknij **✏️ Edytuj**. Na koniec **✔ Gotowe**. Zmiany zapisują się same.
 
 Nazwa, ikona, kolor, przezroczystość, kształt (kafelek, koło, plakietka, sama ikona), wielkość oraz:
 
-- **Rodzaj karty**: wykres historii, wskaźnik albo suwak (zależnie od urządzenia).
+- **Rodzaj karty**: wykres historii, wskaźnik, suwak, przyciski **− +** albo kolory (zależnie od urządzenia).
+- **Zabezpieczenie urządzenia**: potwierdzenie albo PIN (opis niżej).
 - **Czerwona / niebieska ramka**: np. czerwona, gdy temperatura powyżej 26.
 - **Pokazuj kartę**: np. tylko gdy włączone. Po wybraniu pojawia się **…patrząc na**, czyli
   możesz pokazać kartę zależnie od **innego** urządzenia.
@@ -142,6 +145,23 @@ Nazwa, ikona, kolor, przezroczystość, kształt (kafelek, koło, plakietka, sam
 
 **Pasek podsumowania** (w **Widok**) pokazuje u góry: ile świateł świeci (dotknij, żeby zgasić wszystkie),
 średnią temperaturę, otwarte rolety i wykryty ruch w całym domu.
+
+### Suwaki na wszystkich kafelkach
+
+**✏️ Edytuj → Widok → Suwaki na kafelkach**. Ściemniacze, liczby i rolety z pozycją dostaną suwak od razu na kafelku.
+
+### Potwierdzenie i PIN
+
+Np. żeby dziecko nie otworzyło bramy z tabletu na ścianie.
+
+1. Dla PIN-u: **Plugins → www dash → ⚙**, wpisz **Kod PIN** (4–8 cyfr), przejdź kreator do końca i zapisz moduł.
+2. Na stronie: **✏️ Edytuj**, **⚙** na karcie urządzenia → **Zabezpieczenie urządzenia**.
+3. Wybierz **pytaj o potwierdzenie** albo **wymagaj PIN**.
+
+Działa na urządzenie, więc obowiązuje na wszystkich kartach i ekranach. PIN sprawdza vCLU (nie sama strona);
+zdjęcie ochrony też wymaga PIN-u, a po 5 błędach jest minuta przerwy. Takie urządzenia są pomijane przez
+„Zgaś światła” i przyciski pokoju. Zapomniany PIN: wpisz nowy w **⚙** pluginu.
+PIN działa tylko na tej stronie, nie w panelu ani aplikacji vCLU.
 
 ## Zawartość z pluginów
 
@@ -172,7 +192,10 @@ zaloguj się w niej do panelu vCLU. Dotyczy to też dashboardów, które sam nap
 W **✏️ Edytuj → Ekran**:
 
 1. **Ukryj pasek**: zostaje sam panel, menu jest pod małym **☰** w rogu.
-2. **Wygaszacz po**: np. 5 minut (czarny ekran z zegarem).
+2. **Wygaszacz po**: np. 5 minut.
+   - **Wygaszacz pokazuje**: sam zegar, zegar i pogodę (potrzebny plugin pogody) albo także zdjęcia.
+   - **🖼 Wgraj zdjęcia wygaszacza**: do 5 naraz (nowe zastępują stare), zmieniają się co 15 sekund.
+   - **▶ Pokaż wygaszacz teraz**: podgląd. Dotknięcie zamyka.
 3. **Powrót do 1. widoku po**: np. 30 sekund.
 4. **Pełny ekran**.
 
@@ -234,6 +257,8 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
+- 0.7.0: przeciąganie kart w siatce, suwaki, przyciski − + i kolory na kafelku, potwierdzenie i PIN,
+  wygaszacz z pogodą i zdjęciami.
 - 0.6.0: kafelek „Otwórz panel” na liście Dashboardów vCLU, adres wykrywany sam.
 - 0.5.0: automatyczne tworzenie z pokoi, szczegóły urządzenia z historią, wyszukiwarka dodawania, zawartość
   z pluginów, karty (nagłówek, lista, pokój, pogoda, kalendarz, zakupy, dashboard), pasek podsumowania,

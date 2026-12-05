@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Login i hasło zostają w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.6.0"
+local VERSION = "0.7.0"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -78,6 +78,19 @@ function plugin:getVersion()
   return VERSION
 end
 
+local pinFails, pinLock = 0, 0
+
+--- Kod PIN chronionych urządzeń: "ok", "bad", "locked" (5 błędów = minuta przerwy) albo "unset"
+function plugin:checkPin(pin)
+  local want = plugin:secret("pin")
+  if type(want) ~= "string" or not want:match("^%d%d%d%d%d?%d?%d?%d?$") then return "unset" end
+  if os.time() < pinLock then return "locked" end
+  if pin == want then pinFails = 0; return "ok" end
+  pinFails = pinFails + 1
+  if pinFails >= 5 then pinFails, pinLock = 0, os.time() + 60 end
+  return "bad"
+end
+
 --- Czy nagłówek Authorization pasuje do loginu i hasła z kreatora
 function plugin:check(header)
   if problem() or type(header) ~= "string" then return false end
@@ -96,7 +109,8 @@ local READABLE = { temperature = true, humidity = true, sensor = true, binary_se
 local RUNNABLE = { scene = true, button = true }
 -- Nazwy wymagające przytrzymania
 local SENSITIVE = { "BRAMA", "GARA", "ALARM", "ZAMEK", "DRZWI", "FURT", "GATE", "DOOR", "LOCK" }
-local KINDS = { gauge = true, graph = true, slider = true }
+local KINDS = { gauge = true, graph = true, slider = true, steps = true, colors = true }
+local GUARDS = { confirm = true, pin = true }
 -- karty, które nie potrzebują obiektu
 local CARDS = { clock = true, text = true, heading = true, link = true, web = true, image = true, alloff = true,
                 list = true, room = true, weather = true, calendar = true, shopping = true, vclu = true }
@@ -106,6 +120,7 @@ local THEMES = { light = true, black = true, blue = true }
 
 local MAX_VIEWS = 6
 local MAX_ITEMS = 100
+local MAX_SAVERS = 5
 local layout = persist("wwwdash_layout", {})
 -- Zdjęcie na widok; slot 1 ma nazwę z wersji 0.1
 local photos = { persist("wwwdash_photo", { data = "" }) }
@@ -327,6 +342,18 @@ body.kiosk:not(.edit) #burger{display:block}
 #msg{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#000d;color:#fff;padding:8px 14px;border-radius:10px;display:none;z-index:8;max-width:92%}
 #saver{position:fixed;inset:0;background:#000;color:#777;display:none;z-index:10;text-align:center}
 #saver div{position:absolute;left:0;right:0}#saver b{display:block;font-size:18vmin}
+#saver em{display:block;font-style:normal;font-size:7vmin}
+#saver img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#saver.photos{color:#fff;text-shadow:0 0 8px #000,0 0 3px #000}
+.tool.mv.m{left:50%;margin-left:-17px;width:34px;background:#2f7d74;touch-action:none;cursor:grab}
+.edit .grid .pin:not(.heading){padding-top:1.1em;padding-bottom:1.5em}
+.pin.dragging{opacity:.6;outline:3px dashed var(--acc)}
+.swatches{display:flex;gap:3px;justify-content:center;margin-top:5px;flex-wrap:wrap}
+.swatches button{width:1.5em;height:1.5em;padding:0;border-radius:50%;border:2px solid #8888}
+.edit .swatches{pointer-events:none;opacity:.5}
+#pinbox{position:fixed;inset:0;background:#000b;z-index:9;display:flex;align-items:center;justify-content:center}
+#pinbox>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;width:min(90%,300px);text-align:center}
+#pin-in{width:100%;margin-top:10px;font-size:24px;text-align:center;letter-spacing:6px;cursor:text}
 </style></head><body>
 <header><div id="tabs"></div>
 <button id="addbtn" class="only-edit primary">+ Dodaj</button>
@@ -345,7 +372,9 @@ body.kiosk:not(.edit) #burger{display:block}
 <button id="w-auto" class="primary">✨ Utwórz automatycznie z moich obiektów</button>
 <button id="w-add">+ Dodam sam</button></div></div>
 <div id="msg" role="status"></div>
-<div id="saver"><div id="saverbox"><b></b><span></span></div></div>
+<div id="saver"><img id="saver-img" alt="" hidden><div id="saverbox"><b></b><span></span><em></em></div></div>
+<form id="pinbox" hidden><div><b id="pin-why"></b><input id="pin-in" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="PIN">
+<div class="foot"><button type="button" id="pin-no">Anuluj</button><button class="primary">OK</button></div></div></form>
 
 <div id="addpanel" class="sheet">
 <h3>Co dodać?</h3>
@@ -378,6 +407,7 @@ body.kiosk:not(.edit) #burger{display:block}
 <label data-f="all">Kształt <select id="p-shape"><option value="">kafelek</option><option value="circle">koło</option><option value="badge">plakietka</option><option value="icon">sama ikona</option></select></label>
 <label data-f="all">Wielkość <select id="p-scale"><option value="0.75">mały</option><option value="">zwykły</option><option value="1.35">duży</option><option value="1.8">bardzo duży</option></select></label>
 <label data-f="act">Wymagaj przytrzymania <input id="p-hold" type="checkbox"></label>
+<label data-f="guard">Zabezpieczenie urządzenia <select id="p-guard"><option value="">brak</option><option value="confirm">pytaj o potwierdzenie</option><option value="pin">wymagaj PIN</option></select></label>
 <label data-f="all">Pokazuj kartę <select id="p-vis"><option value="">zawsze</option><option value="on">gdy włączone</option><option value="off">gdy wyłączone</option><option value="above">gdy powyżej</option><option value="below">gdy poniżej</option></select></label>
 <label data-f="vis">…patrząc na <select id="p-vpath"></select></label>
 <label data-f="vval">Próg <input id="p-vval" type="number"></label>
@@ -391,6 +421,7 @@ body.kiosk:not(.edit) #burger{display:block}
 <label>Ikona <input id="v-icon" list="icons" maxlength="4" placeholder="emoji"></label>
 <label>Układ <select id="v-type"><option value="">zdjęcie z obiektami</option><option value="grid">siatka kart</option></select></label>
 <label>Pasek podsumowania u góry <input id="v-badges" type="checkbox"></label>
+<label>Suwaki na kafelkach <input id="v-controls" type="checkbox"></label>
 <div class="choices"><button id="v-auto">✨ Utwórz automatycznie z moich obiektów</button></div>
 <div class="foot"><button id="v-left">◀ Przesuń</button><button id="v-del">Usuń widok</button><button class="close primary">Gotowe</button></div>
 </div>
@@ -401,6 +432,8 @@ body.kiosk:not(.edit) #burger{display:block}
 <label>Rozmiar kart (to urządzenie) <select id="s-size"><option value="0.8">małe</option><option value="1">średnie</option><option value="1.3">duże</option></select></label>
 <label>Ukryj pasek (to urządzenie) <input id="s-kiosk" type="checkbox"></label>
 <label>Wygaszacz po <select id="s-saver"><option value="0">nigdy</option><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option></select></label>
+<label>Wygaszacz pokazuje <select id="s-saverwhat"><option value="">zegar</option><option value="weather">zegar i pogodę</option><option value="photos">zdjęcia, zegar i pogodę</option></select></label>
+<div class="choices"><button id="s-pick">🖼 Wgraj zdjęcia wygaszacza (do 5)</button><button id="s-clear">Usuń zdjęcia wygaszacza</button><button id="s-try">▶ Pokaż wygaszacz teraz</button><input id="s-photos" type="file" accept="image/*" multiple hidden></div>
 <label>Powrót do 1. widoku po <select id="s-home"><option value="0">nigdy</option><option value="30">30 s</option><option value="120">2 min</option></select></label>
 <div class="choices"><button id="s-export">⬇ Pobierz kopię układu (bez zdjęć)</button><button id="s-import">⬆ Wczytaj kopię układu</button><input id="s-importfile" type="file" accept=".json,application/json" hidden></div>
 <small id="s-version"></small>
@@ -418,7 +451,7 @@ body.kiosk:not(.edit) #burger{display:block}
 <script>
 var $=function(i){return document.getElementById(i)};
 var views=[],cur=0,items=[],objs={},photos={},hist={},extra={},theme='',editing=false,busy=false,picked=null,nodes=new Map(),touched=Date.now(),version='',serverNow=0;
-var found=null,undoStack=[],lastSaved='',detail=null,detailHours=24,addTab='obj',addPicked={};
+var guard={},saverTimer=0,saverShots=[],saverAt=0,pinDone=null,found=null,undoStack=[],lastSaved='',detail=null,detailHours=24,addTab='obj',addPicked={};
 var CARDS={heading:['Nagłówek sekcji','Duży napis na całą szerokość, np. „Salon”'],list:['Lista urządzeń','Kilka urządzeń w jednej karcie'],room:['Pokój','Temperatura i światła z jednego pokoju'],
  clock:['Zegar i data',''],weather:['Pogoda','Wymaga pluginu pogody (@vclu/weather)'],calendar:['Kalendarz','Najbliższe wydarzenia z kalendarzy vCLU'],shopping:['Lista zakupów','Wymaga pluginu Lista zakupów'],vclu:['Dashboard vCLU lub pluginu','Cała strona dashboardu w karcie'],
  alloff:['Zgaś światła','Jeden przycisk gasi światła w tym widoku'],link:['Przycisk do widoku','Przechodzi do innego widoku'],text:['Notatka','Dowolny tekst'],image:['Obraz / kamera','Obrazek z adresu http'],web:['Strona WWW','Strona z adresu http w ramce']};
@@ -444,12 +477,19 @@ function save(){
  if(lastSaved){undoStack.push(lastSaved);if(undoStack.length>30)undoStack.shift()}
  lastSaved=now;return post(now)
 }
+function askPin(why,done){pinDone=done;$('pin-why').textContent=why;$('pin-in').value='';$('pinbox').hidden=false;$('pin-in').focus()}
+function closePin(){pinDone=null;$('pinbox').hidden=true;busy=false}
+$('pin-no').onclick=function(){closePin();redraw();drawDetails(true)};
+$('pinbox').onsubmit=function(e){e.preventDefault();var done=pinDone,v=$('pin-in').value;if(!v)return;closePin();if(done)done(v)};
 function send(cmd){
+ var mode=guard[cmd.path],title=objs[cmd.path]?nice(objs[cmd.path]):cmd.path;
+ if(mode==='pin'&&!cmd.pin){askPin('PIN: '+title,function(pin){cmd.pin=pin;send(cmd)});return}
+ if(mode==='confirm'&&!confirm('Wykonać: '+title+'?')){redraw();drawDetails(true);return}
  // od razu pokaż nowy stan, serwer i tak potwierdzi przy odświeżeniu
  var o=objs[cmd.path];
  if(o){if(cmd.on!==undefined){o.value=cmd.on?1:0;if(o.level!==undefined&&cmd.on&&!o.level)o.level=100}
   if(cmd.level!==undefined){o.level=cmd.level;o.value=cmd.level/100}if(cmd.value!==undefined)o.value=cmd.value;if(cmd.target!==undefined)o.target=cmd.target;draw();drawDetails()}
- api('set',JSON.stringify(cmd)).then(function(){setTimeout(refresh,400)}).catch(function(e){msg(e.message);refresh()})
+ api('set',JSON.stringify(cmd)).then(function(){if(cmd.run)msg('Uruchomiono: '+title);setTimeout(refresh,400)}).catch(function(e){msg(e.message);refresh()})
 }
 function isGrid(){return views[cur]&&views[cur].type==='grid'}
 function switchy(o){return !!o&&['switch','light','dimmer','fan','lock','garage_door'].indexOf(o.type)>=0}
@@ -559,7 +599,7 @@ function slider(value,min,max,step,done){
  return r
 }
 function toggle(o){send({path:o.path,on:!(Number(o.value)>0)})}
-function run(o){send({path:o.path,run:true});msg('Uruchomiono: '+nice(o))}
+function run(o){send({path:o.path,run:true})}
 function controls(o,hold){
  var out=[];
  if(!o.control)return out;
@@ -575,7 +615,30 @@ function controls(o,hold){
  }
  return out
 }
-function lightsIn(list){return list.filter(function(o){return o&&isLight(o)&&o.control&&!o.hold})}
+function dimLevel(o){return isOn(o)?o.level:0}
+// suwak dla tego, co da się ustawiać płynnie: jasność, liczba, położenie rolety
+function sliderFor(o){
+ if(o.level!==undefined)return slider(dimLevel(o),0,100,1,function(v){send({path:o.path,level:v})});
+ if(o.type==='number')return slider(o.value,o.min,o.max,o.step,function(v){send({path:o.path,value:v})});
+ if(o.setpos)return slider(o.value,0,100,1,function(v){send({path:o.path,position:v})});
+ return null
+}
+function adjustable(o){return !!o&&!!o.control&&(o.level!==undefined||o.type==='number'||!!o.setpos)}
+function steps(o,hold){
+ function by(d){return function(){
+  if(o.level!==undefined)send({path:o.path,level:Math.max(0,Math.min(100,dimLevel(o)+d*10))});
+  else if(o.type==='number')send({path:o.path,value:Math.max(o.min,Math.min(o.max,Number(o.value)+d*o.step))});
+  else send({path:o.path,position:Math.max(0,Math.min(100,Number(o.value||0)+d*10))})
+ }}
+ return smallButtons([['−','Mniej',by(-1),'less'],['+','Więcej',by(1),'more']],hold)
+}
+var SWATCHES=['#ffffff','#ffb45e','#ff3b30','#34c759','#0a84ff','#af52de'];
+function swatches(o){
+ var box=el('div','swatches');
+ SWATCHES.forEach(function(c){var b=el('button');b.style.background=c;b.setAttribute('aria-label','Kolor '+c);b.dataset.color=c;press(b,!!o.hold,function(){send({path:o.path,color:c})});box.appendChild(b)});
+ return box
+}
+function lightsIn(list){return list.filter(function(o){return o&&isLight(o)&&o.control&&!o.hold&&!guard[o.path]})}
 function lightsHere(){return lightsIn(items.map(function(i){return objs[i.path]})).filter(isOn)}
 function areaObjects(a){return all().filter(function(o){return o.area===a})}
 // dashboard z panelu vCLU: ten sam adres, inny port
@@ -693,8 +756,9 @@ function build(it){
   if(!(o&&runnable(o)))p.appendChild(el('i','',label(o)));
   if(o&&k==='gauge')p.appendChild(gauge(it,o));
   if(o&&k==='graph')p.appendChild(graph(it,o));
-  if(o&&k==='slider'&&o.control&&o.level!==undefined)p.appendChild(slider(isOn(o)?o.level:0,0,100,1,function(v){send({path:o.path,level:v})}));
-  if(o&&k==='slider'&&o.control&&o.type==='number')p.appendChild(slider(o.value,o.min,o.max,o.step,function(v){send({path:o.path,value:v})}));
+  if(adjustable(o)&&(k==='slider'||(!k&&views[cur].controls)))p.appendChild(sliderFor(o));
+  if(adjustable(o)&&k==='steps')p.appendChild(steps(o,hold));
+  if(o&&k==='colors'&&o.control&&o.rgb)p.appendChild(swatches(o));
   if(o)controls(o,hold).forEach(function(c){p.appendChild(c)});
   if(!editing&&o){
    var more=function(){openDetails(o.path)};
@@ -717,14 +781,38 @@ function build(it){
 }
 function tool(p,cls,txt,aria,action){
  var t=el('span','tool '+cls,txt);t.setAttribute('aria-label',aria);
- t.onpointerdown=function(e){e.stopPropagation()};t.onclick=function(e){e.stopPropagation();action()};p.appendChild(t)
+ t.onpointerdown=function(e){e.stopPropagation()};t.onclick=function(e){e.stopPropagation();if(action)action()};p.appendChild(t);return t
 }
 function tools(p,it){
  tool(p,'rm','×','Usuń',function(){closeSheets();items.splice(items.indexOf(it),1);save();draw();msg('Usunięto. „Cofnij” przywraca')});
  tool(p,'cfg','⚙','Ustawienia',function(){openPanel(it)});
  function move(d){var i=items.indexOf(it),j=i+d;if(j<0||j>=items.length)return;items.splice(i,1);items.splice(j,0,it);save();draw()}
- if(isGrid()){tool(p,'mv l','◀','Wcześniej',function(){move(-1)});tool(p,'mv r','▶','Później',function(){move(1)})}
+ if(isGrid()){tool(p,'mv l','◀','Wcześniej',function(){move(-1)});tool(p,'mv r','▶','Później',function(){move(1)});sortable(p,it,tool(p,'mv m','✥','Przeciągnij'))}
  else if(editing)drag(p,it)
+}
+// przesuwa pozostałe karty wokół przeciąganej (sama zostaje w drzewie, więc dotyk się nie urywa)
+function reorder(it){
+ var s=$('stage'),me=nodes.get(it).el,at=items.indexOf(it),last=me;
+ items.forEach(function(o,n){var e=nodes.get(o).el;if(n<at)s.insertBefore(e,me);else if(n>at){s.insertBefore(e,last.nextSibling);last=e}})
+}
+function sortable(p,it,handle){
+ handle.onpointerdown=function(e){
+  e.stopPropagation();e.preventDefault();busy=true;p.classList.add('dragging');var over=null;
+  function move(ev){
+   ev.preventDefault();
+   if(ev.clientY<70)window.scrollBy(0,-14);else if(ev.clientY>window.innerHeight-70)window.scrollBy(0,14);
+   var t=document.elementFromPoint(ev.clientX,ev.clientY);t=t&&t.closest('.pin');
+   if(!t||t===p){over=null;return}
+   if(t===over)return;over=t;
+   var j=-1;nodes.forEach(function(n,other){if(n.el===t)j=items.indexOf(other)});if(j<0)return;
+   items.splice(items.indexOf(it),1);items.splice(j,0,it);reorder(it)
+  }
+  function end(){
+   window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end);
+   busy=false;p.classList.remove('dragging');save();draw()
+  }
+  window.addEventListener('pointermove',move);window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end)
+ }
 }
 function drag(p,it){
  p.onpointerdown=function(e){
@@ -746,7 +834,7 @@ function fit(p,it){
 }
 // od czego zależy wygląd karty: przebudowuje się tylko po zmianie (ramki i obrazy nie przeładowują się)
 function signature(it){
- var k=it.kind,dep=[it,it.path?objs[it.path]:0,it.vpath?objs[it.vpath]:0,editing,isGrid(),theme];
+ var k=it.kind,dep=[it,it.path?objs[it.path]:0,it.vpath?objs[it.vpath]:0,editing,isGrid(),theme,views[cur].controls,guard];
  if(k==='graph')dep.push((hist[it.path]||{}).at);
  if(k==='alloff')dep.push(lightsHere().length);
  if(k==='link')dep.push(views.map(function(v){return v.id+v.name}));
@@ -795,11 +883,33 @@ function rescale(){
  var s=$('stage'),size=Number(pref('size',1))||1;s.style.setProperty('--size',size);
  s.style.setProperty('--k',isGrid()?size:Math.max(.72,Math.min(1.15,s.clientWidth/900))*size);draw()
 }
+function saverWeather(){
+ if(!pref('saverwhat',''))return;
+ api('extra',JSON.stringify({weather:true})).then(function(r){
+  var w=r.weather||{},h=arr(w.hours)[0],d=arr(w.days)[0],out=[];
+  if(d)out.push(sky(d.icon));if(h&&typeof h.temp==='number')out.push(Math.round(h.temp)+' °C');
+  $('saverbox').lastChild.textContent=out.join(' ')
+ }).catch(function(){})
+}
+function saverPhoto(){
+ var img=$('saver-img');if(!saverShots.length){img.hidden=true;return}
+ img.src=saverShots[saverAt++%saverShots.length];img.hidden=false
+}
+function startSaver(){
+ if($('saver').style.display==='block')return;
+ var what=pref('saverwhat',''),box=$('saver'),count=0;
+ box.style.display='block';box.classList.toggle('photos',what==='photos');
+ $('saver-img').hidden=true;$('saverbox').lastChild.textContent='';saverShots=[];saverAt=0;tick();saverWeather();
+ if(what==='photos')Promise.all([1,2,3,4,5].map(function(n){return api('saver/'+n).then(function(r){return r.photo||''}).catch(function(){return ''})}))
+  .then(function(list){saverShots=list.filter(Boolean);saverPhoto()});
+ saverTimer=setInterval(function(){count++;if(what==='photos')saverPhoto();if(count%40===0)saverWeather()},15000)
+}
+function stopSaver(){$('saver').style.display='none';clearInterval(saverTimer)}
 function tick(){
  var d=new Date(),t=d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}),day=d.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'});
  document.querySelectorAll('.clock-t').forEach(function(e){e.textContent=t});
  document.querySelectorAll('.clock-d').forEach(function(e){e.textContent=day});
- var b=$('saverbox');b.firstChild.textContent=t;b.lastChild.textContent=day;b.style.top=(10+(d.getMinutes()%6)*12)+'%'
+ var b=$('saverbox');b.children[0].textContent=t;b.children[1].textContent=day;b.style.top=(10+(d.getMinutes()%6)*12)+'%'
 }
 
 function sheet(id){['addpanel','panel','viewpanel','screenpanel','details'].forEach(function(s){$(s).style.display=s===id?'block':'none'})}
@@ -852,7 +962,8 @@ function openPanel(it){
  picked=it;var o=it.path?objs[it.path]:null,k=it.kind||'';
  var kinds=[['','zwykła']];
  if(o&&o.type!=='text'&&!runnable(o)&&o.type!=='cover'&&o.type!=='climate'){kinds.push(['graph','wykres historii']);if(!switchy(o)&&!binary(o))kinds.push(['gauge','wskaźnik'])}
- if(o&&(o.level!==undefined||o.type==='number'&&o.control))kinds.push(['slider','suwak']);
+ if(adjustable(o))kinds.push(['slider','suwak'],['steps','przyciski − i +']);
+ if(o&&o.control&&o.rgb)kinds.push(['colors','przyciski kolorów']);
  options($('p-kind'),kinds,k);
  options($('p-view'),views.map(function(v){return[v.id,v.name]}),it.view||'');
  options($('p-area'),[['','— wybierz —']].concat(areas().map(function(a){return[a,a]})),it.area||'');
@@ -872,14 +983,14 @@ function openPanel(it){
  var numeric=!!o&&typeof o.value==='number'&&!switchy(o)&&!binary(o)&&o.type!=='cover';
  var show={all:true,text:k==='text',url:k==='web'||k==='image',link:k==='link',room:k==='room',shop:k==='shopping',vclu:k==='vclu',list:k==='list',
   obj:!!it.path,range:k==='gauge',num:numeric,act:k==='link'||k==='alloff'||k==='room'||!!(o&&o.control),
-  vis:!!it.vis,vval:it.vis==='above'||it.vis==='below'};
+  vis:!!it.vis,vval:it.vis==='above'||it.vis==='below',guard:!!(it.path&&o&&o.control)};
  $('panel').querySelectorAll('[data-f]').forEach(function(e){e.style.display=show[e.dataset.f]?'':'none'});
  $('p-label').value=it.label||'';$('p-label').placeholder=o?o.name:'';
  ['text','url','icon','list'].forEach(function(f){$('p-'+f).value=it[f]||''});
  ['min','max','vval','hi','lo'].forEach(function(f){$('p-'+f).value=typeof it[f]==='number'?it[f]:''});
  $('p-color').value=it.color||'#ffc440';
  $('p-alpha').value=typeof it.alpha==='number'?it.alpha:15;$('p-shape').value=it.shape||'';$('p-scale').value=it.scale||'';
- $('p-hold').checked=!!it.hold;$('p-vis').value=it.vis||'';
+ $('p-hold').checked=!!it.hold;$('p-guard').value=guard[it.path]||'';$('p-vis').value=it.vis||'';
  sheet('panel')
 }
 function change(key,value){
@@ -893,6 +1004,15 @@ function number(v){return v===''?'':Number(v)}
 ['label','text','url','icon','color','shape','kind','vis','area','list','vpath','dash'].forEach(function(f){$('p-'+f).onchange=function(){change(f,this.value.trim())}});
 ['alpha','min','max','vval','hi','lo','view','scale','port'].forEach(function(f){$('p-'+f).onchange=function(){change(f,number(this.value))}});
 $('p-hold').onchange=function(){change('hold',this.checked)};
+$('p-guard').onchange=function(){
+ var it=picked,mode=this.value;if(!it||!it.path)return;
+ var was=guard[it.path]||'';
+ function apply(pin){
+  api('protect',JSON.stringify({path:it.path,mode:mode,pin:pin})).then(function(){return refresh()}).then(function(){msg('Zapisano zabezpieczenie')})
+   .catch(function(e){msg(e.message);$('p-guard').value=was})
+ }
+ if(mode==='pin'||was==='pin'){$('p-guard').value=was;askPin('Podaj PIN',function(pin){$('p-guard').value=mode;apply(pin)})}else apply()
+};
 $('p-moveto').onchange=function(){
  var id=Number(this.value),to=views.filter(function(v){return v.id===id})[0];if(!picked||!to)return;
  if(to.items.length>=100){msg('Tamten widok jest pełny');return}
@@ -999,7 +1119,7 @@ function showPhoto(){
  if(d){if(b.getAttribute('src')!==d)b.src=d;b.hidden=false;s.classList.remove('empty')}
  else{b.removeAttribute('src');b.hidden=true;s.classList.toggle('empty',!isGrid())}
  $('photobtn').style.display=isGrid()?'none':'';
- $('hint').textContent=isGrid()?'Edycja: + Dodaj nowe karty, ◀ ▶ zmienia kolejność, ⚙ ustawienia, × usuwa.':'Edycja: + Dodaj nowe karty, przeciągnij je po zdjęciu, ⚙ ustawienia, × usuwa.';
+ $('hint').textContent=isGrid()?'Edycja: + Dodaj nowe karty, przeciągnij ✥ (lub ◀ ▶), aby zmienić kolejność, ⚙ ustawienia, × usuwa.':'Edycja: + Dodaj nowe karty, przeciągnij je po zdjęciu, ⚙ ustawienia, × usuwa.';
  rescale()
 }
 function tabs(){
@@ -1014,7 +1134,7 @@ function show(n){
 }
 function applyTheme(){document.body.classList.remove('light','black','blue');if(theme)document.body.classList.add(theme)}
 function adopt(r){
- views=r.views.map(function(v){return{id:v.id,name:v.name,icon:v.icon,type:v.type,badges:v.badges,items:Array.isArray(v.items)?v.items:[]}});
+ views=r.views.map(function(v){return{id:v.id,name:v.name,icon:v.icon,type:v.type,badges:v.badges,controls:v.controls,items:Array.isArray(v.items)?v.items:[]}});
  theme=r.theme||'';applyTheme()
 }
 function load(){
@@ -1029,7 +1149,7 @@ function load(){
 }
 function refresh(){
  return api('state').then(function(r){
-  objs={};(Array.isArray(r.objects)?r.objects:[]).forEach(function(o){objs[o.path]=o});version=r.module;serverNow=r.now;draw();drawDetails();
+  guard=r.guard||{};objs={};(Array.isArray(r.objects)?r.objects:[]).forEach(function(o){objs[o.path]=o});version=r.module;serverNow=r.now;draw();drawDetails();
   var w=$('stale');w.hidden=!r.stale;
   if(r.stale)w.textContent='Plugin ma wersję '+r.stale+', a ta strona '+r.module+'. W vCLU: Plugins → www dash → Konfiguruj → Dalej → „Zapisz do modułu i przeładuj”.'
  }).catch(function(){msg('Brak połączenia z vCLU')})
@@ -1067,11 +1187,12 @@ $('newview').onclick=function(){
  var free=freeId();if(!free){msg('Najwyżej 6 widoków');return}
  views.push({id:free,name:'Widok '+free,items:[]});photos[free]='';save();show(views.length-1);openView()
 };
-function openView(){var v=views[cur];$('v-name').value=v.name;$('v-icon').value=v.icon||'';$('v-type').value=v.type||'';$('v-badges').checked=!!v.badges;sheet('viewpanel')}
+function openView(){var v=views[cur];$('v-name').value=v.name;$('v-icon').value=v.icon||'';$('v-type').value=v.type||'';$('v-badges').checked=!!v.badges;$('v-controls').checked=!!v.controls;sheet('viewpanel')}
 $('viewcfg').onclick=openView;
 $('v-name').onchange=function(){var n=this.value.trim();if(!n)return;views[cur].name=n;save();tabs();draw()};
 $('v-icon').onchange=function(){var n=this.value.trim();if(n)views[cur].icon=n;else delete views[cur].icon;save();tabs()};
 $('v-badges').onchange=function(){if(this.checked)views[cur].badges=true;else delete views[cur].badges;save()};
+$('v-controls').onchange=function(){if(this.checked)views[cur].controls=true;else delete views[cur].controls;save();redraw()};
 $('v-type').onchange=function(){if(this.value)views[cur].type=this.value;else delete views[cur].type;save();show(cur);openView()};
 $('v-left').onclick=function(){if(cur<1)return;var v=views.splice(cur,1)[0];views.splice(cur-1,0,v);cur--;save();tabs()};
 $('v-del').onclick=function(){
@@ -1082,12 +1203,26 @@ $('v-del').onclick=function(){
 function applyScreen(){document.body.classList.toggle('kiosk',pref('kiosk','')==='1');rescale()}
 $('screencfg').onclick=function(){
  $('s-theme').value=theme;$('s-size').value=String(Number(pref('size',1)));$('s-kiosk').checked=pref('kiosk','')==='1';
- $('s-saver').value=pref('saver','0');$('s-home').value=pref('home','0');$('s-version').textContent='www dash, wersja strony: '+version;sheet('screenpanel')
+ $('s-saver').value=pref('saver','0');$('s-saverwhat').value=pref('saverwhat','');$('s-home').value=pref('home','0');$('s-version').textContent='www dash, wersja strony: '+version;sheet('screenpanel')
 };
 $('s-theme').onchange=function(){theme=this.value;applyTheme();save();redraw()};
 $('s-size').onchange=function(){setPref('size',this.value);rescale()};
 $('s-kiosk').onchange=function(){setPref('kiosk',this.checked?'1':'');applyScreen()};
 $('s-saver').onchange=function(){setPref('saver',this.value)};
+$('s-saverwhat').onchange=function(){setPref('saverwhat',this.value)};
+$('s-try').onclick=function(){closeSheets();touched=Date.now();startSaver()};
+$('s-pick').onclick=function(){$('s-photos').click()};
+function saveShot(n,data){return api('saver/'+n,data,'text/plain')}
+$('s-photos').onchange=function(){
+ var files=Array.prototype.slice.call(this.files,0,5);this.value='';if(!files.length)return;msg('Wgrywam…');
+ var chain=Promise.resolve();
+ [1,2,3,4,5].forEach(function(n){var f=files[n-1];chain=chain.then(function(){return f?shrink(f).then(function(d){return saveShot(n,d)}):saveShot(n,'')})});
+ chain.then(function(){setPref('saverwhat','photos');$('s-saverwhat').value='photos';msg('Zapisano zdjęć: '+files.length)}).catch(function(e){msg('Błąd: '+e.message)})
+};
+$('s-clear').onclick=function(){
+ if(!confirm('Usunąć zdjęcia wygaszacza?'))return;
+ Promise.all([1,2,3,4,5].map(function(n){return saveShot(n,'')})).then(function(){msg('Usunięto')}).catch(function(e){msg('Błąd: '+e.message)})
+};
 $('s-home').onchange=function(){setPref('home',this.value)};
 $('s-full').onclick=function(){var d=document.documentElement;if(document.fullscreenElement)document.exitFullscreen();else if(d.requestFullscreen)d.requestFullscreen()};
 $('s-export').onclick=function(){
@@ -1103,24 +1238,30 @@ $('s-importfile').onchange=function(){
   return api('layout',JSON.stringify(data)).then(function(){undoStack.push(lastSaved);views=[];return load()}).then(function(){msg('Wczytano kopię')})
  }).catch(function(e){msg('Nie wczytano: '+e.message)})
 };
+// zdjęcie zmniejszone tak, by zmieściło się w pamięci vCLU
+function shrink(f){
+ return new Promise(function(ok,fail){
+  var img=new Image(),url=URL.createObjectURL(f);
+  img.onload=function(){
+   var w=1280,q=0.78,d;
+   do{var k=Math.min(1,w/img.width),c=el('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);w=Math.round(w*.85);q=Math.max(.55,q-.05)}while(d.length>190000&&w>400);
+   URL.revokeObjectURL(url);ok(d)
+  };
+  img.onerror=function(){URL.revokeObjectURL(url);fail(new Error('Nie można otworzyć tego pliku'))};img.src=url
+ })
+}
 $('file').onchange=function(){
- var f=this.files[0];if(!f)return;var id=views[cur].id,img=new Image(),url=URL.createObjectURL(f);
- img.onload=function(){
-  var w=1280,q=0.78,d;
-  do{var k=Math.min(1,w/img.width),c=el('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
-   c.getContext('2d').drawImage(img,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);w=Math.round(w*.85);q=Math.max(.55,q-.05)}while(d.length>190000&&w>400);
-  URL.revokeObjectURL(url);
-  api('photo/'+id,d,'text/plain').then(function(){photos[id]=d;showPhoto();msg('Zdjęcie zapisane')}).catch(function(e){msg('Błąd: '+e.message)})
- };
- img.onerror=function(){msg('Nie można otworzyć tego pliku')};img.src=url;this.value=''
+ var f=this.files[0];if(!f)return;var id=views[cur].id;this.value='';
+ shrink(f).then(function(d){return api('photo/'+id,d,'text/plain').then(function(){photos[id]=d;showPhoto();msg('Zdjęcie zapisane')})}).catch(function(e){msg('Błąd: '+e.message)})
 };
 ['pointerdown','keydown'].forEach(function(t){document.addEventListener(t,function(){touched=Date.now()},true)});
 // dotknięcie wygaszacza tylko go zamyka, niczego pod spodem nie przełącza
-$('saver').onclick=function(e){e.stopPropagation();this.style.display='none'};
+$('saver').onclick=function(e){e.stopPropagation();stopSaver()};
 setInterval(function(){
  tick();var idle=(Date.now()-touched)/1000,s=Number(pref('saver',0))*60,h=Number(pref('home',0));
  if(editing)return;
- if(s&&idle>s)$('saver').style.display='block';
+ if(s&&idle>s)startSaver();
  if(h&&idle>h&&cur!==0)show(0)
 },1000);
 // obrazy z kamer odświeżane co 5 s
@@ -1173,7 +1314,8 @@ route("/dashboard/api/state", "GET", function()
   -- aktualizacja pluginu nie nadpisuje modułu: strona o tym przypomina
   local p = Plugin.getPlugin("@vonxavier/www-dash")
   local latest = p and p:getVersion()
-  return json({ objects = list, module = VERSION, now = os.time(), stale = latest ~= VERSION and latest or nil })
+  return json({ objects = list, module = VERSION, now = os.time(), stale = latest ~= VERSION and latest or nil,
+                guard = layout.guard or {} })
 end)
 
 local function failed(path, what, err)
@@ -1185,11 +1327,47 @@ local function within(n, min, max)
   return type(n) == "number" and n >= min and n <= max
 end
 
+-- PIN sprawdza plugin; nil = w porządku, inaczej gotowa odpowiedź
+local PIN_ERRORS = { bad = "Zły PIN", locked = "Za dużo prób. Poczekaj minutę",
+                     unset = "Ustaw najpierw Kod PIN w ⚙ pluginu www dash" }
+local function pinRefused(pin)
+  if type(pin) ~= "string" or pin == "" then return text(403, "Podaj PIN") end
+  local p = Plugin.getPlugin("@vonxavier/www-dash")
+  local r
+  if p then
+    local ok, v = pcall(function() return p:checkPin(pin) end)
+    if ok then r = v end
+  end
+  if r ~= "ok" then return text(403, PIN_ERRORS[r] or "Nie można sprawdzić PIN-u (zaktualizuj plugin)") end
+end
+
+-- Zabezpieczenie dotyczy urządzenia (nie karty); nałożenie i zdjęcie PIN-u wymaga PIN-u
+post("/dashboard/api/protect", function(data)
+  if type(data.path) ~= "string" or #data.path > 200 or not ExposedObjects:get(data.path) then
+    return text(400, "Złe dane")
+  end
+  local mode = GUARDS[data.mode] and data.mode or nil
+  local guarded = {}
+  for k, v in pairs(layout.guard or {}) do guarded[k] = v end
+  if mode == "pin" or guarded[data.path] == "pin" then
+    local refused = pinRefused(data.pin)
+    if refused then return refused end
+  end
+  guarded[data.path] = mode
+  layout.guard = guarded
+  layout:save()
+  return json({ ok = true })
+end)
+
 post("/dashboard/api/set", function(data)
   if type(data.path) ~= "string" then return text(400, "Złe dane") end
   local h = ExposedObjects:get(data.path)
   local d = h and describe(data.path, h)
   if not d or not d.control then return text(403, "Tym obiektem nie można sterować") end
+  if (layout.guard or {})[data.path] == "pin" then
+    local refused = pinRefused(data.pin)
+    if refused then return refused end
+  end
   local ok, result
   if d.type == "cover" then
     if data.position ~= nil then
@@ -1428,6 +1606,7 @@ route("/dashboard/api/layout", "GET,POST", function(req)
       end
       views[#views + 1] = { id = id, name = str(v.name, 120) or ("Widok " .. id), icon = str(v.icon, 16),
                             type = v.type == "grid" and "grid" or nil, badges = v.badges == true or nil,
+                            controls = v.controls == true or nil,
                             items = items }
     end
   end
@@ -1451,6 +1630,21 @@ for i = 1, MAX_VIEWS do
     if d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 200000 then return text(400, "Złe zdjęcie") end
     photos[i].data = d
     photos[i]:save()
+    return json({ ok = true })
+  end)
+end
+
+-- Zdjęcia wygaszacza (puste ciało = usuń)
+local savers = {}
+for i = 1, MAX_SAVERS do
+  savers[i] = persist("wwwdash_saver_" .. i, { data = "" })
+  route("/dashboard/api/saver/" .. i, "GET,POST", function(req)
+    if req.method == "GET" then return json({ photo = savers[i].data }) end
+    if not ours(req) then return text(403, "Odrzucone") end
+    local d = req.body or ""
+    if d ~= "" and (d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 200000) then return text(400, "Złe zdjęcie") end
+    savers[i].data = d
+    savers[i]:save()
     return json({ ok = true })
   end)
 end
