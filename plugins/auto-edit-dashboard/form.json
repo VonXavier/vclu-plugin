@@ -11,6 +11,7 @@
     "sensitiveWords": { "type": "string",  "default": "BRAMA,GARAZ,ALARM,ZAMEK,DRZWI", "label": { "pl": "Słowa wrażliwych obiektów (po przecinku)", "en": "Sensitive words (comma separated)" } },
     "hide":           { "type": "string",  "default": "",    "label": { "pl": "Ukryj całkiem (fragmenty ścieżek)", "en": "Hide completely (path fragments)" } },
     "readonly":       { "type": "string",  "default": "",    "label": { "pl": "W aplikacji tylko odczyt (fragmenty ścieżek)", "en": "Read-only in the app (path fragments)" } },
+    "camerasRemote":  { "type": "boolean", "default": false, "label": { "pl": "Kamery widoczne także przez chmurę", "en": "Show cameras via the cloud too" } },
     "showSensors":    { "type": "boolean", "default": true,  "label": { "pl": "Pokazuj czujniki i odczyty", "en": "Show sensors and readings" } },
     "columns":        { "type": "number",  "default": 3, "min": 1, "max": 6,  "label": { "pl": "Liczba kolumn", "en": "Columns" } },
     "poll":           { "type": "number",  "default": 5, "min": 2, "max": 60, "unit": "s", "label": { "pl": "Odświeżanie w aplikacji", "en": "Refresh in the app" } }
