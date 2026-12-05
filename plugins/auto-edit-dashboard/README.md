@@ -1,4 +1,4 @@
-# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.1.1
+# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.2.0
 
 Automatyczny dashboard z edycją w aplikacji vclu. Dwa dashboardy:
 
@@ -12,6 +12,14 @@ Automatyczny dashboard z edycją w aplikacji vclu. Dwa dashboardy:
 ## Edycja
 Wybierz obiekt z listy, potem zmień. Poprawki są zapisane w `persist("autoedit")`,
 kluczem jest ścieżka obiektu. Po zmianie ścieżki w OM poprawki tego obiektu przepadają.
+
+## Wygląd (od 0.2.0)
+Zakładka **Układ**: motyw, zdjęcie domu, tapeta, pogoda, kamery, rozmiar i ikona kafla, ikona sekcji.
+
+- Pogoda pojawia się, gdy zainstalowany jest plugin `@vclu/weather`.
+- Kamery trzeba najpierw zarejestrować w module (`Camera.register("furtka", {url = ...})`), potem dodać w edytorze jako `furtka=Furtka`. Przez chmurę są domyślnie ukryte.
+- Po zmianie motywu lub tapety odśwież dashboard.
+- Po aktualizacji pluginu kliknij **Konfiguruj** i zapisz moduł od nowa.
 
 ## Dostęp
 - Edytor nigdy nie jest publiczny: PIN edytora albo logowanie do vCLU.
@@ -27,5 +35,6 @@ kluczem jest ścieżka obiektu. Po zmianie ścieżki w OM poprawki tego obiektu 
 - Ukrycie obiektu to porządek na ekranie, nie zabezpieczenie.
 
 ## Zmiany
+- 0.2.0: motywy, zdjęcie domu, tapeta, pogoda, kamery, rozmiary i ikony kafli, zakładki widok/układ.
 - 0.1.1: edytor i widok domyślnie za logowaniem, wrażliwe przełączniki z przytrzymaniem, ostrzeżenie o złym PIN-ie.
 - 0.1.0: pierwsza wersja.

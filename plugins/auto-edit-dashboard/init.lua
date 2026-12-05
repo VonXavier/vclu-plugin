@@ -4,7 +4,7 @@
 
 local plugin = Plugin:new("auto-edit-dashboard", {
   name = "Auto & Edit Dashboard",
-  version = "0.1.1"
+  version = "0.2.0"
 })
 
 local TEMPLATE = [==[
@@ -20,6 +20,7 @@ local CFG = {
   editPin   = @@EDITPIN@@,
   editRoles = @@EDITROLES@@,
   sensors   = @@SENSORS@@,
+  camRemote = @@CAMREMOTE@@,  -- kamery także przez chmurę
   sensitive = @@SENSITIVE@@,
   hide      = @@HIDE@@,
   readonly  = @@READONLY@@,
@@ -33,6 +34,39 @@ end
 @@WARN@@
 -- Poprawki użytkownika. Po zmianie tabeli w środku trzeba wywołać st:save().
 local st = persist("autoedit", { names = {}, groups = {}, alias = {}, hidden = {}, order = {}, sorder = {} })
+-- Wygląd i dodatki (od 0.2.0; starsze zapisy ich nie mają)
+if not st.look or not st.size then
+  st.look = st.look or {}
+  st.size = st.size or {}
+  st.icons = st.icons or {}
+  st.sicons = st.sicons or {}
+  st.cams = st.cams or {}
+  st:save()
+end
+
+local THEMES = {
+  { id = "morski", label = "Morski nocny", accent = "#7FD1C1", background = "#0E1A20", cardBg = "rgba(38,66,74,0.72)", text = "#EEF5F4" },
+  { id = "grafit", label = "Grafit",       accent = "#8AB4F8", background = "#15171B", cardBg = "rgba(44,48,56,0.76)", text = "#F1F3F4" },
+  { id = "bordo",  label = "Bordo",        accent = "#F2A58E", background = "#1C1114", cardBg = "rgba(86,36,46,0.72)", text = "#F8EDEE" },
+  { id = "las",    label = "Leśny",        accent = "#A8D08D", background = "#101810", cardBg = "rgba(44,66,44,0.72)", text = "#EFF5EC" },
+  { id = "jasny",  label = "Jasny",        accent = "#1E7F72", background = "#EEF2F3", cardBg = "rgba(255,255,255,0.88)", text = "#17272B" },
+}
+local ICONS = { "lightbulb", "lamp", "power", "plug", "fan", "droplet", "water", "fire", "thermometer-half",
+  "tree", "flower1", "tv", "speaker", "car-front", "door-closed", "shield-lock", "sun", "moon-stars", "snow", "lightning-charge" }
+local SIZES = { { value = "normal", label = "Zwykły" }, { value = "wide", label = "Szeroki" }, { value = "large", label = "Duży" } }
+
+local function theme()
+  local t = THEMES[1]
+  for _, x in ipairs(THEMES) do if x.id == st.look.theme then t = x end end
+  return { accent = t.accent, background = t.background, cardBg = t.cardBg, text = t.text, wallpaper = st.look.wallpaper }
+end
+
+local function weatherPlugin()
+  if not Plugin or not Plugin.getPlugin then return nil end
+  local ok, p = pcall(Plugin.getPlugin, "@vclu/weather")
+  if ok and p and p.getForecast then return p end
+end
+
 local selected -- ścieżka edytowanego obiektu (wspólna dla wszystkich, nie zapisywana)
 
 local function slug(s) return (tostring(s):gsub("[^%w]", "_")) end
@@ -172,6 +206,7 @@ local function renameSection(new)
     if raw == new then st.alias[raw] = nil else st.alias[raw] = new end
   end
   st.sorder[new], st.sorder[old] = st.sorder[old], nil
+  st.sicons[new], st.sicons[old] = st.sicons[old], nil
   st:save()
 end
 
@@ -183,28 +218,35 @@ local function addWidget(s, w)
     opts, sensitive = { remote = false }, true
   elseif hasMatch(CFG.readonly, w.path) then opts = { remote = "readonly" } end
 
+  local size = st.size[w.path]
+  if size then
+    opts = opts or {}
+    if size == "wide" then opts.span = 2 elseif size == "large" then opts.size, opts.span = "large", 2 end
+  end
+  local icon = st.icons[w.path]
+
   if w.kind == "toggle" then
     -- wrażliwy przełącznik (brama, zamek) działa dopiero po przytrzymaniu, nie po stuknięciu
     if sensitive then opts.hold = true end
-    s:toggle(id, text, sensitive and "shield-lock" or "lightbulb",
+    s:toggle(id, text, icon or (sensitive and "shield-lock") or "lightbulb",
       function() return o:getValue() end,
       function(on) if on then o:switchOn() else o:switchOff() end end, opts)
   elseif w.kind == "dimmer" then
-    s:dimmer(id, text, "brightness-high", {
+    s:dimmer(id, text, icon or "brightness-high", {
       getValue  = function() return o:getValue() end,
       setValue  = function(v) o:setValue(v) end,
       switchOn  = function() o:switchOn() end,
       switchOff = function() o:switchOff() end,
     }, opts)
   elseif w.kind == "cover" then
-    s:cover(id, text, "arrows-expand", {
+    s:cover(id, text, icon or "arrows-expand", {
       getPosition = function() return o:getPosition() end,
       open  = function() o:open() end,
       close = function() o:close() end,
       stop  = function() o:stop() end,
     }, opts)
   else
-    s:status(id, text, "activity", function() return o:getValue() end, "", opts)
+    s:status(id, text, icon or "activity", function() return o:getValue() end, "", opts)
   end
 end
 
@@ -220,6 +262,18 @@ end
 Dashboard.dynamic("autoedit", function(b)
   b:name(CFG.title):icon("house"):columns(CFG.columns):poll(2)
   access(b, CFG.pin, CFG.roles, CFG.login)
+  b:theme(theme()):tabGroup("autoedit"):width("full")
+
+  if st.look.photo then
+    local s = b:section(CFG.title, "house", { columns = 1 })
+    s:image("hero", "", st.look.photo, { height = 220 })
+  end
+  local weather = not st.look.noWeather and weatherPlugin()
+  if weather then
+    local s = b:section("Pogoda", "cloud-sun", { columns = 1 })
+    s:forecast("forecast", "Pogoda", weather, { days = 4, hours = 12 })
+  end
+
   local groups, order = layout()
   for _, g in ipairs(order) do
     local visible = {}
@@ -227,19 +281,29 @@ Dashboard.dynamic("autoedit", function(b)
       if not st.hidden[w.path] then visible[#visible + 1] = w end
     end
     if #visible > 0 then
-      local s = b:section(g, "grid")
+      local s = b:section(g, st.sicons[g] or "grid")
       for _, w in ipairs(visible) do
         local ok, err = pcall(addWidget, s, w)
         if not ok then Logger:getShared():warn("auto-edit-dashboard: " .. w.path .. ": " .. tostring(err)) end
       end
     end
   end
+
+  if #st.cams > 0 and Camera then
+    local s = b:section("Kamery", "camera-video", { columns = 2 })
+    for _, c in ipairs(st.cams) do
+      local opts = { refresh = 5, height = 150 }
+      if not CFG.camRemote then opts.remote = false end
+      s:image("cam_" .. c.id, c.name, Camera.snapshotUrl(c.id), opts)
+    end
+  end
 end)
 
 Dashboard.dynamic("autoedit_cfg", function(b)
-  b:name(CFG.title .. " - edycja"):icon("pencil"):columns(1):poll(2)
+  b:name("Układ"):icon("pencil"):columns(1):poll(2)
   -- edytor nigdy nie jest publiczny: PIN edytora albo logowanie do vCLU
   access(b, CFG.editPin, CFG.editRoles, true)
+  b:theme(theme()):tabGroup("autoedit")
   local groups, order = layout()
 
   local objects, sections = {}, {}
@@ -293,6 +357,81 @@ Dashboard.dynamic("autoedit_cfg", function(b)
   g:input("new_group", "Przenieś do nowej sekcji", "folder-plus", needText(setGroup))
   g:input("ren_group", "Zmień nazwę całej sekcji", "pencil", needText(renameSection))
 
+  local icons, themes, cams = {}, {}, {}
+  for _, i in ipairs(ICONS) do icons[#icons + 1] = { value = i, label = i } end
+  for _, t in ipairs(THEMES) do themes[#themes + 1] = { value = t.id, label = t.label } end
+  for _, c in ipairs(st.cams) do cams[#cams + 1] = { value = c.id, label = c.name } end
+
+  local t = b:section("Kafel", "app")
+  t:select("size", "Rozmiar kafla", "aspect-ratio", SIZES,
+    function() return selected and (st.size[selected] or "normal") end,
+    function(v)
+      if not current() then return end
+      st.size[selected] = v ~= "normal" and v or nil
+      st:save()
+    end)
+  t:select("icon", "Ikona kafla", "emoji-smile", icons,
+    function() return selected and st.icons[selected] end,
+    function(v)
+      if not current() then return end
+      st.icons[selected] = v
+      st:save()
+    end)
+  t:select("sicon", "Ikona jego sekcji", "folder", icons,
+    function() local it = current(); if it then return st.sicons[groupName(it)] end end,
+    function(v)
+      local it = current()
+      if not it then return end
+      st.sicons[groupName(it)] = v
+      st:save()
+    end)
+
+  -- adres http(s) bez znaków, które psułyby CSS tła; "-" usuwa
+  local function urlInput(key)
+    return function(text)
+      text = trim(text)
+      if text == "-" then
+        st.look[key] = nil
+      elseif text:match("^https?://[^%s\"'()\\]+$") then
+        st.look[key] = text
+      else
+        return false, "Podaj adres http(s)://… bez spacji i nawiasów albo - aby usunąć"
+      end
+      st:save()
+    end
+  end
+
+  local a = b:section("Wygląd", "palette")
+  a:select("theme", "Motyw", "palette", themes,
+    function() return st.look.theme or THEMES[1].id end,
+    function(v) st.look.theme = v; st:save() end)
+  a:input("photo", "Zdjęcie domu na górze (adres URL, - usuwa)", "image", urlInput("photo"), { maxLength = 500 })
+  a:input("wallpaper", "Tapeta w tle (adres URL, - usuwa)", "card-image", urlInput("wallpaper"), { maxLength = 500 })
+  a:toggle("weather", "Pogoda (plugin @vclu/weather)", "cloud-sun",
+    function() return not st.look.noWeather end,
+    function(on) st.look.noWeather = (not on) or nil; st:save() end)
+
+  local m = b:section("Kamery", "camera-video")
+  m:input("cam_add", "Dodaj: id=Nazwa (id z Camera.register)", "plus-circle", function(text)
+    local id, name = trim(text):match("^([a-z0-9_%-]+)%s*=%s*(.+)$")
+    if not id or #id > 32 then return false, "Format: furtka=Furtka (id małymi literami)" end
+    for _, c in ipairs(st.cams) do
+      if c.id == id then c.name = name; st:save(); return end
+    end
+    st.cams[#st.cams + 1] = { id = id, name = name }
+    st:save()
+  end)
+  if #cams > 0 then
+    m:select("cam_del", "Usuń kamerę", "trash", cams,
+      function() return nil end,
+      function(v)
+        for i, c in ipairs(st.cams) do
+          if c.id == v then table.remove(st.cams, i); break end
+        end
+        st:save()
+      end)
+  end
+
   local k = b:section("Kolejność", "grid")
   k:button("up", "Obiekt wyżej", "arrow-up", function() moveItem(-1) end)
   k:button("down", "Obiekt niżej", "arrow-down", function() moveItem(1) end)
@@ -303,10 +442,11 @@ Dashboard.dynamic("autoedit_cfg", function(b)
   r:button("reset", "Przywróć ten obiekt", "arrow-counterclockwise", function()
     if not current() then return end
     st.names[selected], st.hidden[selected] = nil, nil
+    st.size[selected], st.icons[selected] = nil, nil
     setGroup(nil)
   end, { confirm = "Przywrócić ustawienia automatyczne tego obiektu?" })
   r:button("reset_all", "Przywróć wszystko", "trash", function()
-    for _, key in ipairs({ "names", "groups", "alias", "hidden", "order", "sorder" }) do st[key] = {} end
+    for _, key in ipairs({ "names", "groups", "alias", "hidden", "order", "sorder", "size", "icons", "sicons", "look" }) do st[key] = {} end
   end, { confirm = "Usunąć WSZYSTKIE poprawki?" })
 end)
 ]==]
@@ -363,6 +503,7 @@ plugin:moduleCode(function(cfg, devices)
     EDITPIN   = pinValue(cfg.editPin),
     EDITROLES = textValue(cfg.editRoles),
     SENSORS   = tostring(bool(cfg.showSensors, true)),
+    CAMREMOTE = tostring(bool(cfg.camerasRemote, false)),
     SENSITIVE = sensitive,
     HIDE      = list(cfg.hide),
     READONLY  = list(cfg.readonly),

@@ -1,7 +1,7 @@
 {
   "id": "auto-edit-dashboard",
   "name": "Auto & Edit Dashboard",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność. Kreator generuje moduł.",
   "author": "VonXavier",
   "api": 2,
