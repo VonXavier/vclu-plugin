@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.8.0
+# www dash (@vonxavier/www-dash) 0.9.0
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -199,6 +199,41 @@ Warto wiedzieć:
   Calendar i warunek **Pokazuj kartę** patrzący na niego.
 - **Wyłącz za** nie dotyczy zamków i bram.
 
+## Sceny i harmonogram
+
+**✏️ Edytuj → ⏱ Sceny i plany**.
+
+**Scena** to kilka urządzeń ustawianych jednym dotknięciem:
+
+1. Ustaw światła i włączniki tak, jak mają być.
+2. Rozwiń **+ Nowa scena**, wpisz nazwę, np. „Kino”, zaznacz urządzenia.
+3. **Zapisz obecny stan jako scenę**. Ta sama nazwa zastępuje starą scenę.
+4. Kartę dodasz przez **+ Dodaj → Karty dodatkowe → Scena**, potem **⚙ → Scena**.
+
+**Harmonogram** włącza lub wyłącza o godzinie: rozwiń **+ Nowy plan**, wybierz urządzenie albo scenę,
+godzinę i dni, kliknij **Dodaj plan**. **⏸** wstrzymuje, **🗑** usuwa.
+
+- Nad planami widać **Godzina w vCLU**. Jeśli różni się od Twojej, dopisz w vCLU jako pierwszą linię pliku
+  `modules/init.lua`: `datetime.setTimezone("Europe/Warsaw")` i przeładuj vCLU.
+- Liczy vCLU, więc działa przy zamkniętej stronie. Gdy vCLU o tej godzinie nie działa, plan przepada.
+- Sceny i plany obejmują tylko włączniki, światła, ściemniacze i wentylatory. Zamków, bram, rolet i
+  urządzeń z PIN-em nie ruszają.
+- Nie zastępują automatyki vCLU; do warunków (np. zachód słońca) użyj modułu lub Calendar.
+
+## Blokada edycji i tablet
+
+| Chcesz | Gdzie |
+|---|---|
+| Edycja tylko po PIN-ie | **✏️ Edytuj → Ekran → Blokada edycji PIN-em** (wymaga **Kodu PIN** w ⚙ pluginu) |
+| Włączyć coś na chwilę | przytrzymaj wyłączone urządzenie → **Włącz na** |
+| Widoki zmieniające się same | **Ekran → Zmieniaj widoki co** (po 30 s bez dotykania) |
+| Ukryć widok na tym urządzeniu | **Ekran → Widoki na tym urządzeniu** |
+| Dźwięk przy alarmie | **Ekran → Dźwięk i wibracja alarmu** (przeglądarka zagra dopiero po dotknięciu strony) |
+| Skopiować lub przesunąć widok | **✏️ Edytuj → Widok** |
+
+Blokada chroni układ, zdjęcia, sceny i plany. Sterowanie urządzeniami i uruchamianie scen działa bez PIN-u.
+Zapomniany PIN: wpisz nowy w **⚙** pluginu.
+
 ## Zawartość z pluginów
 
 **✏️ Edytuj → + Dodaj → Z pluginów**. Widać tam tylko to, co masz zainstalowane i skonfigurowane.
@@ -293,6 +328,8 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
+- 0.9.0: sceny, harmonogram, blokada edycji PIN-em, włącz na czas, zmiana widoków, ukrywanie i kopiowanie
+  widoków, dźwięk alarmu, większy rozmiar kart.
 - 0.8.0: kolumny i szerokość kart, motyw automatyczny, własne plakietki, poświata, pokrętło, wyłączanie z
   opóźnieniem, wyszukiwarka, najczęściej używane, wykres wielu czujników, statystyki i energia, dziennik,
   wartości w notatkach, alarm na ekranie, godziny i rodzaj ekranu, przyciemnianie, widok startowy.
