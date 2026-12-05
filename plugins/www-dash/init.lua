@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Login i hasło zostają w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.8.0"
+local VERSION = "0.9.0"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -114,7 +114,7 @@ local GUARDS = { confirm = true, pin = true }
 -- karty, które nie potrzebują obiektu
 local CARDS = { clock = true, text = true, heading = true, link = true, web = true, image = true, alloff = true,
                 list = true, room = true, weather = true, calendar = true, shopping = true, vclu = true, multi = true,
-                frequent = true, log = true }
+                frequent = true, log = true, scene = true }
 local SHAPES = { circle = true, badge = true, icon = true, glow = true }
 local ALERTS = { on = true, off = true, above = true, below = true }
 local SCREENS = { phone = true, wide = true }
@@ -124,6 +124,7 @@ local TIMED = { switch = true, light = true, dimmer = true, fan = true }
 local NUMERIC = { temperature = true, humidity = true, sensor = true, illuminance = true, power = true,
                   energy = true, voltage = true, current = true, number = true, climate = true }
 local STAT_PATHS, STAT_DAYS = 20, 14
+local MAX_SCENES, MAX_SCENE_ITEMS, MAX_PLANS = 20, 30, 30
 local VIS = { on = true, off = true, above = true, below = true }
 local THEMES = { light = true, black = true, blue = true, auto = true }
 
@@ -323,7 +324,7 @@ body.kiosk:not(.edit) #burger{display:block}
 .edit .pin.heading{border-color:var(--line)}
 .edit .grid .pin.heading{padding:.9em 1.8em}
 .edit #stage:not(.grid) .pin{touch-action:none}
-.edit .btns,.edit .pin input,.edit .pin iframe,.edit .rows,.edit .addline{pointer-events:none;opacity:.5}
+.edit .btns,.edit .pin input,.edit .pin iframe,.edit .pin .rows,.edit .addline{pointer-events:none;opacity:.5}
 .tool{position:absolute;top:-10px;width:26px;height:26px;border-radius:13px;color:#fff;font-size:14px;line-height:26px;display:none;text-align:center;text-shadow:none;font-weight:400;z-index:1}
 .edit .tool{display:block}
 .rm{right:-8px;background:#c0453a}.cfg{left:-8px;background:#2f7d74}
@@ -381,12 +382,18 @@ body.kiosk:not(.edit) #burger{display:block}
 #d-after{margin-bottom:8px;flex-wrap:wrap}#d-after button{padding:.5em .8em}
 details{margin-bottom:8px}summary{cursor:pointer;padding:6px 0}
 @media (max-width:600px){.grid .pin.multi,.grid .pin.log,.grid .pin.frequent{grid-column:1/-1}}
+
+.days{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}.days button{padding:.4em .6em;opacity:.45}.days button.active{opacity:1}
+.rows .row button{padding:.3em .6em}
+#planpanel .row span{flex:1;text-align:left}#planpanel .row.off span{opacity:.5;text-decoration:line-through}
+.pin.scene{cursor:pointer}
 </style></head><body>
 <header><div id="tabs"></div>
 <button id="addbtn" class="only-edit primary">+ Dodaj</button>
 <button id="newview" class="only-edit">+ Widok</button>
 <button id="viewcfg" class="only-edit">Widok</button>
 <button id="screencfg" class="only-edit">Ekran</button>
+<button id="plansbtn" class="only-edit">⏱ Sceny i plany</button>
 <button id="undo" class="only-edit">↶ Cofnij</button>
 <label class="btn only-edit" id="photobtn">Zdjęcie<input id="file" type="file" accept="image/*" hidden></label>
 <button id="searchbtn" aria-label="Szukaj">🔍</button>
@@ -421,6 +428,28 @@ details{margin-bottom:8px}summary{cursor:pointer;padding:6px 0}
 <div class="foot"><button class="close primary">Zamknij</button></div>
 </div>
 
+<div id="planpanel" class="sheet">
+<h3>Sceny</h3>
+<div id="sc-list" class="rows"></div>
+<details><summary>+ Nowa scena</summary>
+<small>Ustaw urządzenia tak, jak mają być, zaznacz je i zapisz.</small>
+<label>Nazwa <input id="sc-name" maxlength="30" placeholder="np. Kino"></label>
+<div id="sc-devices" class="choices"></div>
+<div class="choices"><button id="sc-save" class="primary">Zapisz obecny stan jako scenę</button></div>
+</details>
+<h3>Harmonogram</h3>
+<small id="pl-clock"></small>
+<div id="pl-list" class="rows"></div>
+<details><summary>+ Nowy plan</summary>
+<label>Co <select id="pl-target"></select></label>
+<label id="pl-onrow">Zrób <select id="pl-on"><option value="1">włącz</option><option value="0">wyłącz</option></select></label>
+<label>O godzinie <input id="pl-time" type="time"></label>
+<div id="pl-days" class="days"></div>
+<div class="choices"><button id="pl-save" class="primary">Dodaj plan</button></div>
+</details>
+<div class="foot"><button class="close primary">Zamknij</button></div>
+</div>
+
 <div id="panel" class="sheet">
 <h3>Ustawienia karty</h3>
 <label data-f="all">Nazwa <input id="p-label" maxlength="40"></label>
@@ -446,6 +475,7 @@ details{margin-bottom:8px}summary{cursor:pointer;padding:6px 0}
 <label data-f="all">Wielkość <select id="p-scale"><option value="0.75">mały</option><option value="">zwykły</option><option value="1.35">duży</option><option value="1.8">bardzo duży</option></select></label>
 <label data-f="act">Wymagaj przytrzymania <input id="p-hold" type="checkbox"></label>
 <label data-f="guard">Zabezpieczenie urządzenia <select id="p-guard"><option value="">brak</option><option value="confirm">pytaj o potwierdzenie</option><option value="pin">wymagaj PIN</option></select></label>
+<label data-f="scene">Scena <select id="p-scene"></select></label>
 <label data-f="grid">Szerokość <select id="p-wide"><option value="">zwykła</option><option value="2">podwójna</option><option value="3">cały wiersz</option></select></label>
 <label data-f="obj">Alarm na ekranie <select id="p-alert"><option value="">nie</option><option value="on">gdy włączone / wykryte</option><option value="off">gdy wyłączone</option><option value="above">gdy powyżej</option><option value="below">gdy poniżej</option></select></label>
 <label data-f="aval">Próg alarmu <input id="p-aval" type="number"></label>
@@ -469,13 +499,14 @@ details{margin-bottom:8px}summary{cursor:pointer;padding:6px 0}
 <label>Kolumny (siatka) <select id="v-cols"><option value="">automatycznie</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <details><summary>Plakietki w pasku</summary><div id="v-badgelist" class="choices"></div></details>
 <div class="choices"><button id="v-auto">✨ Utwórz automatycznie z moich obiektów</button></div>
-<div class="foot"><button id="v-left">◀ Przesuń</button><button id="v-del">Usuń widok</button><button class="close primary">Gotowe</button></div>
+<div class="choices"><button id="v-dup">⧉ Kopiuj widok</button></div>
+<div class="foot"><button id="v-left">◀ Przesuń</button><button id="v-right">Przesuń ▶</button><button id="v-del">Usuń widok</button><button class="close primary">Gotowe</button></div>
 </div>
 
 <div id="screenpanel" class="sheet">
 <h3>Ekran</h3>
 <label>Motyw (wszystkie urządzenia) <select id="s-theme"><option value="">ciemny</option><option value="light">jasny</option><option value="black">czarny</option><option value="blue">granatowy</option><option value="auto">jak w telefonie (jasny/ciemny)</option></select></label>
-<label>Rozmiar kart (to urządzenie) <select id="s-size"><option value="0.8">małe</option><option value="1">średnie</option><option value="1.3">duże</option></select></label>
+<label>Rozmiar kart (to urządzenie) <select id="s-size"><option value="0.8">małe</option><option value="1">średnie</option><option value="1.3">duże</option><option value="1.6">bardzo duże</option></select></label>
 <label>Ukryj pasek (to urządzenie) <input id="s-kiosk" type="checkbox"></label>
 <label>Wygaszacz po <select id="s-saver"><option value="0">nigdy</option><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option></select></label>
 <label>Wygaszacz pokazuje <select id="s-saverwhat"><option value="">zegar</option><option value="weather">zegar i pogodę</option><option value="photos">zdjęcia, zegar i pogodę</option></select></label>
@@ -486,6 +517,10 @@ details{margin-bottom:8px}summary{cursor:pointer;padding:6px 0}
 <label>Przyciemnij w nocy <select id="s-dim"><option value="">nie</option><option value="0.5">trochę</option><option value="0.75">mocno</option><option value="0.9">bardzo mocno</option></select></label>
 <label>…od <input id="s-nfrom" type="time"></label>
 <label>…do <input id="s-nto" type="time"></label>
+<label>Zmieniaj widoki co (to urządzenie) <select id="s-rotate"><option value="0">nigdy</option><option value="15">15 s</option><option value="30">30 s</option><option value="60">1 min</option></select></label>
+<label>Dźwięk i wibracja alarmu (to urządzenie) <input id="s-beep" type="checkbox"></label>
+<details><summary>Widoki na tym urządzeniu</summary><div id="s-views" class="choices"></div></details>
+<label>Blokada edycji PIN-em (wszystkie urządzenia) <input id="s-lock" type="checkbox"></label>
 <small id="s-version"></small>
 <div class="foot"><button id="s-full">Pełny ekran</button><button class="close primary">Gotowe</button></div>
 </div>
@@ -502,12 +537,13 @@ details{margin-bottom:8px}summary{cursor:pointer;padding:6px 0}
 <script>
 var $=function(i){return document.getElementById(i)};
 var views=[],cur=0,items=[],objs={},photos={},hist={},extra={},theme='',editing=false,busy=false,picked=null,nodes=new Map(),touched=Date.now(),version='',serverNow=0;
-var guard={},timers={},stats={},logs=null,alerting="",saverTimer=0,saverShots=[],saverAt=0,pinDone=null,found=null,undoStack=[],lastSaved='',detail=null,detailHours=24,addTab='obj',addPicked={};
+var editPin="",scenes=[],plans=[],locked=false,rotatedAt=0,audio=null,guard={},timers={},stats={},logs=null,alerting="",saverTimer=0,saverShots=[],saverAt=0,pinDone=null,found=null,undoStack=[],lastSaved='',detail=null,detailHours=24,addTab='obj',addPicked={};
 var CARDS={heading:['Nagłówek sekcji','Duży napis na całą szerokość, np. „Salon”'],list:['Lista urządzeń','Kilka urządzeń w jednej karcie'],room:['Pokój','Temperatura i światła z jednego pokoju'],
  clock:['Zegar i data',''],weather:['Pogoda','Wymaga pluginu pogody (@vclu/weather)'],calendar:['Kalendarz','Najbliższe wydarzenia z kalendarzy vCLU'],shopping:['Lista zakupów','Wymaga pluginu Lista zakupów'],vclu:['Dashboard vCLU lub pluginu','Cała strona dashboardu w karcie'],
  multi:['Wykres kilku czujników','Do 4 urządzeń na jednym wykresie'],frequent:['Najczęściej używane','Układa się samo na tym urządzeniu'],log:['Dziennik zmian','Co i kiedy się zmieniło (około doby)'],
+ scene:['Scena','Ustawia kilka urządzeń jednym dotknięciem'],
  alloff:['Zgaś światła','Jeden przycisk gasi światła w tym widoku'],link:['Przycisk do widoku','Przechodzi do innego widoku'],text:['Notatka','Dowolny tekst'],image:['Obraz / kamera','Obrazek z adresu http'],web:['Strona WWW','Strona z adresu http w ramce']};
-var ICONS={light:'💡',dimmer:'💡',switch:'⏻',fan:'🌀',lock:'🔒',garage_door:'🚗',temperature:'🌡',climate:'🌡',humidity:'💧',cover:'▤',scene:'▶',button:'🔘',motion:'🚶',occupancy:'🚶',power:'⚡',energy:'⚡',voltage:'⚡',current:'⚡',illuminance:'☀',number:'🔢',text:'📝',sensor:'📟',binary_sensor:'📟',link:'➜',alloff:'🌙',room:'🏠',list:'📋',calendar:'📅',shopping:'🛒',weather:'⛅',multi:'📈',frequent:'⭐',log:'📜'};
+var ICONS={light:'💡',dimmer:'💡',switch:'⏻',fan:'🌀',lock:'🔒',garage_door:'🚗',temperature:'🌡',climate:'🌡',humidity:'💧',cover:'▤',scene:'▶',button:'🔘',motion:'🚶',occupancy:'🚶',power:'⚡',energy:'⚡',voltage:'⚡',current:'⚡',illuminance:'☀',number:'🔢',text:'📝',sensor:'📟',binary_sensor:'📟',link:'➜',alloff:'🌙',room:'🏠',list:'📋',calendar:'📅',shopping:'🛒',weather:'⛅',multi:'📈',frequent:'⭐',log:'📜',scene:'🎬'};
 var TYPES={light:'światło',dimmer:'ściemniacz',switch:'przełącznik',fan:'wentylator',lock:'zamek',garage_door:'brama',temperature:'temperatura',climate:'termostat',humidity:'wilgotność',cover:'roleta',scene:'scena',button:'przycisk',motion:'ruch',occupancy:'obecność',power:'moc',energy:'energia',voltage:'napięcie',current:'prąd',illuminance:'jasność',number:'liczba',text:'tekst',sensor:'czujnik',binary_sensor:'czujnik'};
 function pref(k,d){try{var v=localStorage.getItem('wwwdash_'+k);return v===null?d:v}catch(e){return d}}
 function setPref(k,v){try{localStorage.setItem('wwwdash_'+k,v)}catch(e){}}
@@ -519,7 +555,7 @@ function all(){return Object.keys(objs).map(function(k){return objs[k]}).sort(fu
 function nice(o){return o.name.replace(/_/g,' ')}
 function api(path,body,type){
  var o={credentials:'same-origin'};
- if(body!==undefined){o.method='POST';o.headers={'X-Dash':'1','Content-Type':type||'application/json'};o.body=body}
+ if(body!==undefined){o.method='POST';o.headers={'X-Dash':'1','Content-Type':type||'application/json'};if(editPin)o.headers['X-Pin']=editPin;o.body=body}
  return fetch('/dashboard/api/'+path,o).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t)});return r.json()})
 }
 function snapshot(){return JSON.stringify({views:views,theme:theme})}
@@ -794,6 +830,8 @@ function buildCard(it,p,hold){
   if(!editing)press(p,hold,function(){var n=views.indexOf(to);if(n>=0)show(n)})}
  else if(k==='alloff'){p.appendChild(el('span','name',it.label||'Zgaś światła'));var on=lightsHere().length;p.appendChild(el('i','',on?on+' wł.':'wszystko zgaszone'));
   if(!editing)press(p,hold,function(){lightsHere().forEach(function(l){send({path:l.path,on:false})})})}
+ else if(k==='scene'){var sc=sceneById(it.scene);p.appendChild(el('span','name',it.label||(sc?sc.name:'Wybierz scenę (⚙)')));
+  if(sc)p.appendChild(el('i','',sc.items.length+' urządz.'));if(sc&&!editing)press(p,hold,function(){runScene(sc)})}
  else if(k==='web'||k==='image'){
   if(it.label)p.appendChild(el('span','name',it.label));
   if(!it.url)p.appendChild(el('span','name','Podaj adres (⚙)'));
@@ -989,6 +1027,7 @@ function signature(it){
  if(k==='energy')dep.push((stats[it.path]||{}).at);
  if(k==='graph')dep.push((hist[it.path]||{}).at);
  if(k==='alloff')dep.push(lightsHere().length);
+ if(k==='scene')dep.push(sceneById(it.scene));
  if(k==='link')dep.push(views.map(function(v){return v.id+v.name}));
  if(k==='list')dep.push((it.paths||[]).map(function(q){return objs[q]}));
  if(k==='room')dep.push(areaObjects(it.area));
@@ -1010,13 +1049,26 @@ function badges(){
  var motion=list.filter(function(o){return (o.type==='motion'||o.type==='occupancy')&&Number(o.value)>0});if(has_('motion')&&motion.length)add('🚶 ruch: '+motion.length,true);
  arr(v.badgePaths).forEach(function(q){var o=objs[q];if(o)add((ICONS[o.type]||'')+' '+nice(o)+': '+label(o),isOn(o),function(){openDetails(q)})});
 }
+function beep(){
+ try{
+  audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();
+  [0,.3,.6].forEach(function(at){var o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.2;o.connect(g);g.connect(audio.destination);o.start(audio.currentTime+at);o.stop(audio.currentTime+at+.18)})
+ }catch(e){}
+ if(navigator.vibrate)navigator.vibrate([200,100,200])
+}
+function rotate(idle){
+ var every=Number(pref('rotate',0))*1000;
+ if(!every||idle<30||alerting||$('saver').style.display==='block'||Date.now()-rotatedAt<every)return;
+ rotatedAt=Date.now();
+ for(var i=1;i<views.length;i++){var n=(cur+i)%views.length;if(shown(views[n])){show(n);return}}
+}
 // alarmy ze wszystkich widoków; nowy alarm budzi z wygaszacza
 function alerts(){
  var box=$('alerts'),found_=[];
  views.forEach(function(v,n){v.items.forEach(function(it){var o=it.alert&&objs[it.path];
   if(o&&matches(it.alert,o,it.aval))found_.push({n:n,text:'⚠ '+(it.label||nice(o))+': '+label(o),key:it.path})})});
  var key=found_.map(function(a){return a.key}).join('|');
- if(found_.some(function(a){return alerting.split('|').indexOf(a.key)<0})){stopSaver();touched=Date.now()}
+ if(found_.some(function(a){return alerting.split('|').indexOf(a.key)<0})){stopSaver();touched=Date.now();if(pref('beep','')==='1')beep()}
  alerting=key;box.innerHTML='';
  found_.forEach(function(a){var b=el('button','',a.text);b.onclick=function(){if(!editing)show(a.n)};box.appendChild(b)})
 }
@@ -1082,7 +1134,7 @@ function tick(){
  var b=$('saverbox');b.children[0].textContent=t;b.children[1].textContent=day;b.style.top=(10+(d.getMinutes()%6)*12)+'%'
 }
 
-function sheet(id){['search','addpanel','panel','viewpanel','screenpanel','details'].forEach(function(s){$(s).style.display=s===id?'block':'none'})}
+function sheet(id){['planpanel','search','addpanel','panel','viewpanel','screenpanel','details'].forEach(function(s){$(s).style.display=s===id?'block':'none'})}
 function closeSheets(){picked=null;detail=null;sheet('')}
 document.querySelectorAll('.close').forEach(function(b){b.onclick=closeSheets});
 
@@ -1116,12 +1168,18 @@ function after(q,min,pin){
  if(guard[q]==='pin'&&!pin){askPin('PIN',function(p){after(q,min,p)});return}
  api('after',JSON.stringify({path:q,minutes:min,pin:pin})).then(function(){msg(min?'Wyłączy się za '+min+' min':'Odwołano');return refresh()}).catch(function(e){msg(e.message)})
 }
+function onFor(q,min,pin){
+ if(guard[q]==='pin'&&!pin){askPin('PIN',function(p){onFor(q,min,p)});return}
+ if(guard[q]==='confirm'&&!confirm('Włączyć na '+min+' min?'))return;
+ api('set',JSON.stringify({path:q,on:true,pin:pin})).then(function(){after(q,min,pin)}).catch(function(e){msg(e.message)})
+}
 function drawAfter(o){
  var box=$('d-after');box.innerHTML='';
  if(!o.control||o.hold||['switch','light','dimmer','fan'].indexOf(o.type)<0)return;
- box.appendChild(el('small','',timers[o.path]?'Wyłączy się za '+left(o.path)+' min':'Wyłącz za:'));
- (timers[o.path]?[[0,'Odwołaj']]:[[5,'5 min'],[15,'15 min'],[30,'30 min'],[60,'1 h']]).forEach(function(x){
-  var b=el('button','',x[1]);b.dataset.min=x[0];b.onclick=function(){after(o.path,x[0])};box.appendChild(b)})
+ var timed=!!timers[o.path],turnOn=!timed&&!isOn(o);
+ box.appendChild(el('small','',timed?'Wyłączy się za '+left(o.path)+' min':turnOn?'Włącz na:':'Wyłącz za:'));
+ (timed?[[0,'Odwołaj']]:[[5,'5 min'],[15,'15 min'],[30,'30 min'],[60,'1 h']]).forEach(function(x){
+  var b=el('button','',x[1]);b.dataset.min=x[0];b.onclick=function(){if(turnOn)onFor(o.path,x[0]);else after(o.path,x[0])};box.appendChild(b)})
 }
 function loadStats(q,then){
  api('stats',JSON.stringify({path:q})).then(function(r){stats[q]={at:Date.now(),days:arr(r.days)};then()}).catch(function(){})
@@ -1162,6 +1220,7 @@ function openPanel(it){
  if(o&&o.type==='energy')kinds.push(['energy','zużycie energii']);
  if(o&&o.control&&o.rgb)kinds.push(['colors','przyciski kolorów']);
  options($('p-kind'),kinds,k);
+ options($('p-scene'),[['','— wybierz —']].concat(scenes.map(function(s){return[s.id,s.name]})),it.scene||'');
  options($('p-view'),views.map(function(v){return[v.id,v.name]}),it.view||'');
  options($('p-area'),[['','— wybierz —']].concat(areas().map(function(a){return[a,a]})),it.area||'');
  var dashes=found?arr(found.dashboards).map(function(d){return[d.id,d.name]}):[];
@@ -1179,7 +1238,7 @@ function openPanel(it){
  });
  var numeric=!!o&&typeof o.value==='number'&&!switchy(o)&&!binary(o)&&o.type!=='cover';
  var show={all:true,text:k==='text',url:k==='web'||k==='image',link:k==='link',room:k==='room',shop:k==='shopping',vclu:k==='vclu',list:k==='list'||k==='multi',grid:isGrid(),aval:it.alert==='above'||it.alert==='below',
-  obj:!!it.path,range:k==='gauge',num:numeric,act:k==='link'||k==='alloff'||k==='room'||!!(o&&o.control),
+  obj:!!it.path,range:k==='gauge',num:numeric,scene:k==='scene',act:k==='scene'||k==='link'||k==='alloff'||k==='room'||!!(o&&o.control),
   vis:!!it.vis,vval:it.vis==='above'||it.vis==='below',guard:!!(it.path&&o&&o.control)};
  $('panel').querySelectorAll('[data-f]').forEach(function(e){e.style.display=show[e.dataset.f]?'':'none'});
  options($('p-insert'),[['','— wybierz urządzenie —']].concat(all().map(function(x){return[x.path,(x.area?x.area+' · ':'')+nice(x)]})),'');
@@ -1203,7 +1262,7 @@ function change(key,value){
 }
 function number(v){return v===''?'':Number(v)}
 ['label','text','url','icon','color','shape','kind','vis','area','list','vpath','dash','alert','from','to','screen'].forEach(function(f){$('p-'+f).onchange=function(){change(f,this.value.trim())}});
-['alpha','min','max','vval','hi','lo','view','scale','port','wide','aval'].forEach(function(f){$('p-'+f).onchange=function(){change(f,number(this.value))}});
+['alpha','min','max','vval','hi','lo','view','scale','port','wide','aval','scene'].forEach(function(f){$('p-'+f).onchange=function(){change(f,number(this.value))}});
 $('p-insert').onchange=function(){
  if(!picked||!this.value)return;var t=$('p-text').value;t=(t&&!/\s$/.test(t)?t+' ':t)+'{'+this.value+'}';this.value='';
  if(t.length>200){msg('Treść jest za długa');return}
@@ -1297,6 +1356,62 @@ function fillSearch(){
 }
 $('searchbtn').onclick=function(){if(editing)return;$('q').value='';sheet('search');fillSearch()};
 $('q').oninput=fillSearch;
+// ---- sceny i harmonogram ----
+var DAYS=['Pn','Wt','Śr','Cz','Pt','So','Nd'];
+function sceneById(id){return scenes.filter(function(s){return s.id===id})[0]}
+function runScene(sc){
+ if(sc.items.some(function(x){return guard[x.path]==='confirm'})&&!confirm('Uruchomić scenę „'+sc.name+'”?'))return;
+ api('scene',JSON.stringify({action:'run',id:sc.id})).then(function(r){msg('Scena „'+sc.name+'”: '+r.done+' z '+r.all);setTimeout(refresh,400)}).catch(function(e){msg(e.message)})
+}
+function plannable(o){return o.control&&!o.hold&&guard[o.path]!=='pin'&&['switch','light','dimmer','fan'].indexOf(o.type)>=0}
+function full(o){return (o.area?o.area+' · ':'')+nice(o)}
+function change_(endpoint,data,done){
+ return api(endpoint,JSON.stringify(data)).then(function(){return refresh()}).then(function(){fillPlans();draw();if(done)msg(done)}).catch(function(e){msg(e.message)})
+}
+function fillPlans(){
+ var list=$('sc-list');list.innerHTML='';
+ scenes.forEach(function(s){
+  var r=el('div','row');r.appendChild(el('span','',s.name+' ('+s.items.length+')'));
+  var go=el('button','','▶');go.setAttribute('aria-label','Uruchom');go.onclick=function(){runScene(s)};
+  var del=el('button','','🗑');del.setAttribute('aria-label','Usuń');del.onclick=function(){if(confirm('Usunąć scenę „'+s.name+'”?'))change_('scene',{action:'delete',id:s.id},'Usunięto')};
+  r.appendChild(go);r.appendChild(del);list.appendChild(r)
+ });
+ if(!scenes.length)list.appendChild(el('small','','Nie ma jeszcze scen'));
+ list=$('pl-list');list.innerHTML='';
+ plans.forEach(function(p){
+  var sc=p.scene&&sceneById(p.scene),o=p.path&&objs[p.path],days=arr(p.days);
+  var what=p.scene?'scena '+(sc?sc.name:'(usunięta)'):(p.on?'włącz ':'wyłącz ')+(o?nice(o):p.path);
+  var r=el('div','row'+(p.enabled===false?' off':''));
+  r.appendChild(el('span','',p.time+' · '+(days.length===7?'codziennie':days.slice().sort().map(function(d){return DAYS[d-1]}).join(' '))+' · '+what));
+  var pause=el('button','',p.enabled===false?'▶':'⏸');pause.setAttribute('aria-label',p.enabled===false?'Włącz plan':'Wstrzymaj');pause.onclick=function(){change_('plan',{action:'enable',id:p.id,enabled:p.enabled===false})};
+  var del=el('button','','🗑');del.setAttribute('aria-label','Usuń');del.onclick=function(){change_('plan',{action:'delete',id:p.id},'Usunięto')};
+  r.appendChild(pause);r.appendChild(del);list.appendChild(r)
+ });
+ if(!plans.length)list.appendChild(el('small','','Nie ma jeszcze planów'));
+ var target=$('pl-target').value;
+ options($('pl-target'),scenes.map(function(s){return['s:'+s.id,'🎬 '+s.name]}).concat(all().filter(plannable).map(function(o){return['d:'+o.path,full(o)]})),target);
+ $('pl-onrow').style.display=$('pl-target').value.indexOf('s:')===0?'none':''
+}
+$('plansbtn').onclick=function(){
+ var box=$('sc-devices');box.innerHTML='';
+ all().filter(plannable).forEach(function(o){var l=el('label'),c=el('input');c.type='checkbox';c.value=o.path;l.appendChild(c);l.appendChild(el('span','',full(o)));box.appendChild(l)});
+ var days=$('pl-days');days.innerHTML='';
+ DAYS.forEach(function(name,n){var b=el('button','active',name);b.dataset.day=n+1;b.onclick=function(){b.classList.toggle('active')};days.appendChild(b)});
+ sheet('planpanel');fillPlans();$('pl-clock').textContent='';
+ api('clock','{}').then(function(r){$('pl-clock').textContent='Godzina w vCLU: '+r.time}).catch(function(){})
+};
+$('sc-save').onclick=function(){
+ var paths=Array.prototype.map.call($('sc-devices').querySelectorAll('input:checked'),function(c){return c.value}),name=$('sc-name').value.trim();
+ var old=scenes.filter(function(s){return s.name===name})[0];
+ if(old&&!confirm('Zastąpić scenę „'+name+'”?'))return;
+ change_('scene',{action:'save',id:old?old.id:undefined,name:name,paths:paths},'Zapisano scenę')
+};
+$('pl-target').onchange=function(){$('pl-onrow').style.display=this.value.indexOf('s:')===0?'none':''};
+$('pl-save').onclick=function(){
+ var t=$('pl-target').value,data={action:'save',time:$('pl-time').value,days:Array.prototype.map.call($('pl-days').querySelectorAll('.active'),function(b){return Number(b.dataset.day)})};
+ if(t.indexOf('s:')===0)data.scene=Number(t.slice(2));else{data.path=t.slice(2);data.on=$('pl-on').value==='1'}
+ change_('plan',data,'Dodano plan')
+};
 // ---- automatyczne tworzenie widoku z pokoi ----
 function autoItems(){
  var out=[],list=all(),groups={};
@@ -1336,9 +1451,11 @@ function showPhoto(){
  $('hint').textContent=isGrid()?'Edycja: + Dodaj nowe karty, przeciągnij ✥ (lub ◀ ▶), aby zmienić kolejność, ⚙ ustawienia, × usuwa.':'Edycja: + Dodaj nowe karty, przeciągnij je po zdjęciu, ⚙ ustawienia, × usuwa.';
  rescale()
 }
+function hiddenViews(){try{return JSON.parse(pref('hidden','[]'))||[]}catch(e){return []}}
+function shown(v){return hiddenViews().indexOf(v.id)<0}
 function tabs(){
  var t=$('tabs');t.innerHTML='';
- views.forEach(function(v,n){var b=el('button',n===cur?'active':'',(v.icon?v.icon+' ':'')+v.name);b.onclick=function(){show(n)};t.appendChild(b)})
+ views.forEach(function(v,n){if(!editing&&!shown(v)&&n!==cur)return;var b=el('button',n===cur?'active':'',(v.icon?v.icon+' ':'')+v.name);b.onclick=function(){show(n)};t.appendChild(b)})
 }
 function show(n){
  closeSheets();document.body.classList.remove('menu');
@@ -1359,13 +1476,14 @@ function load(){
  if(views[cur])want=views[cur].id;
  return api('layout').then(function(r){
   adopt(r);lastSaved=snapshot();
-  var n=0;views.forEach(function(v,i){if(v.id===want)n=i});
+  var n=-1;views.forEach(function(v,i){if(v.id===want&&(editing||location.hash||shown(v)))n=i});
+  if(n<0){n=0;for(var i=0;i<views.length;i++)if(shown(views[i])){n=i;break}}
   return refresh().then(function(){show(n)})
  }).catch(function(e){msg('Błąd: '+e.message)})
 }
 function refresh(){
  return api('state').then(function(r){
-  guard=r.guard||{};timers=r.timers||{};objs={};(Array.isArray(r.objects)?r.objects:[]).forEach(function(o){objs[o.path]=o});version=r.module;serverNow=r.now;draw();drawDetails();alerts();
+  guard=r.guard||{};timers=r.timers||{};scenes=arr(r.scenes);plans=arr(r.plans);locked=!!r.lock;objs={};(Array.isArray(r.objects)?r.objects:[]).forEach(function(o){objs[o.path]=o});version=r.module;serverNow=r.now;draw();drawDetails();alerts();
   if($('search').style.display==='block'&&!busy)fillSearch();
   var w=$('stale');w.hidden=!r.stale;
   if(r.stale)w.textContent='Plugin ma wersję '+r.stale+', a ta strona '+r.module+'. W vCLU: Plugins → www dash → Konfiguruj → Dalej → „Zapisz do modułu i przeładuj”.'
@@ -1396,9 +1514,15 @@ function loadExtra(){
  api('extra',JSON.stringify(want)).then(function(r){Object.keys(r).forEach(function(k){extra[k]=r[k]});draw()}).catch(function(){})
 }
 
-function setEditing(on){closeSheets();editing=on;document.body.classList.toggle('edit',on);document.body.classList.remove('menu');$('edit').textContent=on?'✔ Gotowe':'✏️ Edytuj';redraw()}
+function setEditing(on){closeSheets();editing=on;tabs();document.body.classList.toggle('edit',on);document.body.classList.remove('menu');$('edit').textContent=on?'✔ Gotowe':'✏️ Edytuj';redraw()}
 // przed edycją pobierz aktualny układ (mógł go zmienić inny ekran)
-$('edit').onclick=function(){if(editing)setEditing(false);else load().then(function(){setEditing(true)})};
+$('edit').onclick=function(){
+ if(editing){setEditing(false);editPin='';return}
+ load().then(function(){
+  if(!locked){setEditing(true);return}
+  askPin('PIN, aby edytować',function(pin){api('unlock',JSON.stringify({pin:pin})).then(function(){editPin=pin;setEditing(true)}).catch(function(e){msg(e.message)})})
+ })
+};
 $('undo').onclick=function(){
  if(!undoStack.length){msg('Nie ma czego cofnąć');return}
  var id=views[cur].id;lastSaved=undoStack.pop();adopt(JSON.parse(lastSaved));post(lastSaved);
@@ -1427,7 +1551,16 @@ function fillBadges(){
 }
 $('v-cols').onchange=function(){if(this.value)views[cur].cols=Number(this.value);else delete views[cur].cols;save();showPhoto()};
 $('v-type').onchange=function(){if(this.value)views[cur].type=this.value;else delete views[cur].type;save();show(cur);openView()};
-$('v-left').onclick=function(){if(cur<1)return;var v=views.splice(cur,1)[0];views.splice(cur-1,0,v);cur--;save();tabs()};
+function moveView(by){var to=cur+by;if(to<0||to>=views.length)return;var v=views.splice(cur,1)[0];views.splice(to,0,v);cur=to;save();tabs()}
+$('v-left').onclick=function(){moveView(-1)};
+$('v-right').onclick=function(){moveView(1)};
+$('v-dup').onclick=function(){
+ var free=freeId();if(!free){msg('Najwyżej 6 widoków');return}
+ var old=views[cur].id,copy=JSON.parse(JSON.stringify(views[cur]));copy.id=free;copy.name=(copy.name+' (kopia)').slice(0,30);
+ views.push(copy);photos[free]=photos[old]||'';
+ var saved=save();show(views.length-1);openView();
+ if(photos[free])Promise.resolve(saved).then(function(){return api('photo/'+free,photos[free],'text/plain')}).catch(function(e){msg(e.message)})
+};
 $('v-del').onclick=function(){
  if(views.length<2){msg('Musi zostać jeden widok');return}
  if(!confirm('Usunąć widok „'+views[cur].name+'”? Zdjęcia tego widoku nie da się przywrócić.'))return;
@@ -1438,6 +1571,12 @@ $('screencfg').onclick=function(){
  $('s-theme').value=theme;$('s-size').value=String(Number(pref('size',1)));$('s-kiosk').checked=pref('kiosk','')==='1';
  $('s-saver').value=pref('saver','0');$('s-saverwhat').value=pref('saverwhat','');$('s-home').value=pref('home','0');options($('s-start'),[['','ostatnio oglądany']].concat(views.map(function(v){return[v.id,v.name]})),pref('start',''));
  $('s-dim').value=pref('dim','');$('s-nfrom').value=pref('nfrom','22:00');$('s-nto').value=pref('nto','06:00');
+ $('s-rotate').value=pref('rotate','0');$('s-beep').checked=pref('beep','')==='1';$('s-lock').checked=locked;
+ var hide=$('s-views');hide.innerHTML='';
+ views.forEach(function(v){var l=el('label'),c=el('input');c.type='checkbox';c.checked=shown(v);c.dataset.view=v.id;
+  c.onchange=function(){var set=hiddenViews().filter(function(i){return i!==v.id});if(!c.checked)set.push(v.id);
+   if(views.every(function(x){return set.indexOf(x.id)>=0})){c.checked=true;msg('Jeden widok musi zostać');return}setPref('hidden',JSON.stringify(set))};
+  l.appendChild(c);l.appendChild(el('span','',v.name));hide.appendChild(l)});
  $('s-version').textContent='www dash, wersja strony: '+version;sheet('screenpanel')
 };
 $('s-theme').onchange=function(){theme=this.value;applyTheme();save();redraw()};
@@ -1459,6 +1598,14 @@ $('s-clear').onclick=function(){
  Promise.all([1,2,3,4,5].map(function(n){return saveShot(n,'')})).then(function(){msg('Usunięto')}).catch(function(e){msg('Błąd: '+e.message)})
 };
 $('s-home').onchange=function(){setPref('home',this.value)};
+$('s-rotate').onchange=function(){setPref('rotate',this.value)};
+$('s-beep').onchange=function(){setPref('beep',this.checked?'1':'');if(this.checked)beep()};
+$('s-lock').onchange=function(){
+ var box=this,on=box.checked;box.checked=locked;
+ askPin('Podaj PIN',function(pin){
+  api('lock',JSON.stringify({on:on,pin:pin})).then(function(){editPin=on?pin:'';box.checked=on;msg(on?'Edycja zablokowana PIN-em':'Blokada zdjęta');return refresh()}).catch(function(e){msg(e.message)})
+ })
+};
 ['start','dim','nfrom','nto'].forEach(function(k){$('s-'+k).onchange=function(){setPref(k,this.value);night()}});
 $('s-full').onclick=function(){var d=document.documentElement;if(document.fullscreenElement)document.exitFullscreen();else if(d.requestFullscreen)d.requestFullscreen()};
 $('s-export').onclick=function(){
@@ -1500,7 +1647,8 @@ setInterval(function(){
  if(editing)return;
  if(s&&idle>s&&!alerting)startSaver();
  var home=0,start=Number(pref('start',0));views.forEach(function(v,i){if(v.id===start)home=i});
- if(h&&idle>h&&cur!==home)show(home)
+ rotate(idle);
+ if(h&&idle>h&&cur!==home&&!Number(pref('rotate',0)))show(home)
 },1000);
 // obrazy z kamer odświeżane co 5 s
 setInterval(function(){document.querySelectorAll('.pin.image img').forEach(function(i){
@@ -1535,7 +1683,7 @@ local function post(path, handler)
     if not ours(req) then return text(403, "Odrzucone") end
     local data = JSON:decode(req.body)
     if type(data) ~= "table" then return text(400, "Złe dane") end
-    return handler(data)
+    return handler(data, req)
   end)
 end
 
@@ -1553,7 +1701,8 @@ route("/dashboard/api/state", "GET", function()
   local p = Plugin.getPlugin("@vonxavier/www-dash")
   local latest = p and p:getVersion()
   return json({ objects = list, module = VERSION, now = os.time(), stale = latest ~= VERSION and latest or nil,
-                guard = layout.guard or {}, timers = layout.timers or {} })
+                guard = layout.guard or {}, timers = layout.timers or {},
+                scenes = layout.scenes or {}, plans = layout.plans or {}, lock = layout.lock or nil })
 end)
 
 local function failed(path, what, err)
@@ -1579,8 +1728,28 @@ local function pinRefused(pin)
   if r ~= "ok" then return text(403, PIN_ERRORS[r] or "Nie można sprawdzić PIN-u (zaktualizuj plugin)") end
 end
 
+-- Blokada edycji: zmiany układu, scen i planów wymagają PIN-u w nagłówku X-Pin
+local function editRefused(req)
+  if not layout.lock then return nil end
+  return pinRefused(req.headers and req.headers["X-Pin"])
+end
+
+post("/dashboard/api/lock", function(data)
+  local refused = pinRefused(data.pin)
+  if refused then return refused end
+  layout.lock = data.on == true or nil
+  layout:save()
+  return json({ ok = true })
+end)
+
+post("/dashboard/api/unlock", function(data)
+  return pinRefused(data.pin) or json({ ok = true })
+end)
+
 -- Zabezpieczenie dotyczy urządzenia (nie karty); nałożenie i zdjęcie PIN-u wymaga PIN-u
-post("/dashboard/api/protect", function(data)
+post("/dashboard/api/protect", function(data, req)
+  local locked = editRefused(req)
+  if locked then return locked end
   if type(data.path) ~= "string" or #data.path > 200 or not ExposedObjects:get(data.path) then
     return text(400, "Złe dane")
   end
@@ -1776,6 +1945,170 @@ post("/dashboard/api/set", function(data)
   return json({ ok = true })
 end)
 
+-- Czas lokalny: datetime uwzględnia datetime.setTimezone, os.date to czas serwera (często UTC)
+local function localNow()
+  if datetime then return datetime.now() end
+  local t = os.date("*t")
+  return { year = t.year, month = t.month, day = t.day, hour = t.hour, minute = t.min,
+           weekday = (t.wday + 5) % 7 + 1 } -- 1 = poniedziałek
+end
+
+-- Sceny i plany sterują tylko zwykłymi włącznikami i światłami: nigdy zamkiem, bramą ani urządzeniem z PIN-em
+local function switchable(path, guarded)
+  local h = type(path) == "string" and ExposedObjects:get(path)
+  local d = h and describe(path, h)
+  if d and d.control and TIMED[d.type] and not d.hold and (guarded or {})[path] ~= "pin" then return h, d end
+end
+
+local function applyState(path, h, d, on, level)
+  if not on then cancelTimer(path) end
+  if on and level and d.level ~= nil then
+    if has(h.object, "setBrightness") then return pcall(h.object.setBrightness, h.object, level) end
+    return pcall(h.setValue, h, level / 100)
+  end
+  return pcall(h.setValue, h, on and 1 or 0)
+end
+
+local function runScene(scene, guarded)
+  local done = 0
+  for _, it in ipairs(scene.items or {}) do
+    local h, d = switchable(it.path, guarded)
+    if h and applyState(it.path, h, d, it.on, it.level) then done = done + 1 end
+  end
+  return done
+end
+
+local function byId(list, id)
+  for i, x in ipairs(list or {}) do
+    if x.id == id then return x, i end
+  end
+end
+
+local function copyList(list)
+  local out = {}
+  for i, x in ipairs(list or {}) do out[i] = x end
+  return out
+end
+
+local function nextId(list)
+  local id = 0
+  for _, x in ipairs(list) do id = math.max(id, x.id) end
+  return id + 1
+end
+
+local function cleanName(v)
+  if type(v) == "string" and v ~= "" and #v <= 120 then return v end
+end
+
+post("/dashboard/api/scene", function(data, req)
+  if data.action == "run" then
+    local scene = byId(layout.scenes, data.id)
+    if not scene then return text(404, "Nie ma takiej sceny") end
+    return json({ ok = true, done = runScene(scene, layout.guard), all = #scene.items })
+  end
+  local locked = editRefused(req)
+  if locked then return locked end
+  local scenes = copyList(layout.scenes)
+  if data.action == "delete" then
+    local _, i = byId(scenes, data.id)
+    if i then table.remove(scenes, i) end
+  elseif data.action == "save" then
+    local name = cleanName(data.name)
+    if not name or type(data.paths) ~= "table" then return text(400, "Podaj nazwę i urządzenia") end
+    local items = {}
+    for _, path in ipairs(data.paths) do
+      local h, d = switchable(path, layout.guard)
+      if h and #items < MAX_SCENE_ITEMS then
+        local on = (tonumber(d.value) or 0) > 0
+        items[#items + 1] = { path = path, on = on, level = on and d.level and d.level > 0 and d.level or nil }
+      end
+    end
+    if #items == 0 then return text(400, "Wybierz urządzenia") end
+    local old, i = byId(scenes, data.id)
+    if old then
+      scenes[i] = { id = old.id, name = name, items = items }
+    else
+      if #scenes >= MAX_SCENES then return text(400, "Za dużo scen") end
+      scenes[#scenes + 1] = { id = nextId(scenes), name = name, items = items }
+    end
+  else
+    return text(400, "Złe dane")
+  end
+  layout.scenes = scenes
+  layout:save()
+  return json({ ok = true })
+end)
+
+post("/dashboard/api/clock", function()
+  local now = localNow()
+  return json({ time = string.format("%02d:%02d", now.hour, now.minute) })
+end)
+
+post("/dashboard/api/plan", function(data, req)
+  local locked = editRefused(req)
+  if locked then return locked end
+  local plans = copyList(layout.plans)
+  if data.action == "delete" then
+    local _, i = byId(plans, data.id)
+    if i then table.remove(plans, i) end
+  elseif data.action == "enable" then
+    local old, i = byId(plans, data.id)
+    if not old then return text(404, "Nie ma takiego planu") end
+    plans[i] = { id = old.id, path = old.path, scene = old.scene, time = old.time, days = old.days,
+                 on = old.on, enabled = data.enabled == true }
+  elseif data.action == "save" then
+    local hh, mm = tostring(data.time):match("^(%d%d):(%d%d)$")
+    if not hh or tonumber(hh) > 23 or tonumber(mm) > 59 then return text(400, "Podaj godzinę") end
+    local days, seen = {}, {}
+    for _, day in ipairs(type(data.days) == "table" and data.days or {}) do
+      if type(day) == "number" and day >= 1 and day <= 7 and day % 1 == 0 and not seen[day] then
+        seen[day] = true
+        days[#days + 1] = day
+      end
+    end
+    if #days == 0 then return text(400, "Wybierz dni") end
+    local plan = { time = data.time, days = days, enabled = true }
+    if data.scene ~= nil then
+      if not byId(layout.scenes, data.scene) then return text(400, "Nie ma takiej sceny") end
+      plan.scene = data.scene
+    else
+      if not switchable(data.path, layout.guard) then return text(403, "Tego urządzenia nie można planować") end
+      plan.path, plan.on = data.path, data.on == true
+    end
+    if #plans >= MAX_PLANS then return text(400, "Za dużo planów") end
+    plan.id = nextId(plans)
+    plans[#plans + 1] = plan
+  else
+    return text(400, "Złe dane")
+  end
+  layout.plans = plans
+  layout:save()
+  return json({ ok = true })
+end)
+
+local ran = {}
+local function runPlans()
+  local now = localNow()
+  local time = string.format("%02d:%02d", now.hour, now.minute)
+  local key = string.format("%d-%d-%d %s", now.year, now.month, now.day, time)
+  for _, plan in ipairs(layout.plans or {}) do
+    local today = false
+    for _, day in ipairs(plan.days or {}) do today = today or day == now.weekday end
+    if plan.enabled ~= false and plan.time == time and today and ran[plan.id] ~= key then
+      ran[plan.id] = key
+      if plan.scene then
+        local scene = byId(layout.scenes, plan.scene)
+        if scene then runScene(scene, layout.guard) end
+      else
+        local h, d = switchable(plan.path, layout.guard)
+        if h then applyState(plan.path, h, d, plan.on) end
+      end
+    end
+  end
+end
+
+setInterval(function() pcall(runPlans) end, 20000)
+
 -- Historia zmian jednego obiektu (do wykresu), od najstarszej
 post("/dashboard/api/history", function(data)
   local h = type(data.path) == "string" and ExposedObjects:get(data.path)
@@ -1960,6 +2293,7 @@ local function cleanItem(it)
     from = type(it.from) == "string" and it.from:match("^%d%d:%d%d$") or nil,
     to = type(it.to) == "string" and it.to:match("^%d%d:%d%d$") or nil,
     screen = SCREENS[it.screen] and it.screen or nil,
+    scene = num(it.scene, 1, 100000),
   }
 end
 
@@ -1969,6 +2303,8 @@ route("/dashboard/api/layout", "GET,POST", function(req)
     return json({ views = t.views, theme = t.theme })
   end
   if not ours(req) then return text(403, "Odrzucone") end
+  local locked = editRefused(req)
+  if locked then return locked end
   local data = JSON:decode(req.body)
   if type(data) ~= "table" or type(data.views) ~= "table" then return text(400, "Złe dane") end
   local views, used = {}, {}
@@ -2017,6 +2353,8 @@ for i = 1, MAX_VIEWS do
   route("/dashboard/api/photo/" .. i, "GET,POST", function(req)
     if req.method == "GET" then return json({ photo = photos[i].data }) end
     if not ours(req) then return text(403, "Odrzucone") end
+    local locked = editRefused(req)
+    if locked then return locked end
     local d = req.body or ""
     if d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 200000 then return text(400, "Złe zdjęcie") end
     photos[i].data = d
@@ -2032,6 +2370,8 @@ for i = 1, MAX_SAVERS do
   route("/dashboard/api/saver/" .. i, "GET,POST", function(req)
     if req.method == "GET" then return json({ photo = savers[i].data }) end
     if not ours(req) then return text(403, "Odrzucone") end
+    local locked = editRefused(req)
+    if locked then return locked end
     local d = req.body or ""
     if d ~= "" and (d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 200000) then return text(400, "Złe zdjęcie") end
     savers[i].data = d
