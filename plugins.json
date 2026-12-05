@@ -89,8 +89,8 @@
     {
       "id": "xiaomi",
       "name": "Xiaomi",
-      "version": "0.1.0",
-      "description": "Urządzenia Xiaomi Home przez chmurę: logowanie kodem QR, lampki, gniazdka, czujniki i odkurzacze",
+      "version": "0.2.0",
+      "description": "Urządzenia Xiaomi Home: logowanie kodem QR, chmura i sterowanie lokalne, odkurzacze, lampki, czujniki, oczyszczacze, klimatyzacja, rolety i sceny",
       "author": "VonXavier",
       "path": "plugins/xiaomi",
       "tags": ["xiaomi", "mihome", "cloud", "qr"],

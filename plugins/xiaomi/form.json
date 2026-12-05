@@ -32,11 +32,23 @@
         "pl": "Odczyt stanu co",
         "en": "Read the state every"
       }
+    },
+    "local": {
+      "type": "boolean",
+      "default": false,
+      "label": {
+        "pl": "Sterowanie lokalne",
+        "en": "Local control"
+      },
+      "description": {
+        "pl": "Urządzenia Wi-Fi po sieci domowej, chmura jako zapas. Nowe, niesprawdzone na sprzęcie",
+        "en": "Wi-Fi devices over the home network, the cloud as backup. New, not tried on hardware"
+      }
     }
   },
   "devices": {
     "discover": true,
-    "max": 128,
+    "max": 256,
     "fields": {
       "id": {
         "type": "string",
@@ -85,6 +97,9 @@
         "options": [
           "switch",
           "light",
+          "cover",
+          "climate",
+          "fan",
           "number",
           "binary_sensor",
           "motion",
@@ -130,6 +145,18 @@
           "none": {
             "pl": "Nie wystawiaj",
             "en": "Don't expose"
+          },
+          "fan": {
+            "pl": "Wentylator, oczyszczacz, nawilżacz",
+            "en": "Fan, purifier, humidifier"
+          },
+          "climate": {
+            "pl": "Klimatyzacja, ogrzewanie",
+            "en": "Climate"
+          },
+          "cover": {
+            "pl": "Roleta, zasłona",
+            "en": "Blind, curtain"
           }
         },
         "label": {

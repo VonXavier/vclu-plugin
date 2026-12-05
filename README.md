@@ -18,7 +18,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | [Shelly](plugins/shelly/README.md) | Łączy Shelly Gen2 i nowsze z Grentonem po HTTP lub MQTT: przekaźnik i pomiar mocy. |
 | [Tuya](plugins/tuya/README.md) | Urządzenia Tuya i Smart Life przez chmurę, z logowaniem kodem QR jak w Home Assistant: przełączniki, światła z jasnością i kolorem, czujniki, termostaty, wentylatory, rolety i sceny. |
 | [www dash](plugins/www-dash/README.md) | Twój panel domu w przeglądarce: automatyczny widok z pokoi, karty, historia, zawartość z pluginów, tryb tabletu; za loginem i hasłem. |
-| [Xiaomi](plugins/xiaomi/README.md) | Urządzenia Xiaomi Home przez chmurę, z logowaniem kodem QR: lampki, gniazdka, czujniki i odkurzacze. |
+| [Xiaomi](plugins/xiaomi/README.md) | Urządzenia Xiaomi Home z logowaniem kodem QR, przez chmurę lub lokalnie: odkurzacze, lampki, czujniki, oczyszczacze, klimatyzacja, rolety i sceny. |
 | [Lista zakupów](plugins/zakupy/README.md) | Kilka list zakupów (np. po sklepach) na dashboardzie, z obsługą głosową i przez agentów, z powiadomieniami o nowych pozycjach w aplikacji vclu. |
 
 ## Moduły
