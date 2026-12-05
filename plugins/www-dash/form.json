@@ -1,0 +1,19 @@
+{
+  "code": true,
+  "settings": {
+    "username": {
+      "type": "string", "required": true, "default": "dom",
+      "label": { "pl": "Nazwa użytkownika", "en": "User name" },
+      "description": { "pl": "Bez dwukropka", "en": "No colon" }
+    },
+    "password": {
+      "type": "secret", "required": true,
+      "label": { "pl": "Hasło", "en": "Password" },
+      "description": { "pl": "Co najmniej 8 znaków", "en": "At least 8 characters" }
+    },
+    "port": {
+      "type": "number", "default": 8081, "min": 1024, "max": 65535,
+      "label": { "pl": "Port strony", "en": "Page port" }
+    }
+  }
+}
