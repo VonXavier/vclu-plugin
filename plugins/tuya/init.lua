@@ -504,6 +504,7 @@ function kinds.switch(devId, code)
     function obj:toggle() send(self._value ~= 1) end
     function obj:isOn() return self._value == 1 end
     function obj:set(_, v) send(v == 1 or v == true or v == "ON") end
+    function obj:setValue(v) self:set(nil, v) end -- bind(a, b) writes a value by setValue
     listen(dev, obj, code)
     return obj
 end
@@ -523,6 +524,7 @@ function kinds.number(devId, code, opts)
             if not v then return end
             commandsOf(devId, { { code = code, value = round(v * (10 ^ scale)) } })
         end
+        function obj:setValue(v) self:set(nil, v) end
     else
         readOnly(obj, "a sensor")
     end
@@ -793,6 +795,7 @@ function kinds.fan(devId, code, opts)
         if v == "ON" or v == true then self:switchOn() elseif v == "OFF" or v == false then self:switchOff()
         else self:setSpeed(v) end
     end
+    function obj:setValue(v) self:set(nil, v) end
     listen(dev, obj, code, opts.speed)
     return obj
 end
@@ -1605,7 +1608,9 @@ plugin:moduleCode(function(cfg, rows)
     }
     local seen = {}
     for i, r in ipairs(rows) do
-        if r.expose and r.expose ~= "none" then
+        local grenton = type(r.grenton) == "string" and r.grenton:match("^%s*(.-)%s*$") or ""
+        -- a row is wanted when it is exposed, or assigned to a Grenton object (or both)
+        if (r.expose and r.expose ~= "none") or grenton ~= "" then
             local id = slug(r.id)
             if id == "" or seen[id] then id = id .. "_" .. i end
             seen[id] = true
@@ -1613,7 +1618,7 @@ plugin:moduleCode(function(cfg, rows)
             local area = (r.area and r.area ~= "") and (", area = " .. q(r.area)) or ""
             local opts = decode(r.extra) or {}
             -- rows of version 0.1 have no extra: the kind comes from the type
-            if not opts.kind then
+            if not opts.kind and r.expose ~= "none" then
                 opts.kind = (r.expose == "number") and "number" or "switch"
             end
             local class = opts.class
@@ -1643,7 +1648,29 @@ plugin:moduleCode(function(cfg, rows)
             elseif r.expose == "text" then
                 o[#o + 1] = "readonly = true"
             end
-            out[#out + 1] = string.format("expose(%s, %s, { %s%s })", v, q(r.expose), table.concat(o, ", "), area)
+            if r.expose and r.expose ~= "none" then
+                out[#out + 1] = string.format("expose(%s, %s, { %s%s })", v, q(r.expose), table.concat(o, ", "), area)
+            end
+            if grenton ~= "" then
+                local kind = opts.kind
+                if kind == "scene" or kind == "climate" or kind == "enum" then
+                    out[#out + 1] = "-- " .. (tostring(r.name):gsub("%s+", " ")) .. ": the Grenton assignment is not done for "
+                        .. tostring(kind) .. " (a scene, a thermostat or a mode)"
+                else
+                    -- a reading (sensor, yes/no, online) goes one way; what can be set goes both ways,
+                    -- starting from the state of the Tuya device
+                    local readOnlyKind = kind == "binary" or kind == "online" or (kind == "number" and not opts.writable)
+                    local g = "g" .. i
+                    out[#out + 1] = string.format("local %s = _:get(%s)", g, q(grenton))
+                    if readOnlyKind then
+                        out[#out + 1] = string.format("if %s then bind(%s, %s, { oneWay = true }) else print(%s) end",
+                            g, v, g, q("tuya: no Grenton object " .. grenton))
+                    else
+                        out[#out + 1] = string.format("if %s then bind(%s, %s, { initial = %s }) else print(%s) end",
+                            g, g, v, v, q("tuya: no Grenton object " .. grenton))
+                    end
+                end
+            end
             out[#out + 1] = ""
         end
     end
