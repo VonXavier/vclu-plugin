@@ -69,7 +69,7 @@
     {
       "id": "tuya",
       "name": "Tuya",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "description": "Urządzenia Tuya i Smart Life przez chmurę: logowanie kodem QR jak w Home Assistant, przełączniki, światła z jasnością i kolorem, czujniki, termostaty, wentylatory, rolety i sceny",
       "author": "VonXavier",
       "path": "plugins/tuya",
