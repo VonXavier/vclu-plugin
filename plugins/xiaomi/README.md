@@ -11,7 +11,8 @@ Wymagania: vCLU 1.14 lub nowsze, konto Xiaomi z dodanymi urządzeniami, dostęp 
 ## Instalacja
 
 1. **Plugins → Repositories**, dodaj `https://github.com/VonXavier/vclu-plugin`, zainstaluj **Xiaomi**.
-2. **Konfiguruj → Ustawienia:** wybierz region konta (dla Polski zwykle `de`) i zapisz.
+2. **Konfiguruj → Ustawienia:** wybierz region `de`, jeśli konto jest europejskie (np. polskie), i zapisz.
+   Przy złym regionie kreator nie znajdzie urządzeń; po zmianie regionu zaloguj się ponownie.
 3. Kliknij **Zaloguj**. Zeskanuj kod w Mi Home albo otwórz link i zaloguj się.
 4. **Urządzenia → Wykryj**, popraw nazwy i pomieszczenia.
 5. **Kod → Zapisz do modułu i przeładuj**.
