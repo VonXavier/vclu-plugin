@@ -12,6 +12,9 @@
         expose(temp, "number", { path = "tuya.temp", name = "Temperatura", readonly = true,
             unit = "°C", device_class = "temperature", state_class = "measurement" })
 
+    Kinds (opts.kind): switch, number, setpoint, binary, online, enum, light (brightness, colour
+    temperature, colour), climate, fan and scene; the wizard writes the right one for each device.
+
     The protocol is the one of Tuya's device sharing SDK (tuya-device-sharing-sdk, MIT): every
     request is encrypted with AES-GCM and signed with HMAC-SHA256; changes are pushed over MQTT
     on TLS, and a poll of the whole account backs them up.
@@ -19,7 +22,7 @@
 
 local plugin = Plugin:new("tuya", {
     name = "Tuya",
-    version = "0.1.0",
+    version = "0.2.0",
     description = "Tuya / Smart Life devices through the cloud, signed in with a QR code"
 })
 -- vclu before 1.14 has neither the wizard sign-in nor MQTT to the internet
@@ -41,7 +44,26 @@ local NONCE_CHARS = "ABCDEFGHJKMNPQRSTWXYZabcdefhijkmnprstwxyz2345678"
 local HTTP_TIMEOUT = 15000
 local SPEC_PARALLEL = 4
 
-local LIGHT_CATEGORIES = { dj = true, dd = true, xdd = true, fwd = true, dc = true, tgq = true }
+local LIGHT_CATEGORIES = { dj = true, dd = true, xdd = true, fwd = true, dc = true, tgq = true, fsd = true }
+-- devices with a fan, a humidifier or a purifier: their mode is listed too
+local AIR_CATEGORIES = { fs = true, fsd = true, kj = true, jsq = true }
+
+-- what a binary sensor reports when it is on (a door contact: true)
+local ACTIVE_WORDS = { alarm = true, pir = true, presence = true, ["1"] = true, ["true"] = true, on = true }
+
+-- Binary status codes: the vclu type, the Home Assistant class and a label for the name
+local BINARY = {
+    pir = { expose = "motion", label = "ruch" },
+    presence_state = { expose = "occupancy", label = "obecność" },
+    doorcontact_state = { expose = "binary_sensor", class = "door", label = "drzwi i okna" },
+    watersensor_state = { expose = "binary_sensor", class = "moisture", label = "zalanie" },
+    smoke_sensor_state = { expose = "binary_sensor", class = "smoke", label = "dym" },
+    smoke_sensor_status = { expose = "binary_sensor", class = "smoke", label = "dym" },
+    gas_sensor_state = { expose = "binary_sensor", class = "gas", label = "gaz" },
+    gas_sensor_status = { expose = "binary_sensor", class = "gas", label = "gaz" },
+    co_state = { expose = "binary_sensor", class = "carbon_monoxide", label = "czad" },
+    co_status = { expose = "binary_sensor", class = "carbon_monoxide", label = "czad" },
+}
 
 -- Status codes read as numbers: unit and device_class for expose, a label for the name
 local SENSORS = {
@@ -49,6 +71,7 @@ local SENSORS = {
     temp_current = { unit = "°C", class = "temperature", label = "temperatura" },
     va_humidity = { unit = "%", class = "humidity", label = "wilgotność" },
     humidity_value = { unit = "%", class = "humidity", label = "wilgotność" },
+    humidity_current = { unit = "%", class = "humidity", label = "wilgotność" },
     battery_percentage = { unit = "%", class = "battery", label = "bateria" },
     cur_power = { unit = "W", class = "power", label = "moc" },
     cur_voltage = { unit = "V", class = "voltage", label = "napięcie" },
@@ -56,7 +79,7 @@ local SENSORS = {
     add_ele = { unit = "kWh", class = "energy", label = "energia" },
 }
 
-local settings = { interval = 60 }
+local settings = { interval = 60, home = "" }
 
 --------------------------------------------------------------------------------
 -- Helpers
@@ -282,14 +305,41 @@ local function call(method, path, params, body, cb, retried)
     end)
 end
 
+-- The "home" setting: names or ids separated by commas; empty is every home of the account
+local function homeFilter()
+    local want = {}
+    for part in tostring(settings.home or ""):gmatch("[^,]+") do
+        part = part:match("^%s*(.-)%s*$"):lower()
+        if part ~= "" then want[part] = true end
+    end
+    if next(want) == nil then return nil end
+    return want
+end
+
 local function fetchHomes(cb)
     call("GET", "/v1.0/m/life/users/homes", nil, nil, function(result, err)
         if type(result) ~= "table" then cb(nil, err) return end
-        local homes = {}
+        local all, homes = {}, {}
+        local want = homeFilter()
         for _, h in ipairs(result) do
-            if h.ownerId ~= nil then homes[#homes + 1] = { id = tostring(h.ownerId), name = h.name } end
+            if h.ownerId ~= nil then
+                local home = { id = tostring(h.ownerId), name = tostring(h.name or h.ownerId) }
+                all[#all + 1] = home.name
+                if not want or want[home.id] or want[home.name:lower()] then homes[#homes + 1] = home end
+            end
+        end
+        if #homes == 0 and want then
+            cb(nil, "no home matches the setting '" .. tostring(settings.home) .. "' (the account has: " .. table.concat(all, ", ") .. ")")
+            return
         end
         cb(homes)
+    end)
+end
+
+local function fetchScenes(homeId, cb)
+    call("GET", "/v1.0/m/scene/ha/home/scenes", { homeId = homeId }, nil, function(result, err)
+        if type(result) ~= "table" then cb(nil, err) return end
+        cb(result)
     end)
 end
 
@@ -304,21 +354,62 @@ end
 -- Objects for expose: get, set, onChange returning an unsubscribe
 --------------------------------------------------------------------------------
 
-local byDevice = {} -- device id -> { id, online, entities = { code -> entity } }
-local entityCache = {} -- device id .. "/" .. code -> entity
+-- device id -> { id, online, status = { code -> value }, listeners = { code -> { object } },
+-- onlineObjs = { object } }
+local byDevice = {}
+local entityCache = {} -- device id .. "/" .. code -> object
 
 local function deviceOf(id)
-    if not byDevice[id] then byDevice[id] = { id = id, online = false, entities = {} } end
+    if not byDevice[id] then
+        byDevice[id] = { id = id, online = false, status = {}, listeners = {}, onlineObjs = {} }
+    end
     return byDevice[id]
 end
 
-local commandOf -- below: sends a command and refreshes a device
+local commandsOf -- below: sends commands to a device and applies them when Tuya took them
+local triggerScene -- below
 
-local function newEntity(devId, code, opts)
+local function round(x) return math.floor(x + 0.5) end
+local function clamp(x, lo, hi) return math.max(lo, math.min(hi, x)) end
+
+local function isActive(v)
+    if v == true or v == 1 then return true end
+    return type(v) == "string" and ACTIVE_WORDS[v] == true
+end
+
+-- RGB 0-255 -> hue 0-360, saturation 0-1, value 0-1
+local function rgbToHsv(r, g, b)
+    r, g, b = r / 255, g / 255, b / 255
+    local mx, mn = math.max(r, g, b), math.min(r, g, b)
+    local d = mx - mn
+    local h = 0
+    if d > 0 then
+        if mx == r then h = ((g - b) / d) % 6
+        elseif mx == g then h = (b - r) / d + 2
+        else h = (r - g) / d + 4 end
+        h = h * 60
+    end
+    return h, (mx == 0) and 0 or d / mx, mx
+end
+
+local function hsvToRgb(h, s, v)
+    local c = v * s
+    local x = c * (1 - math.abs((h / 60) % 2 - 1))
+    local m = v - c
+    local r, g, b
+    local sector = math.floor(h / 60) % 6
+    if sector == 0 then r, g, b = c, x, 0
+    elseif sector == 1 then r, g, b = x, c, 0
+    elseif sector == 2 then r, g, b = 0, c, x
+    elseif sector == 3 then r, g, b = 0, x, c
+    elseif sector == 4 then r, g, b = x, 0, c
+    else r, g, b = c, 0, x end
+    return round((r + m) * 255), round((g + m) * 255), round((b + m) * 255)
+end
+
+local function newBase(devId)
     local dev = deviceOf(devId)
-    local scale = tonumber(opts.scale) or 0
-    local isSwitch = opts.kind == "switch"
-    local obj = { _dev = dev, _code = code, _value = nil, _cbs = {} }
+    local obj = { _dev = dev, _value = nil, _cbs = {} }
 
     function obj:get() return self._value end
     function obj:getValue() return self._value end
@@ -332,56 +423,382 @@ local function newEntity(devId, code, opts)
             end
         end
     end
+    function obj:_fire(v, old)
+        local list = {}
+        for i, cb in ipairs(self._cbs) do list[i] = cb end
+        for _, cb in ipairs(list) do
+            local ok, err = pcall(cb, v, old)
+            if not ok then plugin:log("warn", self._name .. ": onChange: " .. tostring(err)) end
+        end
+    end
     function obj:_update(v)
         if v == nil or v == self._value then return end
         local old = self._value
         self._value = v
-        for _, cb in ipairs(self._cbs) do
-            local ok, err = pcall(cb, v, old)
-            if not ok then plugin:log("warn", devId .. "/" .. code .. ": onChange: " .. tostring(err)) end
-        end
+        self:_fire(v, old)
     end
-    -- the value as Tuya reports it
-    function obj:_raw(v)
-        if isSwitch then
-            if v == true or v == 1 then self:_update(1) elseif v == false or v == 0 then self:_update(0) end
-        else
-            local n = tonumber(v)
-            if n then self:_update(n / (10 ^ scale)) end
-        end
-    end
+    return obj, dev
+end
 
-    if isSwitch then
-        local function send(on)
-            commandOf(devId, code, on, function(ok)
-                if ok then obj:_update(on and 1 or 0) end
-            end)
+-- the object is told (_refresh) when one of these status codes of its device changes
+local function listen(dev, obj, ...)
+    local codes = { ... }
+    for i = 1, select("#", ...) do
+        local code = codes[i] -- a lamp without colour passes nil for it
+        if code then
+            local list = dev.listeners[code]
+            if not list then list = {} dev.listeners[code] = list end
+            list[#list + 1] = obj
         end
-        function obj:switchOn() send(true) end
-        function obj:switchOff() send(false) end
-        function obj:toggle() send(self._value ~= 1) end
-        function obj:isOn() return self._value == 1 end
-        function obj:set(_, v) send(v == 1 or v == true or v == "ON") end
+    end
+end
+
+local function readOnly(obj, what)
+    function obj:set() plugin:log("warn", obj._name .. ": " .. what .. " is read only") end
+end
+
+local kinds = {}
+
+-- A switch or socket: 1 on, 0 off
+function kinds.switch(devId, code)
+    local obj, dev = newBase(devId)
+    function obj:_refresh()
+        local v = dev.status[code]
+        if v == true or v == 1 then self:_update(1) elseif v == false or v == 0 then self:_update(0) end
+    end
+    local function send(on) commandsOf(devId, { { code = code, value = on } }) end
+    function obj:switchOn() send(true) end
+    function obj:switchOff() send(false) end
+    function obj:toggle() send(self._value ~= 1) end
+    function obj:isOn() return self._value == 1 end
+    function obj:set(_, v) send(v == 1 or v == true or v == "ON") end
+    listen(dev, obj, code)
+    return obj
+end
+
+-- A number (temperature, power...): Tuya leaves the decimal point out, scale puts it back;
+-- "setpoint" is the same but can be set (a humidifier's target humidity)
+function kinds.number(devId, code, opts)
+    local obj, dev = newBase(devId)
+    local scale = tonumber(opts.scale) or 0
+    function obj:_refresh()
+        local n = tonumber(dev.status[code])
+        if n then self:_update(n / (10 ^ scale)) end
+    end
+    if opts.writable then
+        function obj:set(_, v)
+            v = tonumber(v)
+            if not v then return end
+            commandsOf(devId, { { code = code, value = round(v * (10 ^ scale)) } })
+        end
     else
-        function obj:set() plugin:log("warn", devId .. "/" .. code .. ": a sensor is read only") end
+        readOnly(obj, "a sensor")
+    end
+    listen(dev, obj, code)
+    return obj
+end
+
+-- A binary sensor: motion, a door, flood, smoke, gas. 1 when it reports an alarm or an open door.
+function kinds.binary(devId, code)
+    local obj, dev = newBase(devId)
+    function obj:_refresh()
+        local v = dev.status[code]
+        if v ~= nil then self:_update(isActive(v) and 1 or 0) end
+    end
+    readOnly(obj, "a sensor")
+    listen(dev, obj, code)
+    return obj
+end
+
+-- Whether the device answers Tuya's cloud: 1 online, 0 offline
+function kinds.online(devId)
+    local obj, dev = newBase(devId)
+    function obj:_refresh() self:_update(dev.online and 1 or 0) end
+    readOnly(obj, "the online state")
+    dev.onlineObjs[#dev.onlineObjs + 1] = obj
+    return obj
+end
+
+-- A mode of a fan, purifier or humidifier: text; set(0, "sleep") from a script
+function kinds.enum(devId, code, opts)
+    local obj, dev = newBase(devId)
+    local modes = type(opts.modes) == "table" and opts.modes or {}
+    function obj:_refresh()
+        local v = dev.status[code]
+        if type(v) == "string" then self:_update(v) end
+    end
+    function obj:modes() return modes end
+    function obj:set(_, v)
+        v = tostring(v)
+        local known = #modes == 0
+        for _, m in ipairs(modes) do if m == v then known = true end end
+        if not known then
+            plugin:log("warn", obj._name .. ": '" .. v .. "' is not a mode (" .. table.concat(modes, ", ") .. ")")
+            return
+        end
+        commandsOf(devId, { { code = code, value = v } })
+    end
+    function obj:setMode(v) self:set(0, v) end
+    listen(dev, obj, code)
+    return obj
+end
+
+-- A light: on and off; brightness, colour temperature and colour when the lamp has them.
+-- The value is 1/0, or with brightness a fraction 0-1 (0 off), as vclu's dimmers.
+function kinds.light(devId, code, opts)
+    local obj, dev = newBase(devId)
+    local v2 = opts.bright == "bright_value_v2"
+    local bmax = tonumber(opts.bmax) or (v2 and 1000 or 255)
+    local bmin = tonumber(opts.bmin) or (v2 and 10 or 1)
+    local cv2 = opts.color == "colour_data_v2"
+    local cmax = tonumber(opts.cmax) or (cv2 and 1000 or 255)
+    local cmin = cv2 and 10 or 1
+    local tmax = tonumber(opts.tmax) or (opts.temp == "temp_value_v2" and 1000 or 255)
+    local kmin, kmax = tonumber(opts.kmin) or 2000, tonumber(opts.kmax) or 6500
+    local mired = { lo = 1000000 / kmax, hi = 1000000 / kmin }
+    local dimmable = opts.bright ~= nil or opts.color ~= nil
+
+    local function colour()
+        local raw = opts.color and dev.status[opts.color]
+        if type(raw) == "string" then raw = decode(raw) end
+        if type(raw) ~= "table" then return nil end
+        local h, s, v = tonumber(raw.h), tonumber(raw.s), tonumber(raw.v)
+        if h and s and v then return h, s, v end
+        return nil
+    end
+    -- the colour counts for brightness when the lamp is in colour mode (or has no white)
+    local function inColour()
+        if not opts.color then return false end
+        if not opts.bright and not opts.temp then return true end
+        return dev.status[opts.mode] == "colour"
     end
 
-    dev.entities[code] = obj
+    function obj:isOn() return dev.status[code] == true end
+    function obj:getBrightness()
+        if not self:isOn() then return 0 end
+        return self._pct or 100
+    end
+    function obj:getColorTemp()
+        local raw = opts.temp and tonumber(dev.status[opts.temp])
+        if not raw then return nil end
+        local m = mired.hi - clamp(raw / tmax, 0, 1) * (mired.hi - mired.lo)
+        return round(1000000 / m)
+    end
+    function obj:getColor()
+        local h, s, v = colour()
+        if not h then return nil end
+        return hsvToRgb(h, s / cmax, v / cmax)
+    end
+    function obj:_refresh()
+        local sw = dev.status[code]
+        if sw == nil then return end
+        local pct
+        if inColour() then
+            local _, _, v = colour()
+            if v then pct = round(v / cmax * 100) end
+        elseif opts.bright then
+            local raw = tonumber(dev.status[opts.bright])
+            if raw then pct = round(raw / bmax * 100) end
+        end
+        self._pct = pct and clamp(pct, 1, 100) or nil
+        local value
+        if dimmable then value = (sw == true) and ((self._pct or 100) / 100) or 0
+        else value = (sw == true) and 1 or 0 end
+        local r, g, b = self:getColor()
+        local sig = table.concat({ tostring(value), tostring(self:getColorTemp()), tostring(r), tostring(g), tostring(b) }, "|")
+        if sig ~= self._sig then
+            local old = self._value
+            self._sig, self._value = sig, value
+            self:_fire(value, old)
+        end
+    end
+
+    local function on(list)
+        table.insert(list, 1, { code = code, value = true })
+        commandsOf(devId, list)
+    end
+    function obj:switchOn() on({}) end
+    function obj:switchOff() commandsOf(devId, { { code = code, value = false } }) end
+    function obj:toggle() if self:isOn() then self:switchOff() else self:switchOn() end end
+    function obj:setBrightness(p)
+        p = tonumber(p)
+        if not p then return end
+        if p <= 0 then self:switchOff() return end
+        p = math.min(p, 100)
+        local list = {}
+        if inColour() then
+            local h, s = colour()
+            if h then
+                list[1] = { code = opts.color, value = JSON:encode({ h = round(h), s = round(s), v = clamp(round(p / 100 * cmax), cmin, cmax) }) }
+            end
+        elseif opts.bright then
+            list[1] = { code = opts.bright, value = clamp(round(p / 100 * bmax), bmin, bmax) }
+        end
+        on(list)
+    end
+    function obj:setColorTemp(k)
+        k = tonumber(k)
+        if not k or not opts.temp then return end
+        local m = 1000000 / clamp(k, kmin, kmax)
+        local list = {}
+        if opts.mode then list[#list + 1] = { code = opts.mode, value = "white" } end
+        list[#list + 1] = { code = opts.temp, value = clamp(round((mired.hi - m) / (mired.hi - mired.lo) * tmax), 0, tmax) }
+        on(list)
+    end
+    function obj:setColor(r, g, b)
+        r, g, b = tonumber(r), tonumber(g), tonumber(b)
+        if not (r and g and b) or not opts.color then return end
+        local h, s, v = rgbToHsv(clamp(r, 0, 255), clamp(g, 0, 255), clamp(b, 0, 255))
+        local list = {}
+        if opts.mode then list[#list + 1] = { code = opts.mode, value = "colour" } end
+        list[#list + 1] = { code = opts.color, value = JSON:encode({
+            h = round(h), s = round(s * cmax), v = clamp(round(v * cmax), cmin, cmax) }) }
+        on(list)
+    end
+    -- vclu's dimmer way: a fraction 0-1
+    function obj:setValue(v)
+        v = tonumber(v)
+        if not v then return end
+        if v <= 0 then self:switchOff() elseif dimmable then self:setBrightness(v * 100) else self:switchOn() end
+    end
+    function obj:set(_, v)
+        if v == "ON" or v == true then v = 1 elseif v == "OFF" or v == false then v = 0 end
+        self:setValue(v)
+    end
+
+    listen(dev, obj, code, opts.bright, opts.temp, opts.color, opts.mode)
+    return obj
+end
+
+-- A thermostat, heater or air conditioner: getValue is the room's temperature
+function kinds.climate(devId, code, opts)
+    local obj, dev = newBase(devId)
+    local sscale = tonumber(opts.sscale) or 0
+    local cscale = tonumber(opts.cscale) or 0
+    local function number(c, scale)
+        local n = c and tonumber(dev.status[c])
+        if n then return n / (10 ^ scale) end
+        return nil
+    end
+    function obj:getTarget() return number(code, sscale) end
+    function obj:getSetpoint() return self:getTarget() end
+    function obj:getState()
+        if not opts.sw then return 1 end
+        local v = dev.status[opts.sw]
+        if v == nil then return nil end
+        return v and 1 or 0
+    end
+    function obj:getDirection() return dev.status[opts.mode] == "cold" and "cool" or "heat" end
+    function obj:getTuyaMode() return dev.status[opts.mode] end
+    function obj:_refresh()
+        local cur = number(opts.cur, cscale)
+        local sig = table.concat({ tostring(cur), tostring(self:getTarget()), tostring(self:getState()),
+            tostring(self:getDirection()) }, "|")
+        if sig == self._sig then return end
+        self._sig = sig
+        local old = self._value
+        self._value = cur
+        self:_fire(cur, old)
+    end
+    function obj:setSetpoint(v)
+        v = tonumber(v)
+        if not v then return end
+        commandsOf(devId, { { code = code, value = round(v * (10 ^ sscale)) } })
+    end
+    function obj:set(_, v) self:setSetpoint(v) end
+    function obj:switchOn() if opts.sw then commandsOf(devId, { { code = opts.sw, value = true } }) end end
+    function obj:switchOff() if opts.sw then commandsOf(devId, { { code = opts.sw, value = false } }) end end
+    function obj:setTuyaMode(m)
+        if opts.mode then commandsOf(devId, { { code = opts.mode, value = tostring(m) } }) end
+    end
+    listen(dev, obj, code, opts.cur, opts.sw, opts.mode)
+    return obj
+end
+
+-- A fan, humidifier or purifier: the value is the speed 0-100 (0 off)
+function kinds.fan(devId, code, opts)
+    local obj, dev = newBase(devId)
+    local speeds = type(opts.speeds) == "table" and opts.speeds or nil -- the names of an enum speed
+    local smax = tonumber(opts.smax) or 100
+    local smin = tonumber(opts.smin) or 1
+    local function percent()
+        local raw = opts.speed and dev.status[opts.speed]
+        if raw == nil then return nil end
+        if speeds then
+            for i, name in ipairs(speeds) do
+                if name == raw then return round(i / #speeds * 100) end
+            end
+            return nil
+        end
+        raw = tonumber(raw)
+        return raw and clamp(round(raw / smax * 100), 1, 100) or nil
+    end
+    function obj:isOn() return dev.status[code] == true end
+    function obj:getSpeed() return self:isOn() and (percent() or 100) or 0 end
+    function obj:_refresh()
+        local sw = dev.status[code]
+        if sw == nil then return end
+        self:_update(sw == true and (percent() or 100) or 0)
+    end
+    function obj:switchOn() commandsOf(devId, { { code = code, value = true } }) end
+    function obj:switchOff() commandsOf(devId, { { code = code, value = false } }) end
+    function obj:toggle() if self:isOn() then self:switchOff() else self:switchOn() end end
+    function obj:setSpeed(p)
+        p = tonumber(p)
+        if not p then return end
+        if p <= 0 then self:switchOff() return end
+        local list = { { code = code, value = true } }
+        if opts.speed then
+            if speeds then
+                list[2] = { code = opts.speed, value = speeds[clamp(math.ceil(math.min(p, 100) / 100 * #speeds), 1, #speeds)] }
+            else
+                list[2] = { code = opts.speed, value = clamp(round(math.min(p, 100) / 100 * smax), smin, smax) }
+            end
+        end
+        commandsOf(devId, list)
+    end
+    function obj:set(_, v)
+        if v == "ON" or v == true then self:switchOn() elseif v == "OFF" or v == false then self:switchOff()
+        else self:setSpeed(v) end
+    end
+    listen(dev, obj, code, opts.speed)
+    return obj
+end
+
+-- A Tuya scene (tap to run): expose(obj, "scene")
+function kinds.scene(sceneId, _, opts)
+    local obj = { _cbs = {} }
+    function obj:get() return nil end
+    function obj:onChange() return function() end end
+    function obj:execute() triggerScene(opts.home, sceneId) end
+    obj.trigger = obj.execute
     return obj
 end
 
 local function setOnline(id, online)
     local dev = byDevice[id]
-    if dev then dev.online = online end
+    if dev then
+        dev.online = online
+        for _, obj in ipairs(dev.onlineObjs) do obj:_refresh() end
+    end
 end
 
 local function applyStatus(id, list)
     local dev = byDevice[id]
     if not dev or type(list) ~= "table" then return end
+    local touched, order = {}, {}
     for _, item in ipairs(list) do
-        local e = item.code ~= nil and dev.entities[item.code]
-        if e and item.value ~= nil then e:_raw(item.value) end
+        if item.code ~= nil and item.value ~= nil then
+            dev.status[item.code] = item.value
+            for _, obj in ipairs(dev.listeners[item.code] or {}) do
+                if not touched[obj] then
+                    touched[obj] = true
+                    order[#order + 1] = obj
+                end
+            end
+        end
     end
+    for _, obj in ipairs(order) do obj:_refresh() end
 end
 
 --------------------------------------------------------------------------------
@@ -453,18 +870,31 @@ local function refreshDevice(id, delay)
     end)
 end
 
-function commandOf(devId, code, value, cb)
-    call("POST", "/v1.1/m/thing/" .. devId .. "/commands", nil,
-        { commands = { { code = code, value = value } } }, function(result, err)
-            if result == nil and err then
-                plugin:log("warn", devId .. "/" .. code .. ": " .. tostring(err))
-                cb(false)
-                return
-            end
-            cb(true)
-            -- without the push the new state is read back
-            if not (mq and mq.open) then refreshDevice(devId, 2000) end
-        end)
+-- Sends commands (code and value) to a device. What Tuya took is applied to the objects at
+-- once; without the push the state is read back after a moment.
+function commandsOf(devId, list, cb)
+    call("POST", "/v1.1/m/thing/" .. devId .. "/commands", nil, { commands = list }, function(result, err)
+        if result == nil and err then
+            local codes = {}
+            for i, c in ipairs(list) do codes[i] = tostring(c.code) end
+            plugin:log("warn", devId .. "/" .. table.concat(codes, "+") .. ": " .. tostring(err))
+            if cb then cb(false) end
+            return
+        end
+        local status = {}
+        for i, c in ipairs(list) do status[i] = { code = c.code, value = c.value } end
+        applyStatus(devId, status)
+        if cb then cb(true) end
+        if not (mq and mq.open) then refreshDevice(devId, 2000) end
+    end)
+end
+
+function triggerScene(homeId, sceneId)
+    call("POST", "/v1.0/m/scene/ha/trigger", nil, { homeId = homeId, sceneId = sceneId }, function(result, err)
+        if result == nil and err then
+            plugin:log("warn", "scene " .. tostring(sceneId) .. ": " .. tostring(err))
+        end
+    end)
 end
 
 --------------------------------------------------------------------------------
@@ -602,11 +1032,13 @@ local function ensureRunning()
     poller:start()
 end
 
---- The status code of a device as an object for expose: a switch (switch_1, switch_led, ...)
--- or a number (temperature, humidity, power...).
--- @param devId string the device id from the wizard
--- @param code string Tuya's status code
--- @param opts table|nil { scale = digits after the point Tuya leaves out (temperature 235 is 23.5: 1), kind = "switch"|"number" }
+--- A device's status code as an object for expose. The kind is in opts.kind; without it a
+-- code that starts with "switch" is a switch, a binary sensor's code is binary, any other a number.
+-- @param devId string the device id from the wizard (for a scene: the scene id, opts.home is its home)
+-- @param code string Tuya's status code ("online" for the connection state, "scene" for a scene)
+-- @param opts table|nil { kind = "switch"|"number"|"setpoint"|"binary"|"online"|"enum"|"light"|"climate"|"fan"|"scene",
+--   scale = digits after the point Tuya leaves out (temperature 235 is 23.5: 1), and the codes a
+--   light, climate or fan takes from the device (bright, temp, color, mode, cur, sw, speed...) }
 function plugin:entity(devId, code, opts)
     if type(devId) ~= "string" or devId == "" or type(code) ~= "string" or code == "" then
         error("entity(deviceId, code[, opts]): both are text", 2)
@@ -615,15 +1047,28 @@ function plugin:entity(devId, code, opts)
     local key = devId .. "/" .. code
     if not entityCache[key] then
         local kind = opts.kind
-        if kind == nil then kind = (code:match("^switch") and not SENSORS[code]) and "switch" or "number" end
-        entityCache[key] = newEntity(devId, code, { kind = kind, scale = opts.scale })
+        if kind == nil then
+            if BINARY[code] then kind = "binary"
+            elseif code:match("^switch") and not SENSORS[code] then kind = "switch"
+            else kind = "number" end
+        end
+        if kind == "setpoint" then kind, opts.writable = "number", true end
+        local make = kinds[kind]
+        if not make then error("entity: kind '" .. tostring(kind) .. "' is not known", 2) end
+        local obj = make(devId, code, opts)
+        obj._name = key
+        entityCache[key] = obj
+        local dev = byDevice[devId]
+        if dev and kind == "online" then obj:_refresh() end
     end
-    ensureRunning()
+    -- a scene needs no reading of the account
+    if opts.kind ~= "scene" then ensureRunning() end
     return entityCache[key]
 end
 
 plugin:onInit(function(cfg)
     settings.interval = math.max(15, plugin:coerceNumber(cfg.interval, 60))
+    settings.home = tostring(cfg.home or "")
 end)
 
 plugin:onCleanup(function()
@@ -735,103 +1180,243 @@ plugin:login(function(cfg, show, done)
 end)
 
 --------------------------------------------------------------------------------
--- Wizard step 2: the devices of the account
+-- Wizard step 2: the devices and scenes of the account
 --------------------------------------------------------------------------------
 
 local function isSwitchCode(code)
     return code == "switch" or code == "switch_led" or code:match("^switch_%d+$") ~= nil
         or code:match("^switch_led_%d+$") ~= nil or code:match("^switch_usb%d+$") ~= nil
+        or code == "light"
 end
 
-local function scaleOf(status)
-    local v = type(status.values) == "string" and decode(status.values) or nil
-    return type(v) == "table" and tonumber(v.scale) or 0
+-- code -> { type, values } of a device: the functions (what can be set) first, then the status
+local function specInfo(spec)
+    local info = {}
+    local function add(list, writable)
+        for _, f in ipairs(type(list) == "table" and list or {}) do
+            if type(f.code) == "string" and not info[f.code] then
+                local values = f.values
+                if type(values) == "string" then values = decode(values) end
+                info[f.code] = { type = f.type, values = type(values) == "table" and values or {}, writable = writable }
+            end
+        end
+    end
+    add(spec.functions, true)
+    add(spec.status, false)
+    return info
 end
 
 local function rowsOf(dev, spec, used)
     local rows = {}
-    local light = LIGHT_CATEGORIES[dev.category] == true
-    local switches = {}
-    for _, f in ipairs(type(spec.functions) == "table" and spec.functions or {}) do
-        if f.type == "Boolean" and type(f.code) == "string" and isSwitchCode(f.code) then
-            switches[#switches + 1] = f.code
+    local info = specInfo(spec)
+    local consumed = {}
+    local category = dev.category
+
+    local function isType(code, t) return info[code] ~= nil and info[code].type == t end
+    local function first(codes, t)
+        for _, c in ipairs(codes) do
+            if not consumed[c] and (t == nil and info[c] ~= nil or isType(c, t)) then return c end
+        end
+        return nil
+    end
+    local function scaleOf(code) return tonumber(info[code] and info[code].values.scale) or 0 end
+    local function claim(...)
+        local codes = { ... }
+        for i = 1, select("#", ...) do
+            if codes[i] then consumed[codes[i]] = true end
         end
     end
-    local function add(code, label, row)
+
+    -- opts: what the module's tuya:entity(...) gets (the "extra" column); row: the other columns
+    local function add(code, label, row, opts)
         local id = slug(dev.name or dev.id) .. (label and ("_" .. slug(label)) or "")
         local n, base = 1, id
         while used[id] do n = n + 1 id = base .. "_" .. n end
         used[id] = true
         row.id, row.device, row.code = id, dev.id, code
         row.name = tostring(dev.name or dev.id) .. (label and (" " .. label) or "")
+        row.scale = row.scale or 0
+        if opts and next(opts) then row.extra = JSON:encode(opts) end
         rows[#rows + 1] = row
     end
-    for _, code in ipairs(switches) do
-        add(code, #switches > 1 and code or nil, { expose = light and "light" or "switch", scale = 0 })
+
+    -- a thermostat, a heater, an air conditioner
+    if isType("temp_set", "Integer") and (info.temp_current or isType("switch", "Boolean") or isType("mode", "Enum")) then
+        local v = info.temp_set.values
+        local sscale = scaleOf("temp_set")
+        local opts = { kind = "climate", sscale = sscale, cscale = info.temp_current and scaleOf("temp_current") or sscale }
+        if info.temp_current then opts.cur = "temp_current" end
+        if isType("switch", "Boolean") then opts.sw = "switch" end
+        if isType("mode", "Enum") then opts.mode = "mode" end
+        if tonumber(v.min) then opts.min = tonumber(v.min) / (10 ^ sscale) end
+        if tonumber(v.max) then opts.max = tonumber(v.max) / (10 ^ sscale) end
+        add("temp_set", nil, { expose = "climate" }, opts)
+        claim("temp_set", "temp_current", opts.sw, opts.mode)
     end
-    for _, st in ipairs(type(spec.status) == "table" and spec.status or {}) do
-        local sensor = type(st.code) == "string" and SENSORS[st.code]
-        if sensor then
-            add(st.code, sensor.label, { expose = "number", scale = scaleOf(st) })
+
+    -- a light: on and off, and what the lamp has besides
+    local bright = first({ "bright_value_v2", "bright_value" }, "Integer")
+    local temp = first({ "temp_value_v2", "temp_value" }, "Integer")
+    local color = first({ "colour_data_v2", "colour_data" })
+    local lightKeys = category == "fsd" and { "light", "switch_led" } or { "switch_led", "light", "switch_1", "switch" }
+    local lightKey = first(lightKeys, "Boolean")
+    if lightKey and (LIGHT_CATEGORIES[category] or bright or temp or color) then
+        local opts
+        if bright or temp or color then
+            opts = { kind = "light" }
+            if bright then
+                opts.bright = bright
+                opts.bmin, opts.bmax = tonumber(info[bright].values.min), tonumber(info[bright].values.max)
+            end
+            if temp then opts.temp, opts.tmax = temp, tonumber(info[temp].values.max) end
+            if color then
+                opts.color = color
+                local cv = info[color].values.v
+                opts.cmax = type(cv) == "table" and tonumber(cv.max) or nil
+            end
+            if isType("work_mode", "Enum") then opts.mode = "work_mode" end
+        end
+        add(lightKey, nil, { expose = "light" }, opts)
+        claim(lightKey, bright, temp, color, opts and opts.mode)
+    end
+
+    -- a fan (also a humidifier or a purifier) with its speed
+    local fanSwitch = first({ "switch_fan", "fan_switch", "switch" }, "Boolean")
+    local speedInt = first({ "fan_speed_percent", "fan_speed" }, "Integer")
+    local speedEnum = first({ "fan_speed_enum", "fan_speed", "speed" }, "Enum")
+    if fanSwitch and (speedInt or speedEnum) then
+        local opts = { kind = "fan" }
+        if speedInt then
+            opts.speed = speedInt
+            opts.smin, opts.smax = tonumber(info[speedInt].values.min), tonumber(info[speedInt].values.max)
+        else
+            opts.speed, opts.speeds = speedEnum, info[speedEnum].values.range
+        end
+        add(fanSwitch, nil, { expose = "fan" }, opts)
+        claim(fanSwitch, opts.speed)
+    end
+
+    -- the other switches and sockets
+    local switches = {}
+    for code, e in pairs(info) do
+        if e.type == "Boolean" and e.writable and isSwitchCode(code) and not consumed[code] then
+            switches[#switches + 1] = code
         end
     end
+    table.sort(switches)
+    local lightLike = LIGHT_CATEGORIES[category] == true
+    for _, code in ipairs(switches) do
+        add(code, #switches > 1 and code or nil, { expose = lightLike and "light" or "switch" })
+    end
+
+    -- a humidifier's target humidity
+    if isType("humidity_set", "Integer") and not consumed.humidity_set then
+        add("humidity_set", "wilgotność zadana", { expose = "number", scale = scaleOf("humidity_set") }, { kind = "setpoint" })
+    end
+
+    -- sensors: yes or no, then numbers
+    for _, st in ipairs(type(spec.status) == "table" and spec.status or {}) do
+        local code = type(st.code) == "string" and st.code
+        if code and not consumed[code] then
+            local binary, sensor = BINARY[code], SENSORS[code]
+            if binary then
+                add(code, binary.label, { expose = binary.expose }, { kind = "binary", class = binary.class })
+            elseif sensor then
+                add(code, sensor.label, { expose = "number", scale = scaleOf(code) })
+            end
+        end
+    end
+
+    -- the mode of an air device (shown as text; set from a script)
+    if AIR_CATEGORIES[category] and isType("mode", "Enum") and not consumed.mode then
+        add("mode", "tryb", { expose = "text" }, { kind = "enum", modes = info.mode.values.range })
+    end
+
+    -- the connection of the device, if wanted
+    add("online", "online", { expose = "none" }, { kind = "online", class = "connectivity" })
     return rows
 end
 
 plugin:discover(function(cfg, done)
     session = loadSession()
     homes = nil
+    settings.home = tostring(cfg.home or settings.home or "")
     if not session then
         done(nil, "Najpierw zaloguj się (krok Ustawienia → Zaloguj)")
         return
     end
     fetchHomes(function(list, err)
         if not list then done(nil, tostring(err)) return end
-        local devices = {}
+        local devices, scenes = {}, {}
         local i = 0
+
+        local function finishAll(rows, used)
+            for _, s in ipairs(scenes) do
+                local id = "scena_" .. slug(s.name)
+                local n, base = 1, id
+                while used[id] do n = n + 1 id = base .. "_" .. n end
+                used[id] = true
+                rows[#rows + 1] = { id = id, device = s.id, code = "scene", name = "Scena " .. s.name, scale = 0,
+                    expose = "scene", extra = JSON:encode({ kind = "scene", home = s.home }) }
+            end
+            if #rows == 0 then
+                done(nil, "W koncie nie ma urządzeń ani scen, które wtyczka obsługuje")
+            else
+                done(rows)
+            end
+        end
+
+        local function readSpecs()
+            -- each device's functions and status ranges: a few requests at a time
+            local rows, used = {}, {}
+            local nextDev, pending = 1, 0
+            if #devices == 0 then finishAll(rows, used) return end
+            local function launch()
+                while pending < SPEC_PARALLEL and nextDev <= #devices do
+                    local dev = devices[nextDev]
+                    nextDev = nextDev + 1
+                    pending = pending + 1
+                    call("GET", "/v1.1/m/life/" .. dev.id .. "/specifications", nil, nil, function(spec, serr)
+                        pending = pending - 1
+                        if type(spec) == "table" then
+                            for _, r in ipairs(rowsOf(dev, spec, used)) do rows[#rows + 1] = r end
+                        else
+                            plugin:log("warn", tostring(dev.name) .. ": " .. tostring(serr))
+                        end
+                        if nextDev > #devices and pending == 0 then
+                            finishAll(rows, used)
+                        else
+                            launch()
+                        end
+                    end)
+                end
+            end
+            launch()
+        end
+
         local function nextHome()
             i = i + 1
-            if i > #list then
-                -- each device's functions and status ranges: a few requests at a time
-                local rows, used = {}, {}
-                local nextDev, pending = 1, 0
-                local function launch()
-                    while pending < SPEC_PARALLEL and nextDev <= #devices do
-                        local dev = devices[nextDev]
-                        nextDev = nextDev + 1
-                        pending = pending + 1
-                        call("GET", "/v1.1/m/life/" .. dev.id .. "/specifications", nil, nil, function(spec, serr)
-                            pending = pending - 1
-                            if type(spec) == "table" then
-                                for _, r in ipairs(rowsOf(dev, spec, used)) do rows[#rows + 1] = r end
-                            else
-                                plugin:log("warn", tostring(dev.name) .. ": " .. tostring(serr))
-                            end
-                            if nextDev > #devices and pending == 0 then
-                                if #rows == 0 then
-                                    done(nil, "W koncie nie ma urządzeń, które wtyczka obsługuje (przełączniki, gniazdka, światła, czujniki)")
-                                else
-                                    done(rows)
-                                end
-                            else
-                                launch()
-                            end
-                        end)
-                    end
-                end
-                if #devices == 0 then
-                    done(nil, "W koncie Smart Life nie ma urządzeń")
-                else
-                    launch()
-                end
-                return
-            end
-            fetchDevices(list[i].id, function(items, derr)
+            if i > #list then readSpecs() return end
+            local home = list[i]
+            fetchDevices(home.id, function(items, derr)
                 if not items then done(nil, tostring(derr)) return end
                 for _, item in ipairs(items) do
                     if item.id then devices[#devices + 1] = item end
                 end
-                nextHome()
+                -- scenes are a bonus: a failure here leaves them out
+                fetchScenes(home.id, function(found, serr)
+                    if found then
+                        for _, s in ipairs(found) do
+                            local sid = s.scene_id or s.id
+                            if sid and s.enabled ~= false and type(s.name) == "string" then
+                                scenes[#scenes + 1] = { id = tostring(sid), name = s.name, home = home.id }
+                            end
+                        end
+                    else
+                        plugin:log("warn", "scenes: " .. tostring(serr))
+                    end
+                    nextHome()
+                end)
             end)
         end
         nextHome()
@@ -843,6 +1428,23 @@ end)
 --------------------------------------------------------------------------------
 
 local function q(s) return string.format("%q", tostring(s)) end
+
+-- a Lua table of texts, numbers and lists, keys in order
+local function lit(v)
+    if type(v) == "string" then return q(v) end
+    if type(v) ~= "table" then return tostring(v) end
+    if #v > 0 then
+        local out = {}
+        for i, x in ipairs(v) do out[i] = lit(x) end
+        return "{ " .. table.concat(out, ", ") .. " }"
+    end
+    local keys = {}
+    for k in pairs(v) do keys[#keys + 1] = k end
+    table.sort(keys)
+    local out = {}
+    for _, k in ipairs(keys) do out[#out + 1] = k .. " = " .. lit(v[k]) end
+    return "{ " .. table.concat(out, ", ") .. " }"
+end
 
 plugin:moduleCode(function(cfg, rows)
     local out = {
@@ -858,24 +1460,39 @@ plugin:moduleCode(function(cfg, rows)
             seen[id] = true
             local v = "e" .. i
             local area = (r.area and r.area ~= "") and (", area = " .. q(r.area)) or ""
+            local opts = decode(r.extra) or {}
+            -- rows of version 0.1 have no extra: the kind comes from the type
+            if not opts.kind then
+                opts.kind = (r.expose == "number") and "number" or "switch"
+            end
+            local class = opts.class
+            local lo, hi = opts.min, opts.max
+            opts.class = nil
+            if opts.kind == "climate" then opts.min, opts.max = nil, nil end
             local scale = tonumber(r.scale) or 0
+            if (opts.kind == "number" or opts.kind == "setpoint") and scale ~= 0 then opts.scale = scale end
+
+            out[#out + 1] = string.format("local %s = tuya:entity(%s, %s, %s) -- %s",
+                v, q(r.device), q(r.code), lit(opts), (tostring(r.name):gsub("%s+", " ")))
+
+            local o = { "path = " .. q("tuya." .. id), "name = " .. q(r.name) }
             if r.expose == "number" then
                 local s = SENSORS[r.code] or {}
-                out[#out + 1] = string.format("local %s = tuya:entity(%s, %s, { kind = \"number\"%s }) -- %s",
-                    v, q(r.device), q(r.code), scale ~= 0 and (", scale = " .. scale) or "", (tostring(r.name):gsub("%s+", " ")))
-                out[#out + 1] = string.format(
-                    "expose(%s, \"number\", { path = %s, name = %s, readonly = true%s%s%s%s })",
-                    v, q("tuya." .. id), q(r.name),
-                    s.unit and (", unit = " .. q(s.unit)) or "",
-                    s.class and (", device_class = " .. q(s.class)) or "",
-                    ", state_class = " .. q(s.class == "energy" and "total_increasing" or "measurement"),
-                    area)
-            else
-                out[#out + 1] = string.format("local %s = tuya:entity(%s, %s, { kind = \"switch\" }) -- %s",
-                    v, q(r.device), q(r.code), (tostring(r.name):gsub("%s+", " ")))
-                out[#out + 1] = string.format("expose(%s, %s, { path = %s, name = %s%s })",
-                    v, q(r.expose == "light" and "light" or "switch"), q("tuya." .. id), q(r.name), area)
+                if opts.kind == "number" then o[#o + 1] = "readonly = true" end
+                if s.unit then o[#o + 1] = "unit = " .. q(s.unit) end
+                if s.class then o[#o + 1] = "device_class = " .. q(s.class) end
+                if opts.kind == "number" then
+                    o[#o + 1] = "state_class = " .. q(s.class == "energy" and "total_increasing" or "measurement")
+                end
+            elseif r.expose == "binary_sensor" and class then
+                o[#o + 1] = "device_class = " .. q(class)
+            elseif r.expose == "climate" then
+                if lo then o[#o + 1] = "min = " .. tostring(lo) end
+                if hi then o[#o + 1] = "max = " .. tostring(hi) end
+            elseif r.expose == "text" then
+                o[#o + 1] = "readonly = true"
             end
+            out[#out + 1] = string.format("expose(%s, %s, { %s%s })", v, q(r.expose), table.concat(o, ", "), area)
             out[#out + 1] = ""
         end
     end

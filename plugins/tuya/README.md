@@ -15,12 +15,23 @@ vCLU do internetu.
 | Urządzenie | Jako co |
 |---|---|
 | Gniazdka, przekaźniki, włączniki (kody `switch`, `switch_1`, `switch_2`...) | przełącznik |
-| Żarówki i taśmy LED (kod `switch_led`) | światło, tylko włącz i wyłącz |
-| Czujniki temperatury i wilgotności, bateria | liczba tylko do odczytu |
-| Pomiar mocy, napięcia, prądu i energii gniazdek | liczba tylko do odczytu |
+| Żarówki, taśmy LED i ściemniacze | światło z jasnością, temperaturą barwową (zimna i ciepła biel) i kolorem, o ile je mają |
+| Czujniki ruchu, obecności, drzwi i okien, zalania, dymu, gazu i czadu | czujnik tak/nie (ruch, obecność lub binarny) |
+| Termostaty, grzejniki, klimatyzatory | termostat: temperatura, wartość zadana, włączony lub wyłączony, tryb grzania lub chłodzenia |
+| Wentylatory i oczyszczacze powietrza z regulowaną prędkością | wentylator z prędkością 0-100% (bez regulacji prędkości: przełącznik) |
+| Nawilżacze | przełącznik, liczba z wilgotnością zadaną i tekst z trybem |
+| Czujniki temperatury i wilgotności, bateria, pomiar mocy, napięcia, prądu i energii | liczba tylko do odczytu |
+| Stan połączenia urządzenia z chmurą Tuya | czujnik tak/nie, domyślnie nie wystawiany (wybierz w kreatorze) |
+| Sceny Tuya ("tap-to-run") | scena, czyli przycisk uruchamiający scenę z aplikacji |
 
-Jasność i kolor światła, rolety, klimatyzacja, kamery i czujniki ruchu czy drzwi **nie są jeszcze obsługiwane**.
+Rolety, kamery, zamki i czujniki, których kodów wtyczka nie zna, **nie są jeszcze obsługiwane**.
 Urządzenie wielokanałowe (np. czterokrotny przekaźnik) daje osobny wiersz na każdy kanał.
+
+**Tryby** wentylatora, nawilżacza i oczyszczacza (kody `mode`) vCLU nie ma jak wystawić jako listy wyboru, więc tryb jest
+tekstem tylko do odczytu. Ustawisz go ze skryptu: `obiekt:setMode("sleep")` (lista trybów: `obiekt:modes()`).
+
+**Termostat:** z vCLU, Home Assistant i HomeKit zmieniasz temperaturę zadaną. Włączenie i wyłączenie oraz tryb
+są w skrypcie: `switchOn()`, `switchOff()`, `setTuyaMode("auto")`.
 
 ## 1. User Code
 
@@ -39,6 +50,9 @@ To kod z liter i cyfr, który tylko wskazuje Twoje konto. Samo nie daje do niego
    i wybierzesz, które pozycje wystawić. Czujniki mają ustawione miejsca po przecinku (Tuya podaje temperaturę
    235 zamiast 23,5).
 6. Krok **Kod**: **Zapisz do modułu i przeładuj**.
+
+**Kilka domów w Smart Life?** Wpisz w ustawieniach **Dom** nazwę lub id (kilka oddziel przecinkiem), a wtyczka
+będzie widzieć urządzenia i sceny tylko z tych domów. Puste pole to wszystkie domy konta.
 
 Wtyczka zapisuje tokeny sesji w sekretach i odnawia je sama. Hasła do konta Tuya nigdy nie widzi.
 
@@ -71,7 +85,15 @@ expose(lampa, "switch", { path = "tuya.lampa", name = "Lampa", area = "Salon" })
 local temp = tuya:entity("ID_URZĄDZENIA", "va_temperature", { scale = 1 })
 expose(temp, "number", { path = "tuya.temp", name = "Temperatura", readonly = true,
     unit = "°C", device_class = "temperature", state_class = "measurement" })
+
+-- żarówka z jasnością, bielą i kolorem: kody funkcji z kreatora
+local zarowka = tuya:entity("ID_URZĄDZENIA", "switch_led", { kind = "light",
+    bright = "bright_value_v2", temp = "temp_value_v2", color = "colour_data_v2", mode = "work_mode" })
+expose(zarowka, "light", { path = "tuya.zarowka", name = "Żarówka" })
 ```
 
-Obiekt przełącznika ma `switchOn()`, `switchOff()`, `toggle()`, `isOn()`, `getValue()` (1 albo 0), `isOnline()` i
-`onChange(cb)`. Identyfikator urządzenia i kod funkcji zobaczysz w kroku z urządzeniami kreatora.
+Rodzaje (`kind`): `switch`, `number`, `setpoint`, `binary`, `online`, `enum`, `light`, `climate`, `fan`, `scene`.
+Każdy obiekt ma `getValue()`, `isOnline()` i `onChange(cb)`. Przełącznik ma ponadto `switchOn()`, `switchOff()`,
+`toggle()` i `isOn()`. Światło dodaje `setBrightness(0-100)`, `setColorTemp(kelwiny)` i `setColor(r, g, b)`.
+Wentylator ma `setSpeed(0-100)`, termostat `setSetpoint(temperatura)`, a scena `execute()`.
+Identyfikatory urządzeń i kody funkcji zobaczysz w kroku z urządzeniami kreatora.
