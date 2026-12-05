@@ -16,12 +16,13 @@ vCLU do internetu.
 |---|---|
 | Gniazdka, przekaźniki, włączniki (kody `switch`, `switch_1`, `switch_2`...) | przełącznik |
 | Żarówki, taśmy LED i ściemniacze | światło z jasnością, temperaturą barwową (zimna i ciepła biel) i kolorem, o ile je mają |
-| Czujniki ruchu, obecności, drzwi i okien, zalania, dymu, gazu i czadu | czujnik tak/nie (ruch, obecność lub binarny) |
+| Czujniki ruchu, obecności, drzwi i okien, zalania, dymu, gazu, czadu i sabotażu | czujnik tak/nie (ruch, obecność lub binarny) |
 | Termostaty, grzejniki, klimatyzatory | termostat: temperatura, wartość zadana, włączony lub wyłączony, tryb grzania lub chłodzenia |
 | Wentylatory i oczyszczacze powietrza z regulowaną prędkością | wentylator z prędkością 0-100% (bez regulacji prędkości: przełącznik) |
 | Nawilżacze | przełącznik, liczba z wilgotnością zadaną i tekst z trybem |
 | Rolety, zasłony, żaluzje (kod `control`, z pozycją `percent_control`) | roleta: otwórz, zamknij, stop i pozycja 0-100% (0 zamknięta, 100 otwarta) |
 | Czujniki temperatury i wilgotności, bateria, pomiar mocy, napięcia, prądu i energii | liczba tylko do odczytu |
+| Czujniki jakości powietrza (PM2.5, PM10, CO2, CO, lotne związki organiczne, formaldehyd) i natężenia światła | liczba tylko do odczytu |
 | Stan połączenia urządzenia z chmurą Tuya | czujnik tak/nie, domyślnie nie wystawiany (wybierz w kreatorze) |
 | Sceny Tuya ("tap-to-run") | scena, czyli przycisk uruchamiający scenę z aplikacji |
 
@@ -49,8 +50,12 @@ To kod z liter i cyfr, który tylko wskazuje Twoje konto. Samo nie daje do niego
 3. Kliknij **Zaloguj**. Pojawi się kod QR.
 4. W aplikacji Smart Life: **Ja → ikona skanera** (prawy górny róg), zeskanuj kod i potwierdź. Kod QR ważny jest
    około 3 minut i wtyczka sama pokazuje nowy, a całe logowanie trwa do 5 minut.
+   Najlepiej otwórz kreator na komputerze, a kod zeskanuj telefonem. Jeśli kreator otwierasz na tym samym telefonie,
+   przeglądarka po przełączeniu do aplikacji może na chwilę stracić sieć i kreator pokaże **Failed to fetch**,
+   a w aplikacji pojawi się **This QR code has already been used**. Kliknij wtedy **Zaloguj** jeszcze raz,
+   nowy kod zadziała.
 5. Krok **Urządzenia**: kliknij **Wykryj**. Wtyczka pobierze urządzenia z konta. Poprawisz nazwy i pomieszczenia
-   i wybierzesz, które pozycje wystawić. Czujniki mają ustawione miejsca po przecinku (Tuya podaje temperaturę
+   i wybierzesz, które pozycje wystawić. Wiersze ze stanem połączenia („online”) są na końcu listy. Czujniki mają ustawione miejsca po przecinku (Tuya podaje temperaturę
    235 zamiast 23,5).
 6. Krok **Kod**: **Zapisz do modułu i przeładuj**.
 
