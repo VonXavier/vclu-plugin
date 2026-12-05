@@ -86,6 +86,58 @@
           "en": "Room"
         }
       },
+      "grenton": {
+        "type": "string",
+        "label": {
+          "pl": "Obiekt Grenton (opcjonalnie)",
+          "en": "Grenton object (optional)"
+        },
+        "description": {
+          "pl": "Ścieżka obiektu CLU, np. CLU221010939.DOU0001. Stan Tuya i obiekt Grenton będą ze sobą zsynchronizowane. Zostaw puste, jeśli nie chcesz przypisywać.",
+          "en": "Path of a CLU object, e.g. CLU221010939.DOU0001. The Tuya state and the Grenton object are kept in step. Leave empty for no assignment."
+        }
+      },
+      "gtype": {
+        "type": "enum",
+        "options": [
+          "auto",
+          "onoff",
+          "fraction",
+          "percent",
+          "percent_inv"
+        ],
+        "default": "auto",
+        "optionLabels": {
+          "auto": {
+            "pl": "Bez przeliczeń",
+            "en": "No conversion"
+          },
+          "onoff": {
+            "pl": "Wł./wył. (0 lub 1)",
+            "en": "On/off (0 or 1)"
+          },
+          "fraction": {
+            "pl": "Ściemniacz 0-1",
+            "en": "Dimmer 0-1"
+          },
+          "percent": {
+            "pl": "Procenty 0-100",
+            "en": "Percent 0-100"
+          },
+          "percent_inv": {
+            "pl": "Procenty 0-100, odwrócone",
+            "en": "Percent 0-100, inverted"
+          }
+        },
+        "label": {
+          "pl": "Typ obiektu Grenton",
+          "en": "Grenton object type"
+        },
+        "description": {
+          "pl": "Jak przeliczyć wartość światła, wentylatora lub rolety na obiekt Grenton. Bez przeliczeń: światło 0-1, wentylator i roleta 0-100.",
+          "en": "How a light, fan or cover value is converted for the Grenton object. No conversion: light 0-1, fan and cover 0-100."
+        }
+      },
       "expose": {
         "type": "enum",
         "options": [

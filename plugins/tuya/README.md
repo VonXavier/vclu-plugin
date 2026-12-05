@@ -29,6 +29,26 @@ vCLU do internetu.
 Kamery, zamki, bramy garażowe i czujniki, których kodów wtyczka nie zna, **nie są jeszcze obsługiwane**.
 Urządzenie wielokanałowe (np. czterokrotny przekaźnik) daje osobny wiersz na każdy kanał.
 
+## Przypisanie do obiektów Grenton (opcjonalnie)
+
+W kroku **Urządzenia** każdy wiersz ma pole **Obiekt Grenton (opcjonalnie)**. Wpisz ścieżkę obiektu CLU
+(np. `CLU221010939.DOU0001`), a wtyczka w kodzie modułu zsynchronizuje urządzenie Tuya z tym obiektem przez `bind`.
+Zmiana w Grentonie (Object Manager, skrypty) steruje urządzeniem Tuya, a zmiana na urządzeniu trafia do obiektu.
+Na starcie obiekt dostaje stan urządzenia Tuya.
+
+- Przełączniki, światła, wentylatory, nawilżacze (wilgotność zadana) i rolety synchronizują się w obie strony.
+- Czujniki (liczby, tak/nie) i stan online działają w jedną stronę: z Tuya do obiektu Grenton.
+- Sceny, termostaty i tryby (tekst) nie są przypisywane.
+- **Typ obiektu Grenton** (pole obok) mówi, jak przeliczyć wartość światła, wentylatora lub rolety. Domyślnie bez przeliczeń:
+  światło to ułamek 0-1, wentylator i roleta 0-100% (0 zamknięta). Do wyboru: wł./wył. (0 lub 1), ściemniacz 0-1,
+  procenty 0-100 i procenty odwrócone (np. dla rolety, która w Grentonie ma 0 otwarte). Wł./wył. dla wentylatora
+  i rolety daje po stronie Tuya pełną prędkość lub pełne otwarcie.
+- **Wystawienie (expose) jest niezależne:** wiersz może być wystawiony, przypisany do Grentona albo jedno i drugie.
+  Wybierz **Nie wystawiaj**, jeśli chcesz tylko przypisanie.
+- Gdy obiektu o takiej ścieżce nie ma, moduł zapisze to w logu (`print`) i pominie przypisanie.
+
+Na razie ścieżkę wpisujesz ręcznie. Lista rozwijana obiektów wymaga zmiany w kreatorze vCLU.
+
 **Roleta:** Tuya liczy pozycję odwrotnie (0 to otwarta), więc wtyczka ją odwraca. Gdyby Twoja roleta działała na odwrót, dopisz w module `invert = false`.
 
 **Tryby** wentylatora, nawilżacza i oczyszczacza (kody `mode`) vCLU nie ma jak wystawić jako listy wyboru, więc tryb jest
