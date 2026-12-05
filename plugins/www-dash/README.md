@@ -1,63 +1,230 @@
-# www dash (@vonxavier/www-dash) 0.4.0
+# www dash (@vonxavier/www-dash) 0.5.0
 
-Własny dashboard WWW: zdjęcie domu z obiektami albo siatka kart, stan odświeżany co 2 s.
+Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
+Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
+
+**Spis:** [Instalacja](#instalacja) · [Pierwszy panel](#pierwszy-panel) · [Obsługa](#obsługa) ·
+[Układanie](#układanie-po-swojemu) · [Pluginy](#zawartość-z-pluginów) · [Tablet](#tablet-na-ścianie) ·
+[Aktualizacja](#aktualizacja) · [Problemy](#coś-nie-działa)
+
+## Zanim zaczniesz
+
+- Działa vCLU **1.13 lub nowsze** i umiesz otworzyć jego panel, zwykle `http://IP-vclu:8080`.
+- `IP-vclu` to adres komputera z vCLU, np. `192.168.1.9`. Wszędzie niżej wpisuj swój.
+- Telefon lub tablet jest w tej samej sieci Wi-Fi (albo połączony przez VPN).
 
 ## Instalacja
-1. **Plugins → Repositories**: dodaj to repozytorium i zainstaluj **www dash**.
-2. **Konfiguruj**: nazwa użytkownika, hasło (min. 8 znaków), port (domyślnie 8081).
-3. Zapisz wygenerowany moduł.
-4. Otwórz `http://IP-vclu:8081/dashboard/www`.
 
-Jeśli masz ręczny moduł `modules/www.lua`, usuń z `modules/init.lua` linię `require("www")`.
-Układ i zdjęcie zostają.
+**Krok 1. Dodaj repozytorium** (tylko za pierwszym razem)
+
+1. W panelu vCLU kliknij po lewej **Plugins**.
+2. W ramce **Repositories** kliknij przycisk **+**.
+3. **Name**: wpisz `VonXavier`.
+4. **GitHub URL**: wklej `https://github.com/VonXavier/vclu-plugin`.
+5. Kliknij **Add**.
+
+**Krok 2. Zainstaluj**
+
+1. Na liście dostępnych pluginów znajdź **www dash** (nie widać? kliknij ikonę odświeżania ⟳).
+2. Kliknij **Install** i potwierdź.
+
+**Krok 3. Ustaw login i hasło**
+
+1. Przejdź do zainstalowanych pluginów. Na karcie **www dash** kliknij **⚙**.
+2. **Nazwa użytkownika**: np. `dom` (bez dwukropka).
+3. **Hasło**: wymyśl **nowe**, co najmniej 8 znaków. Zapamiętaj je.
+4. **Port strony**: zostaw `8081`.
+5. Kliknij **Dalej**.
+
+**Krok 4. Zapisz moduł. Tego kroku nie pomijaj!**
+
+1. Zobaczysz kod. Nie musisz go czytać ze zrozumieniem ani nic w nim zmieniać.
+2. Kliknij **„Zapisz do modułu i przeładuj”** i potwierdź.
+3. Dopiero potem kliknij **Gotowe**.
+
+> Sam przycisk **Gotowe** niczego nie zapisuje i strona nie powstanie.
+
+**Krok 5. Otwórz panel**
+
+1. W przeglądarce wpisz `http://IP-vclu:8081/dashboard/www` (np. `http://192.168.1.9:8081/dashboard/www`).
+2. Podaj nazwę i hasło z kroku 3.
+3. Na telefonie dodaj stronę do ekranu głównego (menu przeglądarki → **Dodaj do ekranu głównego**).
+
+## Pierwszy panel
+
+Pusty widok pokazuje dwa przyciski:
+
+- **✨ Utwórz automatycznie** (polecane na start): panel ułoży się sam ze wszystkich Twoich urządzeń,
+  pogrupowanych według pokoi. Potem usuniesz to, czego nie chcesz.
+- **+ Dodam sam**: zaznaczasz urządzenia z listy.
+
+Masz już panel z poprzedniej wersji? Zostaje bez zmian. Automatyczny widok dodasz tak:
+**✏️ Edytuj → Widok → ✨ Utwórz automatycznie**. Powstanie nowy widok obok Twojego.
+
+## Obsługa
+
+| Co robisz | Co się dzieje |
+|---|---|
+| Dotykasz światła lub przełącznika | włącza / wyłącza |
+| **Przytrzymujesz** kartę | otwiera szczegóły: historia, wykres, suwaki, kolor |
+| Dotykasz czujnika | otwiera szczegóły |
+| Dotykasz przełącznika bramy, zamka itp. | nic: trzeba **przytrzymać**, żeby nie otworzyć przypadkiem |
+| Dotykasz sceny lub przycisku | uruchamia |
+
+Przytrzymania wymagają obiekty, których nazwa zawiera np. BRAMA, GARA, ALARM, ZAMEK, DRZWI, FURT.
+U nich przytrzymanie od razu wykonuje polecenie (nie otwiera szczegółów).
+
+## Układanie po swojemu
+
+Kliknij **✏️ Edytuj**. Na koniec **✔ Gotowe**. Zmiany zapisują się same.
+
+| Przycisk | Do czego |
+|---|---|
+| **+ Dodaj** | urządzenia, karty dodatkowe, zawartość z pluginów |
+| **+ Widok** | nowa zakładka (najwyżej 6), np. „Piętro” |
+| **Widok** | nazwa, ikona, układ, pasek podsumowania, usunięcie zakładki |
+| **Ekran** | kolory, wielkość, tryb tabletu, kopia zapasowa |
+| **↶ Cofnij** | cofa ostatnią zmianę |
+| **Zdjęcie** | wgrywa zdjęcie lub rzut domu (tylko w układzie „zdjęcie z obiektami”) |
+| **⚙** na karcie | ustawienia tej karty |
+| **×** na karcie | usuwa kartę |
+| **◀ ▶** na karcie | przesuwa (w siatce kart) |
+
+### Dwa układy widoku
+
+- **Siatka kart**: porządne kafelki w rzędach. Najłatwiejszy.
+- **Zdjęcie z obiektami**: wgraj zdjęcie przyciskiem **Zdjęcie**, a potem w trybie edycji przeciągaj karty palcem.
+
+### Przykład: zdjęcie salonu z lampą
+
+1. **✏️ Edytuj → + Widok**, nazwa „Salon”, układ **zdjęcie z obiektami**, **Gotowe**.
+2. **Zdjęcie** → wybierz fotografię z telefonu.
+3. **+ Dodaj** → zaznacz lampę → **Dodaj zaznaczone**.
+4. Przeciągnij kartę na lampę na zdjęciu.
+5. **✔ Gotowe**.
+
+### Karty dodatkowe (**+ Dodaj → Karty dodatkowe**)
+
+| Karta | Co daje |
+|---|---|
+| Nagłówek sekcji | napis na całą szerokość, np. „Kuchnia” |
+| Lista urządzeń | kilka urządzeń w jednej karcie (zaznaczasz je w ⚙) |
+| Pokój | temperatura i wilgotność pokoju, przyciski **Zapal** i **Zgaś** |
+| Zegar i data | zegar |
+| Zgaś światła | gasi światła, które są w tym widoku |
+| Przycisk do widoku | przejście do innej zakładki |
+| Notatka | własny tekst |
+| Obraz / kamera, Strona WWW | z podanego adresu `http://...` |
+
+„Pokój” działa, gdy urządzenia w vCLU mają ustawiony obszar (`area`).
+
+### Ustawienia karty (⚙)
+
+Nazwa, ikona, kolor, przezroczystość, kształt (kafelek, koło, plakietka, sama ikona), wielkość oraz:
+
+- **Rodzaj karty**: wykres historii, wskaźnik albo suwak (zależnie od urządzenia).
+- **Czerwona / niebieska ramka**: np. czerwona, gdy temperatura powyżej 26.
+- **Pokazuj kartę**: np. tylko gdy włączone. Po wybraniu pojawia się **…patrząc na**, czyli
+  możesz pokazać kartę zależnie od **innego** urządzenia.
+- **Przenieś do widoku**, **Powiel**, **Wygląd dla wszystkich**.
+
+**Pasek podsumowania** (w **Widok**) pokazuje u góry: ile świateł świeci (dotknij, żeby zgasić wszystkie),
+średnią temperaturę, otwarte rolety i wykryty ruch w całym domu.
+
+## Zawartość z pluginów
+
+**✏️ Edytuj → + Dodaj → Z pluginów**. Widać tam tylko to, co masz zainstalowane i skonfigurowane.
+
+| Chcesz | Zrób najpierw w vCLU |
+|---|---|
+| Pogodę | zainstaluj i skonfiguruj plugin pogody **@vclu/weather** |
+| Listę zakupów | zainstaluj plugin **Lista zakupów** |
+| Kalendarz | utwórz kalendarz w vCLU |
+| Dashboard dowolnego pluginu | w jego **⚙** przejdź krok **Dashboardy** i zapisz moduł |
+| Urządzenia pluginu (Shelly, BleBox…) | nic: są w zakładce **Moje urządzenia** |
+
+### Cała strona dashboardu pluginu w karcie
+
+Przykład z Listą zakupów:
+
+1. **Plugins** → karta **Lista zakupów** → **⚙** → krok **Dashboardy**.
+2. **Kto może otworzyć**: wybierz np. **Zalogowani do panelu** albo **Z kodem PIN**.
+3. W kroku **Kod** kliknij **„Zapisz do modułu i przeładuj”**.
+4. W www dash: **+ Dodaj → Z pluginów → 🧩 Zakupy**.
+
+Karta ładuje stronę z panelu vCLU (port 8080; inny port wpiszesz w **⚙** karty). Jeśli pokazuje logowanie,
+zaloguj się w niej do panelu vCLU. Dotyczy to też dashboardów, które sam napisałeś w modułach.
+
+## Tablet na ścianie
+
+W **✏️ Edytuj → Ekran**:
+
+1. **Ukryj pasek**: zostaje sam panel, menu jest pod małym **☰** w rogu.
+2. **Wygaszacz po**: np. 5 minut (czarny ekran z zegarem).
+3. **Powrót do 1. widoku po**: np. 30 sekund.
+4. **Pełny ekran**.
+
+Te ustawienia i rozmiar kart dotyczą **tylko tego urządzenia**. Motyw jest wspólny.
+Aby urządzenie zawsze otwierało np. drugi widok, dopisz na końcu adresu `#2`.
+
+## Kopia zapasowa
+
+**Ekran → ⬇ Pobierz kopię układu** zapisuje plik na urządzeniu. **⬆ Wczytaj kopię układu** przywraca go.
+Zdjęcia nie są w kopii: zachowaj je osobno.
 
 ## Aktualizacja
-**Sama aktualizacja pluginu nie zmienia strony.** Po aktualizacji otwórz **Konfiguruj**, zapisz moduł od nowa
-i odśwież stronę. Od 0.4.0 strona sama ostrzega, gdy moduł jest starszy niż plugin.
 
-## Widoki (do 6)
-W **Edytuj**: **+ Widok** i **Widok** (nazwa, układ, kolejność, usuwanie).
-- **Zdjęcie z obiektami**: obiekty przeciągasz po zdjęciu.
-- **Siatka kart**: kolejność strzałkami ◀ ▶.
+Sama aktualizacja pluginu **nie zmienia strony**. Wykonaj po kolei wszystkie kroki:
 
-## Dodawanie
-**+ Dodaj**: pojedynczy obiekt, cały obszar naraz albo karta: zegar, tekst, przycisk do widoku,
-„zgaś światła w widoku”, obraz/kamera z adresu, strona WWW z adresu.
+1. **Plugins** → na karcie **www dash** kliknij **⬆** (Update).
+2. Na tej samej karcie kliknij **⏸** (Disable).
+3. Kliknij **▶** (Enable). Dzięki temu vCLU naprawdę wczyta nową wersję.
+4. Kliknij **⚙** → **Dalej**.
+5. Kliknij **„Zapisz do modułu i przeładuj”**.
+6. Odśwież stronę panelu.
 
-## Karty obiektów
-| Obiekt | Co pokazuje |
+**Sprawdź:** **✏️ Edytuj → Ekran**, na dole jest „wersja strony”. Ma być taka jak wersja pluginu.
+
+Nie musisz usuwać pluginu. Układ i zdjęcia zostają.
+
+## Coś nie działa?
+
+| Objaw | Co zrobić |
 |---|---|
-| przełącznik, światło, ściemniacz | wł./wył., opcjonalnie suwak jasności |
-| roleta | ▲ ■ ▼, ruch lub procent otwarcia |
-| termostat | temperatura, zadana − / + |
-| scena | uruchomienie dotknięciem |
-| czujniki | wartość, wskaźnik albo wykres historii |
+| **Handler not found** | moduł nie jest zapisany: **⚙** → **Dalej** → **„Zapisz do modułu i przeładuj”** |
+| Kreator pisze **„Bez zmian względem pliku”**, a strona jest stara | zrób kroki 2 i 3 z [Aktualizacji](#aktualizacja) (⏸, potem ▶) |
+| Strona w ogóle się nie otwiera | sprawdź adres i port `8081`, czy telefon jest w tej sieci lub VPN |
+| Ciągle pyta o hasło | hasło musi mieć min. 8 znaków; popraw w **⚙** |
+| **Brak połączenia z vCLU** | vCLU jest wyłączone, przeładowuje się albo straciłeś Wi-Fi |
+| Brak urządzeń na liście | urządzenia muszą być udostępnione w vCLU (np. `exposeRegistry()` w module) |
+| Nie da się sterować urządzeniem | jest tylko do odczytu albo wymaga PIN-u w vCLU |
+| „brak historii” | vCLU nie ma jeszcze zapisanych zmian tego urządzenia |
+| Karta dashboardu jest pusta | sprawdź, czy panel vCLU działa na porcie 8080 i czy dashboard ma przyznany dostęp |
+| Żółty pasek o wersji | wykonaj kroki z [Aktualizacji](#aktualizacja) |
 
-## Ustawienia karty (⚙)
-Nazwa, rodzaj karty, ikona, kolor, przezroczystość, kształt (kafelek, koło, plakietka, sama ikona),
-wielkość, wymaganie przytrzymania, widoczność warunkowa (gdy włączone, wyłączone, powyżej, poniżej).
-
-## Ekran
-Motyw (ciemny, jasny, czarny, granatowy), rozmiar kart, ukrycie paska (menu pod ☰), wygaszacz z zegarem,
-powrót do pierwszego widoku, pełny ekran. Adres z `#2` otwiera widok numer 2.
+Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua` linię `require("www")`.
 
 ## Bezpieczeństwo
-- Zwykłe HTTP: tylko w sieci domowej lub przez VPN, z osobnym hasłem. Nie wystawiaj portu do internetu.
-- Profile dostępu vCLU nie są stosowane.
-- Strona nie działa przez chmurę vCLU.
-- Obiekty o nazwach BRAMA, GARA, ALARM, ZAMEK, DRZWI, FURT i podobnych wymagają przytrzymania.
-- Obiekty z PIN-em lub tylko do odczytu nie dają się sterować.
-- Karta „Strona WWW” ładuje to, co podasz: dodawaj tylko zaufane adresy.
-- W Dockerze bez sieci hosta wystaw port.
+
+- To zwykłe HTTP: używaj tylko w domu lub przez VPN, z osobnym hasłem. **Nie wystawiaj portu do internetu.**
+- Kto zna hasło, steruje wszystkim, co widać. Profile dostępu vCLU nie są tu stosowane.
+- Urządzenia z PIN-em lub tylko do odczytu nie dają się sterować.
+- W kartach „Strona WWW” i „Obraz” podawaj tylko zaufane adresy.
 
 ## Ograniczenia
-- Testowane na atrapie vCLU. Termostat, sceny, suwak, historia i rolety nie były sprawdzone na żywym sprzęcie.
-- Brak lameli, mapy, mediów, pogody, kalendarza, list zadań i panelu alarmu.
-- Strona WWW z HTTPS lub blokadą ramek może się nie wyświetlić.
+
+- Testowane na atrapie vCLU, nie na żywym sprzęcie. Pogoda, kalendarz, dashboardy pluginów w karcie,
+  kolor, rolety i termostat mogą wymagać poprawek.
+- Strona nie działa przez chmurę vCLU ani w aplikacji vclu.
+- Brak mapy, odtwarzaczy muzyki i panelu alarmu.
 - Zmiana portu może wymagać restartu vCLU.
 
 ## Zmiany
-- 0.4.0: siatka kart, wskaźnik, wykres, suwak, termostat, sceny, karty dodatkowe, ikony, motywy, widoczność warunkowa, tryb tabletu, ostrzeżenie o starym module.
-- 0.3.0: nazwa, kolor, przezroczystość i kształt kafelka; mniejsze kafelki na telefonie.
+
+- 0.5.0: automatyczne tworzenie z pokoi, szczegóły urządzenia z historią, wyszukiwarka dodawania, zawartość
+  z pluginów, karty (nagłówek, lista, pokój, pogoda, kalendarz, zakupy, dashboard), pasek podsumowania,
+  progi kolorów, cofanie, powielanie, przenoszenie, kopia zapasowa, zamek, wentylator, przycisk, liczba, kolor.
+- 0.4.0: siatka kart, wskaźnik, wykres, motywy, widoczność warunkowa, tryb tabletu.
+- 0.3.0: nazwa, kolor, przezroczystość i kształt kafelka.
 - 0.2.0: widoki i rolety.
 - 0.1.0: pierwsza wersja.
