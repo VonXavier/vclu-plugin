@@ -14,6 +14,11 @@
     "port": {
       "type": "number", "default": 8081, "min": 1024, "max": 65535,
       "label": { "pl": "Port strony", "en": "Page port" }
+    },
+    "address": {
+      "type": "string",
+      "label": { "pl": "Adres vCLU (zwykle zostaw puste)", "en": "vCLU address (usually leave empty)" },
+      "description": { "pl": "Wykrywany sam. Wpisz, np. 192.168.1.10, gdy kafelek otwiera zły adres", "en": "Detected by itself. Fill in, e.g. 192.168.1.10, if the tile opens a wrong address" }
     }
   }
 }

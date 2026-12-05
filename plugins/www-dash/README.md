@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.5.0
+# www dash (@vonxavier/www-dash) 0.6.0
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -34,7 +34,10 @@ Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
 2. **Nazwa użytkownika**: np. `dom` (bez dwukropka).
 3. **Hasło**: wymyśl **nowe**, co najmniej 8 znaków. Zapamiętaj je.
 4. **Port strony**: zostaw `8081`.
-5. Kliknij **Dalej**.
+5. **Adres vCLU**: zostaw puste, vCLU wykryje swój adres sam.
+6. Kliknij **Dalej**.
+7. Krok **Dashboardy**: tu decydujesz, kto widzi kafelek **www dash** na liście Dashboardów.
+   Na początek wybierz **Zalogowani do panelu** i kliknij **Dalej**.
 
 **Krok 4. Zapisz moduł. Tego kroku nie pomijaj!**
 
@@ -49,6 +52,15 @@ Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
 1. W przeglądarce wpisz `http://IP-vclu:8081/dashboard/www` (np. `http://192.168.1.9:8081/dashboard/www`).
 2. Podaj nazwę i hasło z kroku 3.
 3. Na telefonie dodaj stronę do ekranu głównego (menu przeglądarki → **Dodaj do ekranu głównego**).
+
+**Krok 6 (wygodny skrót). Otwieranie z listy Dashboardów**
+
+1. W panelu vCLU kliknij po lewej **Dashboards** i otwórz **www dash**.
+2. Dotknij kafelka **Otwórz panel**. Strona otworzy się w nowej karcie i zapyta o hasło z kroku 3.
+
+Nie trzeba pamiętać adresu. Kafelek działa tylko w domu (lub przez VPN), nie przez chmurę.
+Otwiera zły adres (np. łączysz się przez VPN)? Wpisz właściwy w **⚙ → Adres vCLU**, potem
+**Dalej → Dalej → „Zapisz do modułu i przeładuj”**.
 
 ## Pierwszy panel
 
@@ -179,7 +191,7 @@ Sama aktualizacja pluginu **nie zmienia strony**. Wykonaj po kolei wszystkie kro
 1. **Plugins** → na karcie **www dash** kliknij **⬆** (Update).
 2. Na tej samej karcie kliknij **⏸** (Disable).
 3. Kliknij **▶** (Enable). Dzięki temu vCLU naprawdę wczyta nową wersję.
-4. Kliknij **⚙** → **Dalej**.
+4. Kliknij **⚙** → **Dalej** (w kroku **Dashboardy** jeszcze raz **Dalej**).
 5. Kliknij **„Zapisz do modułu i przeładuj”**.
 6. Odśwież stronę panelu.
 
@@ -191,6 +203,7 @@ Nie musisz usuwać pluginu. Układ i zdjęcia zostają.
 
 | Objaw | Co zrobić |
 |---|---|
+| Kafelek pokazuje „brak adresu” | zapisz moduł (krok 4) albo wpisz **Adres vCLU** w **⚙** |
 | **Handler not found** | moduł nie jest zapisany: **⚙** → **Dalej** → **„Zapisz do modułu i przeładuj”** |
 | Kreator pisze **„Bez zmian względem pliku”**, a strona jest stara | zrób kroki 2 i 3 z [Aktualizacji](#aktualizacja) (⏸, potem ▶) |
 | Strona w ogóle się nie otwiera | sprawdź adres i port `8081`, czy telefon jest w tej sieci lub VPN |
@@ -221,6 +234,7 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
+- 0.6.0: kafelek „Otwórz panel” na liście Dashboardów vCLU, adres wykrywany sam.
 - 0.5.0: automatyczne tworzenie z pokoi, szczegóły urządzenia z historią, wyszukiwarka dodawania, zawartość
   z pluginów, karty (nagłówek, lista, pokój, pogoda, kalendarz, zakupy, dashboard), pasek podsumowania,
   progi kolorów, cofanie, powielanie, przenoszenie, kopia zapasowa, zamek, wentylator, przycisk, liczba, kolor.
