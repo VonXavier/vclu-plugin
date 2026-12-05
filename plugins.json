@@ -67,6 +67,16 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "tuya",
+      "name": "Tuya",
+      "version": "0.1.0",
+      "description": "Urządzenia Tuya i Smart Life przez chmurę: logowanie kodem QR jak w Home Assistant, przełączniki, światła i czujniki",
+      "author": "VonXavier",
+      "path": "plugins/tuya",
+      "tags": ["tuya", "smart-life", "cloud", "qr"],
+      "requires": { "vclu": ">=1.14.0" }
+    },
+    {
       "id": "www-dash",
       "name": "www dash",
       "version": "0.4.0",

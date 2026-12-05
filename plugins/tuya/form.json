@@ -1,0 +1,65 @@
+{
+  "code": true,
+  "settings": {
+    "userCode": {
+      "type": "string", "required": true,
+      "label": { "pl": "User Code z aplikacji Smart Life", "en": "User Code from the Smart Life app" },
+      "description": {
+        "pl": "Smart Life lub Tuya Smart: Ja → ustawienia → Konto i bezpieczeństwo → User Code. Zapisz ustawienia i kliknij Zaloguj",
+        "en": "Smart Life or Tuya Smart: Me → settings → Account and Security → User Code. Save the settings, then click Sign in"
+      }
+    },
+    "interval": {
+      "type": "number", "default": 60, "min": 15, "max": 600, "unit": "s",
+      "label": { "pl": "Pełny odczyt stanu co", "en": "Read the whole state every" },
+      "description": {
+        "pl": "Zmiany przychodzą od razu przez MQTT; odczyt jest zabezpieczeniem",
+        "en": "Changes arrive at once over MQTT; this read is the backup"
+      }
+    }
+  },
+  "devices": {
+    "discover": true,
+    "max": 128,
+    "fields": {
+      "id": {
+        "type": "string", "required": true, "readonly": true,
+        "label": { "pl": "Id", "en": "Id" }
+      },
+      "device": {
+        "type": "string", "required": true, "readonly": true,
+        "label": { "pl": "Urządzenie Tuya", "en": "Tuya device" }
+      },
+      "code": {
+        "type": "string", "required": true, "readonly": true,
+        "label": { "pl": "Kod funkcji", "en": "Function code" }
+      },
+      "name": {
+        "type": "string", "required": true,
+        "label": { "pl": "Nazwa", "en": "Name" }
+      },
+      "area": {
+        "type": "string",
+        "label": { "pl": "Pomieszczenie", "en": "Room" }
+      },
+      "expose": {
+        "type": "enum", "options": ["switch", "light", "number", "none"], "default": "switch",
+        "optionLabels": {
+          "switch": { "pl": "Przełącznik", "en": "Switch" },
+          "light": { "pl": "Światło", "en": "Light" },
+          "number": { "pl": "Czujnik (liczba)", "en": "Sensor (number)" },
+          "none": { "pl": "Nie wystawiaj", "en": "Don't expose" }
+        },
+        "label": { "pl": "Wystaw jako", "en": "Expose as" }
+      },
+      "scale": {
+        "type": "number", "default": 0, "min": 0, "max": 6, "step": 1,
+        "label": { "pl": "Miejsca po przecinku", "en": "Decimal places" },
+        "description": {
+          "pl": "Tuya podaje temperaturę 235 zamiast 23,5: wpisz 1. Wypełnia się samo",
+          "en": "Tuya reports 235 for 23.5: enter 1. Filled in by itself"
+        }
+      }
+    }
+  }
+}
