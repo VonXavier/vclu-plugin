@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Login i hasło zostają w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.5.0"
+local VERSION = "0.6.0"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -27,6 +27,26 @@ local function base64(s)
 end
 
 local username = "dom"
+local port, address = 8081, nil
+
+-- Adres IP albo nazwa komputera, bez http:// i portu
+local function host(v)
+  v = tostring(v or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("^https?://", ""):gsub("[:/].*$", "")
+  if #v > 0 and #v <= 100 and v:match("^[%w%.%-]+$") and v ~= "0.0.0.0" then return v end
+end
+
+-- Kafelek na liście Dashboardów vCLU, otwierający stronę www dash
+local function buildDashboard()
+  if type(plugin.dashboard) ~= "function" then return end
+  local ip = address or host(plugin:kvGet("ip"))
+  local d = plugin:dashboard("panel"):icon("house"):auth("session"):section("www dash", "house")
+  if ip then
+    d:link("open", "Otwórz panel", "box-arrow-up-right", "http://" .. ip .. ":" .. port .. "/dashboard/www")
+  else
+    d:status("open", "Zapisz moduł w Konfiguruj", "info-circle", function() return "brak adresu" end)
+  end
+  d:build()
+end
 
 local function problem()
   local pass = plugin:secret("password")
@@ -36,9 +56,22 @@ end
 
 plugin:onInit(function(cfg)
   username = tostring((cfg and cfg.username) or "dom")
+  address = host(cfg and cfg.address)
+  port = math.floor(tonumber(cfg and cfg.port) or 8081)
+  if port < 1024 or port > 65535 then port = 8081 end
+  local ok, err = pcall(buildDashboard)
+  if not ok then plugin:log("warn", "Nie dodano do listy Dashboardów: " .. tostring(err)) end
   local why = problem()
   if why then plugin:log("warn", "Strona jest zablokowana: " .. why) end
 end)
+
+--- Moduł podaje adres wykryty przez vCLU; adres wpisany w ustawieniach ma pierwszeństwo
+function plugin:setAddress(ip)
+  ip = host(ip)
+  if not ip or ip == plugin:kvGet("ip") then return end
+  plugin:kvSet("ip", ip)
+  if not address then buildDashboard() end
+end
 
 --- Wersja pluginu; moduł porównuje ją ze swoją
 function plugin:getVersion()
@@ -1420,6 +1453,13 @@ for i = 1, MAX_VIEWS do
     photos[i]:save()
     return json({ ok = true })
   end)
+end
+
+-- Kafelek na liście Dashboardów: adres vCLU wykryty automatycznie
+local own = Plugin.getPlugin("@vonxavier/www-dash")
+if own then
+  local ok, err = pcall(function() own:setAddress(__vclu_ip) end)
+  if not ok then Logger:getShared():warn("[WWW] adres dla listy Dashboardów: " .. tostring(err)) end
 end
 
 Logger:getShared():info("[WWW] Dashboard " .. VERSION .. ": port " .. PORT .. " /dashboard/www")
