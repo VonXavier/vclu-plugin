@@ -20,12 +20,15 @@ vCLU do internetu.
 | Termostaty, grzejniki, klimatyzatory | termostat: temperatura, wartość zadana, włączony lub wyłączony, tryb grzania lub chłodzenia |
 | Wentylatory i oczyszczacze powietrza z regulowaną prędkością | wentylator z prędkością 0-100% (bez regulacji prędkości: przełącznik) |
 | Nawilżacze | przełącznik, liczba z wilgotnością zadaną i tekst z trybem |
+| Rolety, zasłony, żaluzje (kod `control`, z pozycją `percent_control`) | roleta: otwórz, zamknij, stop i pozycja 0-100% (0 zamknięta, 100 otwarta) |
 | Czujniki temperatury i wilgotności, bateria, pomiar mocy, napięcia, prądu i energii | liczba tylko do odczytu |
 | Stan połączenia urządzenia z chmurą Tuya | czujnik tak/nie, domyślnie nie wystawiany (wybierz w kreatorze) |
 | Sceny Tuya ("tap-to-run") | scena, czyli przycisk uruchamiający scenę z aplikacji |
 
-Rolety, kamery, zamki i czujniki, których kodów wtyczka nie zna, **nie są jeszcze obsługiwane**.
+Kamery, zamki, bramy garażowe i czujniki, których kodów wtyczka nie zna, **nie są jeszcze obsługiwane**.
 Urządzenie wielokanałowe (np. czterokrotny przekaźnik) daje osobny wiersz na każdy kanał.
+
+**Roleta:** Tuya liczy pozycję odwrotnie (0 to otwarta), więc wtyczka ją odwraca. Gdyby Twoja roleta działała na odwrót, dopisz w module `invert = false`.
 
 **Tryby** wentylatora, nawilżacza i oczyszczacza (kody `mode`) vCLU nie ma jak wystawić jako listy wyboru, więc tryb jest
 tekstem tylko do odczytu. Ustawisz go ze skryptu: `obiekt:setMode("sleep")` (lista trybów: `obiekt:modes()`).
@@ -92,8 +95,8 @@ local zarowka = tuya:entity("ID_URZĄDZENIA", "switch_led", { kind = "light",
 expose(zarowka, "light", { path = "tuya.zarowka", name = "Żarówka" })
 ```
 
-Rodzaje (`kind`): `switch`, `number`, `setpoint`, `binary`, `online`, `enum`, `light`, `climate`, `fan`, `scene`.
+Rodzaje (`kind`): `switch`, `number`, `setpoint`, `binary`, `online`, `enum`, `light`, `climate`, `fan`, `cover`, `scene`.
 Każdy obiekt ma `getValue()`, `isOnline()` i `onChange(cb)`. Przełącznik ma ponadto `switchOn()`, `switchOff()`,
 `toggle()` i `isOn()`. Światło dodaje `setBrightness(0-100)`, `setColorTemp(kelwiny)` i `setColor(r, g, b)`.
-Wentylator ma `setSpeed(0-100)`, termostat `setSetpoint(temperatura)`, a scena `execute()`.
+Roleta ma `open()`, `close()`, `stop()` i `setPosition(0-100)`. Wentylator ma `setSpeed(0-100)`, termostat `setSetpoint(temperatura)`, a scena `execute()`.
 Identyfikatory urządzeń i kody funkcji zobaczysz w kroku z urządzeniami kreatora.
