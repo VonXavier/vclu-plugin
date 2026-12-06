@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.12.0
+# www dash (@vonxavier/www-dash) 0.13.0
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -384,6 +384,7 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
+- 0.13.0: wykres z Grafany przy dowolnym obiekcie liczbowym: w ustawieniach karty (⚙) zaznacz „Wykres z Historii (Grafana) na karcie” (wymaga pluginu Historia), a w szczegółach urządzenia przycisk „📈 Wykres z Grafany tutaj” podmienia wbudowany wykres. Kliknięcie poza otwartym panelem ustawień zamyka go, a zmiany zostają zapisane.
 - 0.12.0: wykresy na lata przeniesione do osobnego pluginu Historia (www dash tylko je pokazuje: przycisk
   Historia w szczegółach, karta Status Historii). Z ustawień zniknęły pola InfluxDB.
 - 0.11.0: przeciąganie palcem między widokami, okrągły znaczek menu, automatyczny widok z kartą na pomieszczenie, eksport pomiarów do InfluxDB (plugin InfluxDB Metrics), karta Wykres Grafany, karta Status InfluxDB.
