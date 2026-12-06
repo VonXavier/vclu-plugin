@@ -1,0 +1,19 @@
+{
+  "id": "obecnosc",
+  "name": "Obecność domowników",
+  "version": "0.1.0",
+  "description": "Kto jest w domu: czujnik dla każdego domownika i „ktoś w domu” z aplikacji vclu, sygnały dla Grentona; z kreatorem",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.13.0"
+  },
+  "permissions": {},
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "docs": [
+    { "title": "README", "file": "README.md" }
+  ],
+  "tags": ["presence", "obecnosc", "app"]
+}

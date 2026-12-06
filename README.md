@@ -17,6 +17,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | [IFTTT](plugins/ifttt/README.md) | Wysyła zdarzenia do IFTTT i przyjmuje z niego polecenia, bez otwierania portów. |
 | [Historia](plugins/historia/README.md) | Wykresy z miesięcy i lat: wysyła pomiary do InfluxDB 1.x lub 2.x, a Grafana je rysuje. Skrypt instalacyjny stawia Grafanę (i bazę, jeśli jej nie masz) jedną komendą. |
 | [InPost Paczki](plugins/inpost/README.md) | Znajduje numery paczek w Gmailu i daje Grentonowi sygnał: nowa, do odbioru, odebrana. |
+| [Obecność domowników](plugins/obecnosc/README.md) | Pokazuje, kto jest w domu, z aplikacji vclu: czujnik dla każdego domownika, „ktoś w domu” i sygnały dla Grentona. |
 | [Shelly](plugins/shelly/README.md) | Łączy Shelly Gen2 i nowsze z Grentonem po HTTP lub MQTT: przekaźnik i pomiar mocy. |
 | [Tuya](plugins/tuya/README.md) | Urządzenia Tuya i Smart Life przez chmurę, z logowaniem kodem QR jak w Home Assistant: przełączniki, światła z jasnością i kolorem, czujniki, termostaty, wentylatory, rolety i sceny. |
 | [www dash](plugins/www-dash/README.md) | Twój panel domu w przeglądarce: automatyczny widok z pokoi, mozaika pomieszczeń ze zdjęciami, dom na planie ze strefami pokoi, karty, historia, zawartość z pluginów, tryb tabletu, przeciąganie palcem między widokami, wykresy z pluginu Historia; opcjonalnie za loginem i hasłem lub PIN-em. |

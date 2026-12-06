@@ -1,0 +1,25 @@
+{
+  "code": true,
+  "settings": {
+    "outAnyone": {
+      "type": "object",
+      "label": { "pl": "Wyjście DOUT: ktoś jest w domu (stan)", "en": "DOUT output: someone is home (state)" },
+      "description": { "pl": "Ścieżka z Debug → Registry, np. CLU123456789.DOU0123. Zapis z -> też działa. Puste = nie używaj", "en": "Path from Debug → Registry, e.g. CLU123456789.DOU0123. The -> form works too. Empty = unused" }
+    },
+    "outFirstHome": {
+      "type": "object",
+      "label": { "pl": "Wyjście DOUT: pierwsza osoba wraca (impuls)", "en": "DOUT output: first person arrives (pulse)" },
+      "description": { "pl": "Impuls, gdy dom był pusty i ktoś wszedł. Puste = nie używaj", "en": "A pulse when the house was empty and someone came. Empty = unused" }
+    },
+    "outLastLeft": {
+      "type": "object",
+      "label": { "pl": "Wyjście DOUT: ostatnia osoba wychodzi (impuls)", "en": "DOUT output: last person leaves (pulse)" },
+      "description": { "pl": "Impuls, gdy z domu wyszedł ostatni domownik, np. do uzbrojenia alarmu. Puste = nie używaj", "en": "A pulse when the last person left, e.g. to arm the alarm. Empty = unused" }
+    },
+    "notify": {
+      "type": "boolean", "default": false,
+      "label": { "pl": "Powiadamiaj w aplikacji vclu o przyjściu i wyjściu", "en": "Notify in the vclu app on arrival and leaving" },
+      "description": { "pl": "Do wszystkich domowników, przez chmurę vclu", "en": "To all members, through vclu cloud" }
+    }
+  }
+}
