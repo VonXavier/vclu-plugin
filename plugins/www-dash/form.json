@@ -2,28 +2,142 @@
   "code": true,
   "settings": {
     "username": {
-      "type": "string", "required": true, "default": "dom",
-      "label": { "pl": "Nazwa użytkownika", "en": "User name" },
-      "description": { "pl": "Bez dwukropka", "en": "No colon" }
+      "type": "string",
+      "required": true,
+      "default": "dom",
+      "label": {
+        "pl": "Nazwa użytkownika",
+        "en": "User name"
+      },
+      "description": {
+        "pl": "Bez dwukropka",
+        "en": "No colon"
+      }
     },
     "password": {
-      "type": "secret", "required": true,
-      "label": { "pl": "Hasło", "en": "Password" },
-      "description": { "pl": "Co najmniej 8 znaków", "en": "At least 8 characters" }
+      "type": "secret",
+      "required": true,
+      "label": {
+        "pl": "Hasło",
+        "en": "Password"
+      },
+      "description": {
+        "pl": "Co najmniej 8 znaków",
+        "en": "At least 8 characters"
+      }
     },
     "pin": {
       "type": "secret",
-      "label": { "pl": "Kod PIN (opcjonalnie)", "en": "PIN code (optional)" },
-      "description": { "pl": "4–8 cyfr, dla wybranych urządzeń", "en": "4-8 digits, for chosen devices" }
+      "label": {
+        "pl": "Kod PIN (opcjonalnie)",
+        "en": "PIN code (optional)"
+      },
+      "description": {
+        "pl": "4–8 cyfr, dla wybranych urządzeń",
+        "en": "4-8 digits, for chosen devices"
+      }
     },
     "port": {
-      "type": "number", "default": 8081, "min": 1024, "max": 65535,
-      "label": { "pl": "Port strony", "en": "Page port" }
+      "type": "number",
+      "default": 8081,
+      "min": 1024,
+      "max": 65535,
+      "label": {
+        "pl": "Port strony",
+        "en": "Page port"
+      }
     },
     "address": {
       "type": "string",
-      "label": { "pl": "Adres vCLU (zwykle zostaw puste)", "en": "vCLU address (usually leave empty)" },
-      "description": { "pl": "Wykrywany sam. Wpisz, np. 192.168.1.10, gdy kafelek otwiera zły adres", "en": "Detected by itself. Fill in, e.g. 192.168.1.10, if the tile opens a wrong address" }
+      "label": {
+        "pl": "Adres vCLU (zwykle zostaw puste)",
+        "en": "vCLU address (usually leave empty)"
+      },
+      "description": {
+        "pl": "Wykrywany sam. Wpisz, np. 192.168.1.10, gdy kafelek otwiera zły adres",
+        "en": "Detected by itself. Fill in, e.g. 192.168.1.10, if the tile opens a wrong address"
+      }
+    },
+    "grafana": {
+      "type": "string",
+      "label": {
+        "pl": "Grafana: adres (opcjonalnie)",
+        "en": "Grafana address (optional)"
+      },
+      "description": {
+        "pl": "np. http://192.168.1.9:3000",
+        "en": "e.g. http://192.168.1.9:3000"
+      }
+    },
+    "influxHost": {
+      "type": "string",
+      "label": {
+        "pl": "InfluxDB: adres (zostaw puste, aby wyłączyć)",
+        "en": "InfluxDB address (empty = off)"
+      },
+      "description": {
+        "pl": "np. http://127.0.0.1:8086. Wymaga pluginu InfluxDB Metrics i InfluxDB 2",
+        "en": "e.g. http://127.0.0.1:8086. Needs the InfluxDB Metrics plugin and InfluxDB 2"
+      }
+    },
+    "influxOrg": {
+      "type": "string",
+      "default": "dom",
+      "label": {
+        "pl": "InfluxDB: organizacja",
+        "en": "InfluxDB organization"
+      }
+    },
+    "influxBucket": {
+      "type": "string",
+      "default": "vclu",
+      "label": {
+        "pl": "InfluxDB: bucket",
+        "en": "InfluxDB bucket"
+      }
+    },
+    "influxToken": {
+      "type": "secret",
+      "label": {
+        "pl": "InfluxDB: token",
+        "en": "InfluxDB token"
+      },
+      "description": {
+        "pl": "Token z zapisem do tego bucketa",
+        "en": "A token with write access to the bucket"
+      }
+    },
+    "influxEvery": {
+      "type": "number",
+      "default": 60,
+      "min": 30,
+      "max": 3600,
+      "label": {
+        "pl": "InfluxDB: co ile sekund",
+        "en": "InfluxDB: every seconds"
+      }
+    },
+    "influxScope": {
+      "type": "enum",
+      "default": "all",
+      "options": [
+        "all",
+        "dashboard"
+      ],
+      "label": {
+        "pl": "InfluxDB: co wysyłać",
+        "en": "InfluxDB: what to send"
+      },
+      "optionLabels": {
+        "all": {
+          "pl": "wszystkie liczbowe urządzenia",
+          "en": "all numeric devices"
+        },
+        "dashboard": {
+          "pl": "tylko z moich kart",
+          "en": "only those on my cards"
+        }
+      }
     }
   }
 }
