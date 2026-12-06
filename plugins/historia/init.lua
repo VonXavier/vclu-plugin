@@ -2,7 +2,7 @@
 -- Wysyła pomiary urządzeń do InfluxDB przez plugin "InfluxDB Metrics". Token zostaje w pluginie:
 -- moduł wygenerowany przez kreator pyta o niego tylko przy starcie.
 
-local VERSION = "0.1.1"
+local VERSION = "0.2.0"
 
 local plugin = Plugin:new("historia", {
   name = "Historia",

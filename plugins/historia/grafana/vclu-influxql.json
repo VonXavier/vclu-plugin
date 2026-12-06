@@ -1,0 +1,83 @@
+{
+  "uid": "vclu-historia",
+  "title": "vCLU historia",
+  "tags": [
+    "vclu"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "path",
+        "label": "Urządzenie",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "vclu-influx"
+        },
+        "query": "SHOW TAG VALUES FROM \"__RP__\".\"vclu\" WITH KEY = \"path\"",
+        "multi": true,
+        "includeAll": false,
+        "refresh": 2,
+        "sort": 1,
+        "current": {}
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "${path}",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "vclu-influx"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "vclu-influx"
+          },
+          "rawQuery": true,
+          "resultFormat": "time_series",
+          "query": "SELECT mean(\"value\") FROM \"__RP__\".\"vclu\" WHERE $timeFilter AND \"path\" =~ /^$path$/ GROUP BY time($__interval), \"path\" fill(none)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    }
+  ]
+}

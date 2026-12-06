@@ -39,8 +39,8 @@
     {
       "id": "historia",
       "name": "Historia",
-      "version": "0.1.1",
-      "description": "Wykresy z miesięcy i lat: wysyła pomiary do InfluxDB, a Grafana je rysuje; skrypt instalacyjny stawia bazę i Grafanę jedną komendą",
+      "version": "0.2.0",
+      "description": "Wykresy z miesięcy i lat: wysyła pomiary do InfluxDB 1.x lub 2.x, a Grafana je rysuje; skrypt instalacyjny stawia Grafanę (i bazę, jeśli jej nie masz) jedną komendą",
       "author": "VonXavier",
       "path": "plugins/historia",
       "tags": ["influxdb", "grafana", "history", "charts"],
