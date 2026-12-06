@@ -297,18 +297,25 @@ body.blue{--bg:#0b1633;--fg:#eaf0ff;--card:#14224a;--btn:#24366b;--line:#41579b;
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif}
-header{display:flex;gap:8px;align-items:center;padding:8px;flex-wrap:wrap}
+header{display:none;gap:8px;align-items:center;padding:8px 56px 8px 8px;flex-wrap:wrap}
+body.menu header,body.edit header{display:flex}
 button,select,input,textarea,.btn{background:var(--btn);color:inherit;border:0;border-radius:10px;padding:10px 12px;font:inherit;max-width:100%;cursor:pointer}
 button.primary{background:var(--acc);color:var(--bg);font-weight:700}
 #tabs{display:flex;gap:6px;flex-wrap:wrap;margin-right:auto}
 #tabs button.active{background:var(--acc);color:var(--bg);font-weight:700}
 .only-edit{display:none}.edit .only-edit{display:inline-block}
 .edit div.only-edit{display:block}
-body.kiosk header{display:none}body.kiosk.menu header,body.kiosk.edit header{display:flex}
+body:not(.kiosk):not(.edit):not(.menu){padding-top:46px}
 #stale{background:#8a5a00;color:#fff;padding:8px 12px;text-align:center}
 #hint{padding:0 12px 8px;opacity:.8;font-size:13px}
-#burger{display:none;position:fixed;right:4px;top:4px;opacity:.35;z-index:4;padding:4px 10px}
-body.kiosk:not(.edit) #burger{display:block}
+#burger{display:flex;align-items:center;justify-content:center;position:fixed;right:8px;top:8px;width:38px;height:38px;padding:0;border-radius:50%;font-size:19px;line-height:1;opacity:.75;z-index:6;box-shadow:0 2px 8px #0006}
+body.kiosk #burger{opacity:.35}
+body.edit #burger{display:none}
+body.menu #burger{opacity:1;background:var(--acc);color:var(--bg)}
+body.menu #burger{font-size:0}body.menu #burger::before{content:'✕';font-size:19px}
+@keyframes slideL{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes slideR{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
+#stage.sl{animation:slideL .22s ease-out}#stage.sr{animation:slideR .22s ease-out}
 #badges{display:flex;gap:6px;flex-wrap:wrap;padding:0 8px 8px}
 #badges:empty{display:none}
 #badges button{border-radius:2em;padding:6px 12px}
@@ -468,14 +475,15 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <label class="btn only-edit" id="photobtn">Zdjęcie<input id="file" type="file" accept="image/*" hidden></label>
 <button id="searchbtn" aria-label="Szukaj">🔍</button>
 <button id="edit">✏️ Edytuj</button></header>
-<button id="burger" aria-label="Menu">☰</button>
+<button id="burger" aria-label="Menu" aria-expanded="false">☰</button>
 <div id="stale" role="alert" hidden></div>
 <div id="alerts" role="alert"></div>
 <div id="hint" class="only-edit"></div>
 <div id="badges"></div>
 <div id="stage" class="empty"><img id="bg" alt="" hidden><div id="welcome" hidden>
 <b>Ten widok jest pusty</b><br>Wybierz, jak zacząć. Wszystko można potem zmienić.
-<button id="w-auto" class="primary">✨ Utwórz automatycznie z moich obiektów</button>
+<button id="w-auto" class="primary">✨ Utwórz automatycznie: karta na każde pomieszczenie</button>
+<button id="w-flat">▤ Automatycznie: osobne kafelki urządzeń</button>
 <button id="w-rooms">▦ Mozaika pomieszczeń</button>
 <button id="w-zones">🏡 Dom na planie (strefy pokoi)</button>
 <button id="w-add">+ Dodam sam</button></div></div>
@@ -574,7 +582,7 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <label>Suwaki na kafelkach <input id="v-controls" type="checkbox"></label>
 <label>Kolumny (siatka) <select id="v-cols"><option value="">automatycznie</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <details><summary>Plakietki w pasku</summary><div id="v-badgelist" class="choices"></div></details>
-<div class="choices"><button id="v-auto">✨ Utwórz automatycznie z moich obiektów</button></div>
+<div class="choices"><button id="v-auto">✨ Utwórz automatycznie: karta na każde pomieszczenie</button><button id="v-flat">▤ Automatycznie: osobne kafelki urządzeń</button></div>
 <div class="choices"><button id="v-rooms">▦ Mozaika pomieszczeń (kafelki ze zdjęciami)</button><button id="v-zones">🏡 Dom na planie: strefy pokoi</button></div>
 <div class="choices"><button id="v-dup">⧉ Kopiuj widok</button></div>
 <div class="foot"><button id="v-left">◀ Przesuń</button><button id="v-right">Przesuń ▶</button><button id="v-del">Usuń widok</button><button class="close primary">Gotowe</button></div>
@@ -1583,9 +1591,21 @@ function autoItems(){
  out.forEach(function(i){i.x=50;i.y=50});
  return out
 }
-function autoView(){
+// karta na pomieszczenie: lista jego urządzeń (po 12 na kartę)
+function roomCards(){
+ var out=[{kind:'clock'}],list=all(),groups={};
+ list.forEach(function(o){var a=o.area||'';(groups[a]=groups[a]||[]).push(o)});
+ if(lightsIn(list).length)out.push({kind:'alloff'});
+ Object.keys(groups).sort(function(a,b){return !a-!b||a.localeCompare(b,'pl')}).forEach(function(a){
+  var paths=groups[a].map(function(o){return o.path});
+  for(var i=0;i<paths.length;i+=12)out.push({kind:'list',label:(a||'Pozostałe')+(i?' ('+(i/12+1)+')':''),paths:paths.slice(i,i+12)})
+ });
+ out.forEach(function(i){i.x=50;i.y=50});
+ return out
+}
+function autoView(flat){
  if(!Object.keys(objs).length){msg('vCLU nie udostępnia żadnych urządzeń');return}
- var made=autoItems();
+ var made=flat===true?autoItems():roomCards();
  if(items.length){
   var free=freeId();if(!free){msg('Brak miejsca na nowy widok (najwyżej 6)');return}
   views.push({id:free,name:'Automatyczny',items:[]});photos[free]='';cur=views.length-1
@@ -1594,7 +1614,8 @@ function autoView(){
  save();closeSheets();show(cur);
  msg(made.length>100?'Dodano pierwsze 100 kart':'Gotowe! Użyj „Edytuj”, aby poprawić')
 }
-$('w-auto').onclick=$('v-auto').onclick=autoView;
+$('w-auto').onclick=$('v-auto').onclick=function(){autoView(false)};
+$('w-flat').onclick=$('v-flat').onclick=function(){autoView(true)};
 // nowy widok, gdy obecny ma już karty
 function freshView(name){
  if(items.length){
@@ -1718,7 +1739,30 @@ $('undo').onclick=function(){
  var id=views[cur].id;lastSaved=undoStack.pop();adopt(JSON.parse(lastSaved));post(lastSaved);
  var n=0;views.forEach(function(v,i){if(v.id===id)n=i});show(n);msg('Cofnięto')
 };
-$('burger').onclick=function(){document.body.classList.toggle('menu')};
+$('burger').onclick=function(){var on=document.body.classList.toggle('menu');this.setAttribute('aria-expanded',on?'true':'false')};
+// przeciągnięcie palcem w bok zmienia widok
+function stepView(d){
+ for(var n=cur+d;n>=0&&n<views.length;n+=d){
+  if(!shown(views[n]))continue;
+  show(n);var s=$('stage');s.classList.remove('sl','sr');void s.offsetWidth;s.classList.add(d>0?'sl':'sr');
+  s.onanimationend=function(){s.classList.remove('sl','sr')};return
+ }
+}
+var swipe=null;
+document.addEventListener('touchstart',function(e){
+ swipe=null;
+ if(e.touches.length!==1||editing||document.body.classList.contains('menu'))return;
+ var t=e.target;
+ if(t.closest&&t.closest('input,select,textarea,iframe,.sheet,#pinbox,.rs,#saver,.drag,[data-noswipe]'))return;
+ swipe={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}
+},{passive:true});
+document.addEventListener('touchend',function(e){
+ var s=swipe;swipe=null;if(!s||!e.changedTouches.length)return;
+ var dx=e.changedTouches[0].clientX-s.x,dy=e.changedTouches[0].clientY-s.y;
+ if(Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*0.55||Date.now()-s.t>700)return;
+ stepView(dx<0?1:-1)
+},{passive:true});
+document.addEventListener('touchcancel',function(){swipe=null},{passive:true});
 function freeId(){return [1,2,3,4,5,6].filter(function(i){return !views.some(function(v){return v.id===i})})[0]}
 $('newview').onclick=function(){
  var free=freeId();if(!free){msg('Najwyżej 6 widoków');return}

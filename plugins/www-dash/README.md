@@ -65,14 +65,22 @@ Otwiera zły adres (np. łączysz się przez VPN)? Wpisz właściwy w **⚙ → 
 
 ## Pierwszy panel
 
-Pusty widok pokazuje dwa przyciski:
+Pusty widok pokazuje kilka przycisków startowych (pozostałe opisane niżej):
 
-- **✨ Utwórz automatycznie** (polecane na start): panel ułoży się sam ze wszystkich Twoich urządzeń,
-  pogrupowanych według pokoi. Potem usuniesz to, czego nie chcesz.
+- **✨ Utwórz automatycznie: karta na każde pomieszczenie** (polecane na start): każdy pokój dostaje jedną kartę
+  z listą jego urządzeń (po 12 na kartę), dotknięcie wiersza przełącza urządzenie. Potem usuniesz to, czego nie chcesz.
+- **▤ Automatycznie: osobne kafelki urządzeń**: jak dawniej, jeden kafelek na urządzenie (z suwakami i wykresami).
 - **+ Dodam sam**: zaznaczasz urządzenia z listy.
 
 Masz już panel z poprzedniej wersji? Zostaje bez zmian. Automatyczny widok dodasz tak:
 **✏️ Edytuj → Widok → ✨ Utwórz automatycznie**. Powstanie nowy widok obok Twojego.
+
+## Menu i przeciąganie
+
+- Menu (widoki, szukanie, **✏️ Edytuj**) jest pod okrągłym znaczkiem **☰** w prawym górnym rogu. Dotknij go, a pasek
+  się pokaże; dotknij **✕** albo widoku, a się schowa.
+- **Przeciągnij palcem w lewo lub w prawo**, aby przejść do następnego lub poprzedniego widoku (telefon, tablet).
+  Nie działa na suwakach, w ramkach i w trybie edycji. Ukryte na tym urządzeniu widoki są pomijane.
 
 ## Obsługa
 
@@ -399,7 +407,7 @@ zaloguj się w niej do panelu vCLU. Dotyczy to też dashboardów, które sam nap
 
 W **✏️ Edytuj → Ekran**:
 
-1. **Ukryj pasek**: zostaje sam panel, menu jest pod małym **☰** w rogu.
+1. **Ukryj pasek**: panel zajmuje cały ekran, a znaczek menu zostaje półprzezroczysty.
 2. **Wygaszacz po**: np. 5 minut.
    - **Wygaszacz pokazuje**: sam zegar, zegar i pogodę (potrzebny plugin pogody) albo także zdjęcia.
    - **🖼 Wgraj zdjęcia wygaszacza**: do 5 naraz (nowe zastępują stare), zmieniają się co 15 sekund.
@@ -466,7 +474,7 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
-- 0.11.0: eksport pomiarów do InfluxDB (plugin InfluxDB Metrics), karta Wykres Grafany, karta Status InfluxDB.
+- 0.11.0: przeciąganie palcem między widokami, okrągły znaczek menu, automatyczny widok z kartą na pomieszczenie, eksport pomiarów do InfluxDB (plugin InfluxDB Metrics), karta Wykres Grafany, karta Status InfluxDB.
 - 0.10.0: mozaika pomieszczeń (kafelki pokoi ze zdjęciami, dotyk przełącza światła), dom na planie (strefy
   pokoi, które świecą, z przeciąganiem i zmianą rozmiaru), motyw „szkło”.
 - 0.9.0: sceny, harmonogram, blokada edycji PIN-em, włącz na czas, zmiana widoków, ukrywanie i kopiowanie
