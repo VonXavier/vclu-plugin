@@ -6,7 +6,7 @@ co wystawić w vCLU i (opcjonalnie) do którego obiektu Grenton to podpiąć. Je
 Wymagania: vCLU 1.14 lub nowszy i Home Assistant dostępny z vCLU po HTTP (domyślnie port 8123).
 
 > **Status:** odczyt i sterowanie sprawdzone na prawdziwym Home Assistancie (0.1.0). Zmiany na żywo przez WebSocket
-> oraz zamki, odtwarzacze, odkurzacze i zawory (0.2.0) oraz wszystko z 0.3.0 (usługi, zdarzenia, filtry, listy zadań, kalendarz, kamera) są jeszcze nie sprawdzone. Jeśli coś nie działa,
+> oraz zamki, odtwarzacze, odkurzacze i zawory (0.2.0) oraz wszystko z 0.3.0 (usługi, zdarzenia, filtry, listy zadań, kalendarz, kamery) są jeszcze nie sprawdzone. Jeśli coś nie działa,
 > zajrzyj do **Debug → Logs**.
 
 ## Co obsługuje
@@ -32,7 +32,7 @@ Wymagania: vCLU 1.14 lub nowszy i Home Assistant dostępny z vCLU po HTTP (domy�
 | `alarm_control_panel` | tekst z trybem alarmu (tylko odczyt) |
 | `todo` | liczba otwartych pozycji listy (tylko odczyt); pozycje dodasz i odhaczysz ze skryptu |
 | `calendar` | czujnik tak/nie: trwa wydarzenie; listę wydarzeń pobierzesz ze skryptu |
-| `camera` | tylko ręcznie: zdjęcie z kamery do skryptu lub modułu |
+| `camera` | kamera do aplikacji vCLU: wtyczka rejestruje ją w module (`Camera.register`), a w Auto & Edit Dashboard dodajesz ją jako `id=Nazwa` |
 
 **Zamki i alarmy trafiają do Grentona tylko w jedną stronę** (z Home Assistanta do obiektu), żeby skrypt Grentona
 nie mógł ich przypadkiem otworzyć lub wyłączyć. Sterować zamkiem możesz z vCLU. Aktualizacje, pogoda i inne
@@ -129,7 +129,7 @@ local wilg = ha:entity("climate.salon#current_humidity")
 -- stan i atrybuty bez obiektu
 local st = ha:entityState("light.salon")  -- { state = "on", attributes = { ... } } albo nil
 
--- lista zadań, kalendarz, kamera
+-- lista zadań, kalendarz, kamera (zdjęcie do skryptu; w aplikacji vCLU kamera idzie przez kreator)
 local zakupy = ha:entity("todo.zakupy")
 zakupy:add("mleko"); zakupy:complete("mleko")
 zakupy:items(function(lista, err) print(#lista) end)
@@ -140,3 +140,7 @@ ha:entity("camera.brama", { kind = "camera" }):snapshotBase64(function(b64) prin
 Dodatkowe metody: termostat `getPreset()`, `presets()`, `setPreset(p)`, `setFanMode(m)`, `setSwingMode(m)`, `setHumidity(h)`;
 światło `effects()` i `setEffect(nazwa)`; wentylator `setPreset(p)` i `oscillate(true)`; nawilżacz `setHumidity(h)` i `setMode(m)`.
 Akcja `call` pozwala agentowi wywołać każdą usługę (także `lock.unlock`), dlatego vCLU prosi o potwierdzenie.
+
+**Kamery w aplikacji vCLU:** w kreatorze wybierz przy kamerze **Kamera (do aplikacji vCLU)**. Moduł zarejestruje ją jako
+`camera_nazwa` (id jest w kodzie modułu), a Home Assistant co jakiś czas zmienia token w adresie obrazu, więc wtyczka
+rejestruje kamerę ponownie przy każdej zmianie. Obraz idzie po sieci domowej, przez chmurę vCLU kamery są domyślnie ukryte.

@@ -50,12 +50,12 @@ local DOMAIN_KIND = {
     scene = "scene", script = "scene", button = "scene", input_button = "scene",
     lock = "switch", vacuum = "switch", humidifier = "switch", siren = "switch",
     valve = "cover", media_player = "media", alarm_control_panel = "text",
-    todo = "todo", calendar = "calendar",
+    todo = "todo", calendar = "calendar", camera = "camera",
 }
 
 -- the order of the wizard's list: what is switched first, readings last
 local DOMAIN_ORDER = {
-    light = 1, switch = 2, cover = 3, climate = 4, fan = 5, input_boolean = 6, scene = 7, script = 8,
+    light = 1, switch = 2, camera = 3, cover = 3, climate = 4, fan = 5, input_boolean = 6, scene = 7, script = 8,
     button = 9, input_button = 9, automation = 10, input_number = 11, number = 11, select = 12,
     input_select = 12, input_text = 12, lock = 3, valve = 3, vacuum = 5, humidifier = 5, siren = 6,
     media_player = 6, todo = 12, calendar = 13, alarm_control_panel = 13, person = 13, binary_sensor = 14, device_tracker = 15, sensor = 16,
@@ -602,13 +602,18 @@ function kinds.calendar(id)
     return obj
 end
 
--- A camera, by hand only (kind = "camera"): the value is its state (idle, streaming...);
--- snapshot(cb) gives the picture (cb(bytes, err)), snapshotBase64(cb) the same for a data URI
+-- A camera: the value is the address of its current picture (Home Assistant puts a token in it
+-- that changes now and then), so onChange tells when to register it again. The wizard writes
+-- Camera.register(id, { url = ... }) for the vclu app. snapshot(cb) gives the picture itself
+-- (cb(bytes, err)), snapshotBase64(cb) the same for a data URI.
 function kinds.camera(id)
     local obj = newBase(id)
+    function obj:getUrl() return self._value end
     function obj:_refresh()
-        local st = self:_state()
-        if st ~= nil and st ~= "unavailable" and st ~= "unknown" then self:_update(st) end
+        local pic, base = self:_attr("entity_picture"), baseUrl()
+        if type(pic) == "string" and pic ~= "" and base then
+            self:_update(pic:match("^https?://") and pic or (base .. pic))
+        end
     end
     readOnly(obj, "a camera")
     function obj:snapshot(cb)
@@ -1030,6 +1035,8 @@ local function rowOf(s, areas, wanted)
         extra.sclass = "measurement"
     elseif kind == "calendar" then
         expose = "binary_sensor"
+    elseif kind == "camera" then
+        expose = "camera"
     elseif kind == "climate" then
         extra.min, extra.max = num(attrs.min_temp), num(attrs.max_temp)
     end
@@ -1165,6 +1172,15 @@ plugin:moduleCode(function(cfg, rows)
 
             out[#out + 1] = string.format("local %s = ha:entity(%s, %s) -- %s", v, q(r.entity), lit(opts), label)
 
+            if r.expose == "camera" then
+                -- the vclu app shows it: registered with the address that has Home Assistant's token, again when it changes
+                local cam = q(id)
+                out[#out + 1] = "if Camera then"
+                out[#out + 1] = string.format("    local function reg%d() local u = %s:getUrl() if u then Camera.register(%s, { url = u }) end end", i, v, cam)
+                out[#out + 1] = string.format("    reg%d()\n    %s:onChange(reg%d)", i, v, i)
+                out[#out + 1] = "end"
+            end
+
             local o = { "path = " .. q("ha." .. id), "name = " .. q(r.name) }
             if r.expose == "number" then
                 local reading = kind == "number" or kind == "todo"
@@ -1182,12 +1198,12 @@ plugin:moduleCode(function(cfg, rows)
             elseif r.expose == "text" then
                 o[#o + 1] = "readonly = true"
             end
-            if r.expose and r.expose ~= "none" then
+            if r.expose and r.expose ~= "none" and r.expose ~= "camera" then
                 out[#out + 1] = string.format("expose(%s, %s, { %s%s })", v, q(r.expose), table.concat(o, ", "), area)
             end
 
             if grenton ~= "" then
-                if kind == "scene" or kind == "climate" or kind == "text" then
+                if kind == "scene" or kind == "climate" or kind == "text" or kind == "camera" then
                     out[#out + 1] = "-- " .. label .. ": the Grenton assignment is not done for " .. kind
                         .. " (a scene, a thermostat or a text)"
                 else

@@ -189,6 +189,7 @@
           "fan",
           "cover",
           "scene",
+          "camera",
           "text",
           "none"
         ],
@@ -241,6 +242,10 @@
           "none": {
             "pl": "Nie wystawiaj",
             "en": "Don't expose"
+          },
+          "camera": {
+            "pl": "Kamera (do aplikacji vCLU)",
+            "en": "Camera (for the vCLU app)"
           }
         },
         "label": {
