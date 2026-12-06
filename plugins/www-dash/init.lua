@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Zabezpieczenie (brak, login i hasło albo samo hasło/PIN) zostaje w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.19.0"
+local VERSION = "0.20.0"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -193,19 +193,19 @@ local TIMED = { switch = true, light = true, dimmer = true, fan = true }
 local NUMERIC = { temperature = true, humidity = true, sensor = true, illuminance = true, power = true,
                   energy = true, voltage = true, current = true, number = true, climate = true }
 local STAT_PATHS, STAT_DAYS = 20, 14
-local MAX_SCENES, MAX_SCENE_ITEMS, MAX_PLANS = 20, 30, 30
+local MAX_SCENES, MAX_SCENE_ITEMS, MAX_PLANS = 40, 60, 60
 local VIS = { on = true, off = true, above = true, below = true }
 local THEMES = { light = true, black = true, blue = true, auto = true, glass = true, matt = true }
 
-local MAX_VIEWS = 6
-local MAX_ITEMS = 100
-local MAX_SAVERS = 5
+local MAX_VIEWS = 12
+local MAX_ITEMS = 250
+local MAX_SAVERS = 10
 local layout = persist("wwwdash_layout", {})
 -- Zdjęcie na widok; slot 1 ma nazwę z wersji 0.1
 local photos = { persist("wwwdash_photo", { data = "" }) }
 for i = 2, MAX_VIEWS do photos[i] = persist("wwwdash_photo_" .. i, { data = "" }) end
 -- Zdjęcia kafelków pokoi (mozaika); karta wskazuje numer miejsca w polu pic
-local MAX_PICS = 12
+local MAX_PICS = 40
 local pics = {}
 for i = 1, MAX_PICS do pics[i] = persist("wwwdash_pic_" .. i, { data = "" }) end
 
@@ -713,7 +713,7 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <label>Ukryj pasek (to urządzenie) <input id="s-kiosk" type="checkbox"></label>
 <label>Wygaszacz po <select id="s-saver"><option value="0">nigdy</option><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option></select></label>
 <label>Wygaszacz pokazuje <select id="s-saverwhat"><option value="">zegar</option><option value="weather">zegar i pogodę</option><option value="photos">zdjęcia, zegar i pogodę</option></select></label>
-<div class="choices"><button id="s-pick">🖼 Wgraj zdjęcia wygaszacza (do 5)</button><button id="s-clear">Usuń zdjęcia wygaszacza</button><button id="s-try">▶ Pokaż wygaszacz teraz</button><input id="s-photos" type="file" accept="image/*" multiple hidden></div>
+<div class="choices"><button id="s-pick">🖼 Wgraj zdjęcia wygaszacza (do 10)</button><button id="s-clear">Usuń zdjęcia wygaszacza</button><button id="s-try">▶ Pokaż wygaszacz teraz</button><input id="s-photos" type="file" accept="image/*" multiple hidden></div>
 <label>Powrót do 1. widoku po <select id="s-home"><option value="0">nigdy</option><option value="30">30 s</option><option value="120">2 min</option></select></label>
 <div class="choices"><button id="s-export">⬇ Pobierz kopię układu (bez zdjęć)</button><button id="s-import">⬆ Wczytaj kopię układu</button><input id="s-importfile" type="file" accept=".json,application/json" hidden></div>
 <label>Widok startowy (to urządzenie) <select id="s-start"></select></label>
@@ -1441,7 +1441,7 @@ function startSaver(){
  var what=pref('saverwhat',''),box=$('saver'),count=0;
  box.style.display='block';box.classList.toggle('photos',what==='photos');
  $('saver-img').hidden=true;$('saverbox').lastChild.textContent='';saverShots=[];saverAt=0;tick();saverWeather();
- if(what==='photos')Promise.all([1,2,3,4,5].map(function(n){return api('saver/'+n).then(function(r){return r.photo||''}).catch(function(){return ''})}))
+ if(what==='photos')Promise.all([1,2,3,4,5,6,7,8,9,10].map(function(n){return api('saver/'+n).then(function(r){return r.photo||''}).catch(function(){return ''})}))
   .then(function(list){saverShots=list.filter(Boolean);saverPhoto()});
  saverTimer=setInterval(function(){count++;if(what==='photos')saverPhoto();if(count%40===0)saverWeather()},15000)
 }
@@ -1617,15 +1617,15 @@ $('p-tile').onchange=function(){change('tile',this.checked);if(picked)openPanel(
 function picSlot(it){
  if(it.pic)return it.pic;
  var used={};views.forEach(function(v){v.items.forEach(function(i){if(i.pic)used[i.pic]=1})});
- for(var n=1;n<=12;n++)if(!used[n])return n;
+ for(var n=1;n<=40;n++)if(!used[n])return n;
  return 0
 }
 $('p-pic').onclick=function(){$('p-picfile').click()};
 $('p-picfile').onchange=function(){
  var f=this.files[0],it=picked;this.value='';if(!f||!it)return;
- var n=picSlot(it);if(!n){msg('Najwyżej 12 zdjęć kafelków');return}
+ var n=picSlot(it);if(!n){msg('Najwyżej 40 zdjęć kafelków');return}
  msg('Wgrywam…');
- shrink(f,720,85000).then(function(d){
+ shrink(f,960,230000).then(function(d){
   it.pic=n;
   // najpierw układ (miejsce n jest wtedy zajęte), potem zdjęcie
   return Promise.resolve(save()).then(function(){return api('pic/'+n,d,'text/plain')}).then(function(){pics[n]=d;redraw();msg('Zdjęcie kafelka zapisane')})
@@ -1661,7 +1661,7 @@ $('p-all').onclick=function(){
 
 // ---- dodawanie ----
 function place(it){
- if(items.length>=100){msg('Najwyżej 100 kart w widoku');return false}
+ if(items.length>=250){msg('Najwyżej 250 kart w widoku');return false}
  var n=items.length;it.x=20+(n%5)*15;it.y=22+(Math.floor(n/5)%4)*19;items.push(it);return true
 }
 function loadContent(then){
@@ -1834,19 +1834,19 @@ function autoView(flat){
  if(!Object.keys(objs).length){msg('vCLU nie udostępnia żadnych urządzeń');return}
  var made=flat===true?autoItems():roomCards();
  if(items.length){
-  var free=freeId();if(!free){msg('Brak miejsca na nowy widok (najwyżej 6)');return}
+  var free=freeId();if(!free){msg('Brak miejsca na nowy widok (najwyżej 12)');return}
   views.push({id:free,name:'Automatyczny',items:[]});photos[free]='';cur=views.length-1
  }
- var v=views[cur];v.type='grid';v.badges=true;v.items=made.slice(0,100);
+ var v=views[cur];v.type='grid';v.badges=true;v.items=made.slice(0,250);
  save();closeSheets();show(cur);
- msg(made.length>100?'Dodano pierwsze 100 kart':'Gotowe! Użyj „Edytuj”, aby poprawić')
+ msg(made.length>250?'Dodano pierwsze 250 kart':'Gotowe! Użyj „Edytuj”, aby poprawić')
 }
 $('w-auto').onclick=$('v-auto').onclick=function(){autoView(false)};
 $('w-flat').onclick=$('v-flat').onclick=function(){autoView(true)};
 // nowy widok, gdy obecny ma już karty
 function freshView(name){
  if(items.length){
-  var free=freeId();if(!free){msg('Brak miejsca na nowy widok (najwyżej 6)');return null}
+  var free=freeId();if(!free){msg('Brak miejsca na nowy widok (najwyżej 12)');return null}
   views.push({id:free,name:name,items:[]});photos[free]='';cur=views.length-1
  }
  return views[cur]
@@ -1858,7 +1858,7 @@ function roomMosaic(){
  var n=function(a){return areaObjects(a).length};
  rooms.sort(function(a,b){return n(b)-n(a)||a.localeCompare(b,'pl')});
  var made=theme==='matt'?[]:[{kind:'clock',wide:2}];
- rooms.slice(0,40).forEach(function(a,i){var it={kind:'room',area:a,tile:true};if(i<2&&theme!=='matt')it.wide=2;made.push(it)});
+ rooms.slice(0,80).forEach(function(a,i){var it={kind:'room',area:a,tile:true};if(i<2&&theme!=='matt')it.wide=2;made.push(it)});
  made.forEach(function(i){i.x=50;i.y=50});
  v.type='grid';v.badges=true;if(theme==='matt')v.side=true;v.icon=v.icon||'▦';v.items=made;
  save();closeSheets();show(cur);
@@ -1868,7 +1868,7 @@ function roomMosaic(){
 function houseZones(){
  var rooms=areas();if(!rooms.length){msg('Żaden obiekt nie ma przypisanego pokoju');return}
  var v=freshView('Dom na planie');if(!v)return;
- var list=rooms.slice(0,40),cols=Math.ceil(Math.sqrt(list.length)),rows=Math.ceil(list.length/cols),w=Math.floor(84/cols),h=Math.floor(80/rows);
+ var list=rooms.slice(0,80),cols=Math.ceil(Math.sqrt(list.length)),rows=Math.ceil(list.length/cols),w=Math.floor(84/cols),h=Math.floor(80/rows);
  var made=list.map(function(a,i){return{kind:'room',area:a,shape:'zone',x:8+w*(i%cols)+w/2,y:10+h*Math.floor(i/cols)+h/2,w:w-2,h:h-2}});
  delete v.type;v.icon=v.icon||'🏡';v.items=made;
  save();closeSheets();show(cur);setEditing(true);
@@ -2002,9 +2002,9 @@ document.addEventListener('touchend',function(e){
  stepView(dx<0?1:-1)
 },{passive:true});
 document.addEventListener('touchcancel',function(){swipe=null},{passive:true});
-function freeId(){return [1,2,3,4,5,6].filter(function(i){return !views.some(function(v){return v.id===i})})[0]}
+function freeId(){return [1,2,3,4,5,6,7,8,9,10,11,12].filter(function(i){return !views.some(function(v){return v.id===i})})[0]}
 $('newview').onclick=function(){
- var free=freeId();if(!free){msg('Najwyżej 6 widoków');return}
+ var free=freeId();if(!free){msg('Najwyżej 12 widoków');return}
  views.push({id:free,name:'Widok '+free,items:[]});photos[free]='';save();show(views.length-1);openView()
 };
 function openView(){var v=views[cur];$('v-name').value=v.name;$('v-icon').value=v.icon||'';$('v-type').value=v.type||'';$('v-badges').checked=!!v.badges;$('v-controls').checked=!!v.controls;$('v-side').checked=!!v.side;fillSide();$('v-cols').value=v.cols||'';fillBadges();sheet('viewpanel')}
@@ -2036,7 +2036,7 @@ function moveView(by){var to=cur+by;if(to<0||to>=views.length)return;var v=views
 $('v-left').onclick=function(){moveView(-1)};
 $('v-right').onclick=function(){moveView(1)};
 $('v-dup').onclick=function(){
- var free=freeId();if(!free){msg('Najwyżej 6 widoków');return}
+ var free=freeId();if(!free){msg('Najwyżej 12 widoków');return}
  var old=views[cur].id,copy=JSON.parse(JSON.stringify(views[cur]));copy.id=free;copy.name=(copy.name+' (kopia)').slice(0,30);
  views.push(copy);photos[free]=photos[old]||'';
  var saved=save();show(views.length-1);openView();
@@ -2070,14 +2070,14 @@ $('s-try').onclick=function(){closeSheets();touched=Date.now();startSaver()};
 $('s-pick').onclick=function(){$('s-photos').click()};
 function saveShot(n,data){return api('saver/'+n,data,'text/plain')}
 $('s-photos').onchange=function(){
- var files=Array.prototype.slice.call(this.files,0,5);this.value='';if(!files.length)return;msg('Wgrywam…');
+ var files=Array.prototype.slice.call(this.files,0,10);this.value='';if(!files.length)return;msg('Wgrywam…');
  var chain=Promise.resolve();
- [1,2,3,4,5].forEach(function(n){var f=files[n-1];chain=chain.then(function(){return f?shrink(f).then(function(d){return saveShot(n,d)}):saveShot(n,'')})});
+ [1,2,3,4,5,6,7,8,9,10].forEach(function(n){var f=files[n-1];chain=chain.then(function(){return f?shrink(f).then(function(d){return saveShot(n,d)}):saveShot(n,'')})});
  chain.then(function(){setPref('saverwhat','photos');$('s-saverwhat').value='photos';msg('Zapisano zdjęć: '+files.length)}).catch(function(e){msg('Błąd: '+e.message)})
 };
 $('s-clear').onclick=function(){
  if(!confirm('Usunąć zdjęcia wygaszacza?'))return;
- Promise.all([1,2,3,4,5].map(function(n){return saveShot(n,'')})).then(function(){msg('Usunięto')}).catch(function(e){msg('Błąd: '+e.message)})
+ Promise.all([1,2,3,4,5,6,7,8,9,10].map(function(n){return saveShot(n,'')})).then(function(){msg('Usunięto')}).catch(function(e){msg('Błąd: '+e.message)})
 };
 $('s-home').onchange=function(){setPref('home',this.value)};
 $('s-rotate').onchange=function(){setPref('rotate',this.value)};
@@ -2110,7 +2110,7 @@ function shrink(f,w0,max){
  return new Promise(function(ok,fail){
   var img=new Image(),url=URL.createObjectURL(f);
   img.onload=function(){
-   var w=w0||1280,lim=max||190000,q=0.78,d;
+   var w=w0||1920,lim=max||430000,q=0.78,d;
    do{var k=Math.min(1,w/img.width),c=el('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);w=Math.round(w*.85);q=Math.max(.55,q-.05)}while(d.length>lim&&w>(w0?300:400));
    URL.revokeObjectURL(url);ok(d)
@@ -2853,7 +2853,7 @@ route("/dashboard/api/layout", "GET,POST", function(req)
     end
   end
   if #views == 0 then return text(400, "Złe dane") end
-  if #JSON:encode(views) > 200000 then return text(413, "Za dużo kart: usuń część") end
+  if #JSON:encode(views) > 600000 then return text(413, "Za dużo kart: usuń część") end
   layout.views = views
   layout.theme = THEMES[data.theme] and data.theme or nil
   layout.items = nil
@@ -2881,7 +2881,7 @@ for i = 1, MAX_VIEWS do
     local locked = editRefused(req)
     if locked then return locked end
     local d = req.body or ""
-    if d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 200000 then return text(400, "Złe zdjęcie") end
+    if d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 450000 then return text(400, "Złe zdjęcie") end
     photos[i].data = d
     photos[i]:save()
     return json({ ok = true })
@@ -2896,7 +2896,7 @@ for i = 1, MAX_PICS do
     local locked = editRefused(req)
     if locked then return locked end
     local d = req.body or ""
-    if d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 100000 then return text(400, "Złe zdjęcie") end
+    if d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 250000 then return text(400, "Złe zdjęcie") end
     pics[i].data = d
     pics[i]:save()
     return json({ ok = true })
@@ -2913,7 +2913,7 @@ for i = 1, MAX_SAVERS do
     local locked = editRefused(req)
     if locked then return locked end
     local d = req.body or ""
-    if d ~= "" and (d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 200000) then return text(400, "Złe zdjęcie") end
+    if d ~= "" and (d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 450000) then return text(400, "Złe zdjęcie") end
     savers[i].data = d
     savers[i]:save()
     return json({ ok = true })

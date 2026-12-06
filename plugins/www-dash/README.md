@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.19.0
+# www dash (@vonxavier/www-dash) 0.20.0
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -114,7 +114,7 @@ Kliknij **✏️ Edytuj**. Na koniec **✔ Gotowe**. Zmiany zapisują się same.
 | Przycisk | Do czego |
 |---|---|
 | **+ Dodaj** | urządzenia, karty dodatkowe, zawartość z pluginów |
-| **+ Widok** | nowa zakładka (najwyżej 6), np. „Piętro” |
+| **+ Widok** | nowa zakładka (najwyżej 12), np. „Piętro” |
 | **Widok** | nazwa, ikona, układ, pasek podsumowania, usunięcie zakładki |
 | **Ekran** | kolory, wielkość, tryb tabletu, kopia zapasowa |
 | **↶ Cofnij** | cofa ostatnią zmianę |
@@ -151,7 +151,7 @@ albo gasi wszystkie światła w pokoju.** Zapalony kafelek się rozjaśnia i dos
 5. **✔ Gotowe**. Najlepiej wygląda z motywem **Ekran → Motyw → szkło**.
 
 Zwykłą kartę **Pokój** też zamienisz w taki kafelek: **⚙ → Kafelek w stylu mozaiki**.
-Zdjęć kafelków może być najwyżej 12 w całym panelu.
+Zdjęć kafelków może być najwyżej 40 w całym panelu.
 
 ### Dom na planie (strefy pokoi)
 
@@ -333,7 +333,7 @@ W **✏️ Edytuj → Ekran**:
 1. **Ukryj pasek**: panel zajmuje cały ekran, a znaczek menu zostaje półprzezroczysty.
 2. **Wygaszacz po**: np. 5 minut.
    - **Wygaszacz pokazuje**: sam zegar, zegar i pogodę (potrzebny plugin pogody) albo także zdjęcia.
-   - **🖼 Wgraj zdjęcia wygaszacza**: do 5 naraz (nowe zastępują stare), zmieniają się co 15 sekund.
+   - **🖼 Wgraj zdjęcia wygaszacza**: do 10 naraz (nowe zastępują stare), zmieniają się co 15 sekund.
    - **▶ Pokaż wygaszacz teraz**: podgląd. Dotknięcie zamyka.
 3. **Powrót do 1. widoku po**: np. 30 sekund.
 4. **Pełny ekran**.
@@ -393,10 +393,11 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 - Strona nie działa przez chmurę vCLU ani w aplikacji vclu.
 - Brak mapy, odtwarzaczy muzyki i panelu alarmu.
 - Zmiana portu może wymagać restartu vCLU.
-- Zdjęć kafelków jest najwyżej 12, a każde jest zmniejszane do około 85 kB (pamięć vCLU jest ograniczona).
+- Zdjęć kafelków jest najwyżej 40, a każde jest zmniejszane do około 230 kB (pamięć vCLU jest ograniczona). Zdjęcie widoku i wygaszacza ma do około 430 kB (do 1920 px szerokości).
 
 ## Zmiany
 
+- 0.20.0: wyższe limity. Widoków do 12 (było 6), kart w widoku do 250 (było 100), zdjęć kafelków do 40 (było 12), zdjęć wygaszacza do 10 (było 5), scen do 40, planów do 60, urządzeń w scenie do 60, kafelków pokoi w mozaice do 80. Zdjęcia są zmniejszane łagodniej: widok i wygaszacz do 1920 px i ok. 430 kB, kafelek do 960 px i ok. 230 kB. Układ może ważyć do 600 kB. Jeśli vCLU zacznie odrzucać zapis (mało pamięci pluginu), zmniejsz liczbę zdjęć.
 - 0.19.0: **panel boczny jest teraz ustawieniem widoku**, działa w każdym motywie i w widokach typu siatka. ⚙ Widok → „Panel boczny” włącza go, a „Ustawienia panelu bocznego” wybierają, co pokazuje (zegar i data, powitanie, co jest włączone, pogoda, najbliższe wydarzenie). Dowolną kartę przenosisz do panelu w trybie edycji przyciskiem ⇥ (⇤ zwraca ją do siatki) albo w ⚙ karty (pole „W panelu bocznym”). Karta „Panel boczny” z 0.17.0 zniknęła z listy dodawania; już dodane nadal działają. „Mozaika pomieszczeń” w motywie „panel” włącza panel boczny w widoku.
 - 0.18.0: w motywie „panel” okno szczegółów (przytrzymanie kafelka) jest wyśrodkowanym, rozmytym oknem w dwóch kolumnach: po lewej duży stan, pasek poziomu (jasność, pozycja, wartość), przyciski i suwak, po prawej wykres i historia. Na wąskim ekranie wysuwa się z dołu.
 - 0.17.0: motyw **„panel”** (⚙ → Motyw → panel): grafitowe tło, ciemne kafelki, które po włączeniu robią się jasne, duże nagłówki sekcji i dolny pasek przycisków. Nowa karta **Panel boczny** (Dodaj → Karty dodatkowe): zegar, data, powitanie zależne od pory dnia, zdanie „2 światła i 1 urządzenie jest włączonych”, pogoda i najbliższe wydarzenie. „Mozaika pomieszczeń” przy tym motywie sama dodaje panel boczny. Przy ekranie węższym niż 760 px panel boczny wchodzi nad kafelki.
