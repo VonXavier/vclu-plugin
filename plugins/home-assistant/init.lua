@@ -22,7 +22,7 @@
 
 local plugin = Plugin:new("home-assistant", {
     name = "Home Assistant",
-    version = "0.3.0",
+    version = "0.3.1",
     description = "Home Assistant entities as vclu objects, optionally linked to Grenton objects"
 })
 if type(plugin.discover) ~= "function" or type(plugin.moduleCode) ~= "function" then
@@ -1001,6 +1001,9 @@ end
 -- the row of the wizard for one state, or nil
 local function rowOf(s, areas, wanted)
     local id = s.entity_id
+    -- vclu's own objects, which Home Assistant got from vclu over MQTT (object_id vclu_…): taking
+    -- them back would close a loop, and assigning one to its own Grenton object would be a circle
+    if tostring(id):match("^[^%.]+%.vclu_") then return nil end
     local domain = domainOf(id)
     local kind = DOMAIN_KIND[domain]
     local attrs = type(s.attributes) == "table" and s.attributes or {}
@@ -1150,6 +1153,7 @@ local function lit(v)
 end
 
 plugin:moduleCode(function(cfg, rows)
+    local mqttBack = type(cfg) == "table" and cfg.mqttBack == true
     local out = {
         "local ha = Plugin.getPlugin(" .. q(plugin.id) .. ")",
         "if not ha then return end",
@@ -1199,7 +1203,21 @@ plugin:moduleCode(function(cfg, rows)
                 o[#o + 1] = "readonly = true"
             end
             if r.expose and r.expose ~= "none" and r.expose ~= "camera" then
-                out[#out + 1] = string.format("expose(%s, %s, { %s%s })", v, q(r.expose), table.concat(o, ", "), area)
+                -- a temperature or a humidity as that kind: rooms, dashboards, the Smart Panel and
+                -- HomeKit count it, as a number with the class they do not
+                local as = r.expose
+                if as == "number" and (kind == "number") and (info.class == "temperature" or info.class == "humidity") then
+                    as = info.class
+                end
+                local call = string.format("expose(%s, %s, { %s%s })", v, q(as), table.concat(o, ", "), area)
+                if mqttBack then
+                    out[#out + 1] = call
+                else
+                    -- the entity is in Home Assistant already: not to MQTT, or it comes back as a copy
+                    local h = "h" .. i
+                    out[#out + 1] = string.format("local %s = %s", h, call)
+                    out[#out + 1] = string.format("if %s and %s.homekitOnly then %s:homekitOnly() end", h, h, h)
+                end
             end
 
             if grenton ~= "" then
