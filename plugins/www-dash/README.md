@@ -293,6 +293,48 @@ apt-get update && apt-get install -y grafana
 systemctl enable --now grafana-server
 ```
 
+**Krok 1 (wariant z Dockerem).** Jeśli wolisz Dockera, zamiast komend wyżej:
+
+1. Zainstaluj Dockera z wtyczką Compose (instrukcja: docs.docker.com/engine/install).
+2. Utwórz katalog, np. `mkdir ~/wykresy && cd ~/wykresy`, a w nim plik `docker-compose.yml`. Wpisz własne hasło
+   i własny token (wygeneruj: `openssl rand -hex 32`):
+
+```yaml
+services:
+  influxdb:
+    image: influxdb:2
+    restart: unless-stopped
+    ports: ["8086:8086"]
+    volumes: ["influx:/var/lib/influxdb2"]
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: TWOJE_HASLO_MIN_8_ZNAKOW
+      DOCKER_INFLUXDB_INIT_ORG: dom
+      DOCKER_INFLUXDB_INIT_BUCKET: vclu
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: TWOJ_TOKEN
+  grafana:
+    image: grafana/grafana
+    restart: unless-stopped
+    ports: ["3000:3000"]
+    volumes: ["grafana:/var/lib/grafana"]
+    environment:
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+volumes:
+  influx:
+  grafana:
+```
+
+3. Uruchom: `docker compose up -d`. Przy kolejnych uruchomieniach baza trzyma dane w woluminach.
+4. **Pomiń Krok 2**: organizacja `dom`, bucket `vclu` i token (ten, który wpisałeś jako `TWOJ_TOKEN`) już istnieją.
+5. W Kroku 4 wpisz adres serwera, a nie `127.0.0.1`, jeśli vCLU nie działa na tym samym komputerze.
+6. W Kroku 5 w Grafanie wpisz URL bazy `http://influxdb:8086` (kontenery widzą się po nazwie).
+7. **Pomiń też połowę Kroku 6**: osadzanie i dostęp anonimowy są już włączone w pliku powyżej.
+
+Aktualizacja: `docker compose pull && docker compose up -d`.
+
 **Krok 2. InfluxDB.** Otwórz `http://ADRES-SERWERA:8086`, kliknij **Get Started**, wpisz użytkownika i hasło,
 organizację `dom` i bucket `vclu`. Na końcu kliknij **Configure Later**. Potem **Load Data → API Tokens →
 Generate API Token → Custom API Token**, w **Buckets** zaznacz **Write** dla `vclu`, i skopiuj token (pokaże się raz).
