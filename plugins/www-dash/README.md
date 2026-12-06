@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.11.0
+# www dash (@vonxavier/www-dash) 0.12.0
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -275,109 +275,19 @@ godzinę i dni, kliknij **Dodaj plan**. **⏸** wstrzymuje, **🗑** usuwa.
 Blokada chroni układ, zdjęcia, sceny i plany. Sterowanie urządzeniami i uruchamianie scen działa bez PIN-u.
 Zapomniany PIN: wpisz nowy w **⚙** pluginu.
 
-## Wykresy na lata: InfluxDB i Grafana
+## Wykresy na lata: plugin Historia
 
-Karty www dash pamiętają około doby. Żeby mieć wykresy z miesięcy i lat, wysyłaj pomiary do bazy **InfluxDB**,
-a rysuj **Grafaną**. Wysyła istniejący plugin **InfluxDB Metrics**, a www dash mówi mu co. Wszystko działa
-na Twoim serwerze, bez Dockera i bez chmury.
+Karty www dash pamiętają około doby. Wykresy z miesięcy i lat daje osobny plugin **Historia**
+([instrukcja](../historia/README.md)): jedna komenda na serwerze stawia InfluxDB i Grafanę, a plugin wysyła
+do bazy pomiary urządzeń. Po jego zainstalowaniu w www dash pojawia się:
 
-**Krok 1. Baza i Grafana na serwerze** (Debian/Ubuntu, jako root):
+- **📊 Historia (Grafana)** w szczegółach urządzenia (przytrzymaj kartę): otwiera wykres tego urządzenia
+  z całej historii,
+- karta **Wykres Grafany** (**✏️ Edytuj → + Dodaj → Karty dodatkowe**): w Grafanie menu panelu → **Share → Link**,
+  skopiuj, w karcie **⚙** wklej link i wybierz zakres czasu,
+- karta **Status Historii** i wiersz „Historia: wysłano …” w **✏️ Edytuj → Ekran**.
 
-```bash
-apt-get install -y curl gnupg wget apt-transport-https
-mkdir -p /etc/apt/keyrings
-curl --silent --location -O https://repos.influxdata.com/influxdata-archive.key
-gpg --show-keys --with-fingerprint --with-colons ./influxdata-archive.key 2>&1 \
- | grep -q '^fpr::*24C975CBA61A024EE1B631787C3D57159FC2F927:$' \
- && cat influxdata-archive.key | gpg --dearmor > /etc/apt/keyrings/influxdata-archive.gpg \
- && echo 'deb [signed-by=/etc/apt/keyrings/influxdata-archive.gpg] https://repos.influxdata.com/debian stable main' > /etc/apt/sources.list.d/influxdata.list
-apt-get update && apt-get install -y influxdb2
-systemctl enable --now influxdb
-
-wget -O /etc/apt/keyrings/grafana.asc https://apt.grafana.com/gpg-full.key
-chmod 644 /etc/apt/keyrings/grafana.asc
-echo "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main" > /etc/apt/sources.list.d/grafana.list
-apt-get update && apt-get install -y grafana
-systemctl enable --now grafana-server
-```
-
-**Krok 1 (wariant z Dockerem).** Jeśli wolisz Dockera, zamiast komend wyżej:
-
-1. Zainstaluj Dockera z wtyczką Compose (instrukcja: docs.docker.com/engine/install).
-2. Utwórz katalog, np. `mkdir ~/wykresy && cd ~/wykresy`, a w nim plik `docker-compose.yml`. Wpisz własne hasło
-   i własny token (wygeneruj: `openssl rand -hex 32`):
-
-```yaml
-services:
-  influxdb:
-    image: influxdb:2
-    restart: unless-stopped
-    ports: ["8086:8086"]
-    volumes: ["influx:/var/lib/influxdb2"]
-    environment:
-      DOCKER_INFLUXDB_INIT_MODE: setup
-      DOCKER_INFLUXDB_INIT_USERNAME: admin
-      DOCKER_INFLUXDB_INIT_PASSWORD: TWOJE_HASLO_MIN_8_ZNAKOW
-      DOCKER_INFLUXDB_INIT_ORG: dom
-      DOCKER_INFLUXDB_INIT_BUCKET: vclu
-      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: TWOJ_TOKEN
-  grafana:
-    image: grafana/grafana
-    restart: unless-stopped
-    ports: ["3000:3000"]
-    volumes: ["grafana:/var/lib/grafana"]
-    environment:
-      GF_SECURITY_ALLOW_EMBEDDING: "true"
-      GF_AUTH_ANONYMOUS_ENABLED: "true"
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
-volumes:
-  influx:
-  grafana:
-```
-
-3. Uruchom: `docker compose up -d`. Przy kolejnych uruchomieniach baza trzyma dane w woluminach.
-4. **Pomiń Krok 2**: organizacja `dom`, bucket `vclu` i token (ten, który wpisałeś jako `TWOJ_TOKEN`) już istnieją.
-5. W Kroku 4 wpisz adres serwera, a nie `127.0.0.1`, jeśli vCLU nie działa na tym samym komputerze.
-6. W Kroku 5 w Grafanie wpisz URL bazy `http://influxdb:8086` (kontenery widzą się po nazwie).
-7. **Pomiń też połowę Kroku 6**: osadzanie i dostęp anonimowy są już włączone w pliku powyżej.
-
-Aktualizacja: `docker compose pull && docker compose up -d`.
-
-**Krok 2. InfluxDB.** Otwórz `http://ADRES-SERWERA:8086`, kliknij **Get Started**, wpisz użytkownika i hasło,
-organizację `dom` i bucket `vclu`. Na końcu kliknij **Configure Later**. Potem **Load Data → API Tokens →
-Generate API Token → Custom API Token**, w **Buckets** zaznacz **Write** dla `vclu`, i skopiuj token (pokaże się raz).
-
-**Krok 3. Plugin w vCLU.** Zainstaluj **InfluxDB Metrics** (zakładka Plugins) i zezwól mu na sieć lokalną.
-
-**Krok 4. www dash.** Plugins → www dash → **⚙**, wypełnij pola InfluxDB (adres `http://127.0.0.1:8086`, gdy baza
-stoi na tym samym komputerze co vCLU, w przeciwnym razie adres serwera; organizacja, bucket, token), Dalej,
-Dalej (Dashboardy) i **Zapisz do modułu i przeładuj**. Po minucie **✏️ Edytuj → Ekran** pokaże
-„InfluxDB: wysłano …”. Można też dodać kartę **Status InfluxDB**.
-
-**Krok 5. Grafana.** Otwórz `http://ADRES-SERWERA:3000` (login i hasło `admin`, zmień hasło). **Connections →
-Data sources → Add → InfluxDB**: Query language **Flux**, URL `http://127.0.0.1:8086`, Organization `dom`, Token,
-Default Bucket `vclu`, **Save & test**. Potem **Dashboards → New → Add visualization** i zapytanie
-(zmień ścieżkę urządzenia na swoją, wszystkie widać w www dash w szczegółach urządzenia):
-
-```
-from(bucket: "vclu")
-  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
-  |> filter(fn: (r) => r._measurement == "vclu" and r._field == "value" and r.path == "salon:temp")
-  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)
-```
-
-Zapisz dashboard. Każdy punkt ma znaczniki `path`, `name`, `area`, `type`, a pola `value` (a dla ściemniaczy
-też `level`).
-
-**Krok 6. Wykres w www dash.** W Grafanie włącz osadzanie: w pliku `/etc/grafana/grafana.ini` w sekcji `[security]`
-ustaw `allow_embedding = true`, a w sekcji `[auth.anonymous]` ustaw `enabled = true` i `org_role = Viewer`
-(inaczej ramka poprosi o login). Wykonaj `systemctl restart grafana-server`. Potem w panelu Grafany:
-**menu panelu → Share → Link**, skopiuj link. W www dash: **✏️ Edytuj → + Dodaj → Karty dodatkowe → Wykres
-Grafany**, **⚙** i wklej link; wybierz zakres czasu.
-
-Uwaga: Grafana z dostępem anonimowym jest widoczna dla każdego w Twojej sieci. Nie wystawiaj jej do internetu.
-Grafana otwarta z innego adresu niż www dash (np. przez VPN zamiast sieci domowej) pokaże się tylko wtedy, gdy
-w karcie wpiszesz adres osiągalny z tego urządzenia.
+Adres Grafany bierze się z pluginu Historia. W **⚙ → Adres Grafany** możesz wpisać inny.
 
 ## Zawartość z pluginów
 
@@ -474,6 +384,8 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
+- 0.12.0: wykresy na lata przeniesione do osobnego pluginu Historia (www dash tylko je pokazuje: przycisk
+  Historia w szczegółach, karta Status Historii). Z ustawień zniknęły pola InfluxDB.
 - 0.11.0: przeciąganie palcem między widokami, okrągły znaczek menu, automatyczny widok z kartą na pomieszczenie, eksport pomiarów do InfluxDB (plugin InfluxDB Metrics), karta Wykres Grafany, karta Status InfluxDB.
 - 0.10.0: mozaika pomieszczeń (kafelki pokoi ze zdjęciami, dotyk przełącza światła), dom na planie (strefy
   pokoi, które świecą, z przeciąganiem i zmianą rozmiaru), motyw „szkło”.

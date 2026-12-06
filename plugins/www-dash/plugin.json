@@ -1,8 +1,8 @@
 {
   "id": "www-dash",
   "name": "www dash",
-  "version": "0.11.0",
-  "description": "Twój panel domu w przeglądarce: automatyczny widok z pokoi, mozaika pomieszczeń ze zdjęciami, dom na planie ze strefami pokoi, karty, historia, zawartość z pluginów, tryb tabletu, eksport do InfluxDB i wykresy Grafany; za loginem i hasłem. Kreator generuje moduł.",
+  "version": "0.12.0",
+  "description": "Twój panel domu w przeglądarce: automatyczny widok z pokoi, mozaika pomieszczeń ze zdjęciami, dom na planie ze strefami pokoi, karty, historia, zawartość z pluginów, tryb tabletu, przeciąganie palcem między widokami, wykresy z pluginu Historia; za loginem i hasłem. Kreator generuje moduł.",
   "author": "VonXavier",
   "api": 2,
   "requires": {

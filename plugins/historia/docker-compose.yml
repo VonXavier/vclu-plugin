@@ -1,0 +1,36 @@
+# InfluxDB i Grafana dla pluginu Historia (wariant z Dockerem).
+# W tym samym katalogu: plik .env z dwiema liniami (INFLUX_TOKEN=... i INFLUX_PASSWORD=...) oraz katalog grafana/.
+services:
+  influxdb:
+    image: influxdb:2
+    restart: unless-stopped
+    ports: ["8086:8086"]
+    volumes: ["influx:/var/lib/influxdb2"]
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_PASSWORD}
+      DOCKER_INFLUXDB_INIT_ORG: dom
+      DOCKER_INFLUXDB_INIT_BUCKET: vclu
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN}
+  grafana:
+    image: grafana/grafana
+    restart: unless-stopped
+    ports: ["3000:3000"]
+    depends_on: [influxdb]
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./grafana/datasource.yaml:/etc/grafana/provisioning/datasources/vclu.yaml:ro
+      - ./grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/vclu.yaml:ro
+      - ./grafana/vclu.json:/var/lib/grafana/dashboards/vclu.json:ro
+    environment:
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_ORG: dom
+      INFLUX_BUCKET: vclu
+      INFLUX_TOKEN: ${INFLUX_TOKEN}
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+volumes:
+  influx:
+  grafana:
