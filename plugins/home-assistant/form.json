@@ -71,6 +71,18 @@
         "en": "Changes in Home Assistant reach vCLU at once. The read below stays as the backup"
       }
     },
+    "mqttBack": {
+      "type": "boolean",
+      "default": false,
+      "label": {
+        "pl": "Odsyłaj encje z powrotem do Home Assistanta (MQTT)",
+        "en": "Send the entities back to Home Assistant (MQTT)"
+      },
+      "description": {
+        "pl": "Zwykle wyłączone: encja już jest w Home Assistancie, a vCLU wysłałby ją przez MQTT drugi raz jako kopię (vclu_ha_…). HomeKit, aplikacja i dashboardy działają bez tego",
+        "en": "Usually off: the entity is in Home Assistant already, and vclu would send it over MQTT again as a copy (vclu_ha_…). HomeKit, the app and dashboards work without it"
+      }
+    },
     "interval": {
       "type": "number",
       "default": 10,

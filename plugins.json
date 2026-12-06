@@ -49,7 +49,7 @@
     {
       "id": "home-assistant",
       "name": "Home Assistant",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "description": "Encje Home Assistanta w vCLU jednym kliknięciem: światła, przełączniki, zamki, czujniki, rolety, termostaty, wentylatory, odtwarzacze, odkurzacze, listy zadań i sceny, zmiany na żywo, wywoływanie usług i zdarzenia, opcjonalnie z przypisaniem do obiektów Grenton",
       "author": "VonXavier",
       "path": "plugins/home-assistant",
