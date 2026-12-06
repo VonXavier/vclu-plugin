@@ -127,3 +127,14 @@ Każdy obiekt ma `getValue()`, `isOnline()` i `onChange(cb)`. Przełącznik ma p
 `toggle()` i `isOn()`. Światło dodaje `setBrightness(0-100)`, `setColorTemp(kelwiny)` i `setColor(r, g, b)`.
 Roleta ma `open()`, `close()`, `stop()` i `setPosition(0-100)`. Wentylator ma `setSpeed(0-100)`, termostat `setSetpoint(temperatura)`, a scena `execute()`.
 Identyfikatory urządzeń i kody funkcji zobaczysz w kroku z urządzeniami kreatora.
+
+## Zgłaszanie problemów
+
+Żeby błąd dało się szybko naprawić, dołącz do zgłoszenia:
+
+- **Wersję wtyczki** z nagłówka kreatora (np. v0.6.0).
+- **Urządzenie:** nazwę, kategorię i kody funkcji z kroku **Urządzenia**. Przy kamerach, zamkach i bramach garażowych
+  to kody są najważniejsze, bo wtyczka jeszcze ich nie obsługuje.
+- **Log:** w `/debug` ustaw poziom debug dla wtyczki Tuya, powtórz problem i wklej linijki ze strzałkami:
+  `<-` to polecenie wysłane do urządzenia, a `-> push` to odpowiedź Tuya (kod i wartość).
+- **Opis:** co zrobiłeś, co się stało i co powinno się stać (np. kolor ustawiony w aplikacji nie zgadza się z vCLU).
