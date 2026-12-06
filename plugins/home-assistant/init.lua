@@ -16,12 +16,13 @@
     setpoint (a number that can be set), binary, text, cover, fan, climate and scene.
 
     Home Assistant's REST API: the state of all entities is read every few seconds (one request)
-    and again, for the one entity, right after a command.
+    and again, for the one entity, right after a command. Changes also arrive at once over
+    Home Assistant's WebSocket (state_changed events) when vclu allows it; the read is the backup.
 ]]
 
 local plugin = Plugin:new("home-assistant", {
     name = "Home Assistant",
-    version = "0.1.0",
+    version = "0.2.0",
     description = "Home Assistant entities as vclu objects, optionally linked to Grenton objects"
 })
 if type(plugin.discover) ~= "function" or type(plugin.moduleCode) ~= "function" then
@@ -47,14 +48,28 @@ local DOMAIN_KIND = {
     binary_sensor = "binary", person = "binary", device_tracker = "binary",
     select = "text", input_select = "text", input_text = "text",
     scene = "scene", script = "scene", button = "scene", input_button = "scene",
+    lock = "switch", vacuum = "switch", humidifier = "switch", siren = "switch",
+    valve = "cover", media_player = "media", alarm_control_panel = "text",
 }
 
 -- the order of the wizard's list: what is switched first, readings last
 local DOMAIN_ORDER = {
     light = 1, switch = 2, cover = 3, climate = 4, fan = 5, input_boolean = 6, scene = 7, script = 8,
     button = 9, input_button = 9, automation = 10, input_number = 11, number = 11, select = 12,
-    input_select = 12, input_text = 12, person = 13, binary_sensor = 14, device_tracker = 15, sensor = 16,
+    input_select = 12, input_text = 12, lock = 3, valve = 3, vacuum = 5, humidifier = 5, siren = 6,
+    media_player = 6, alarm_control_panel = 13, person = 13, binary_sensor = 14, device_tracker = 15, sensor = 16,
 }
+
+-- switch-kind domains that are not on/off: what is "on" and the services that switch it
+local SWITCH = {
+    lock = { on = { locked = true }, off = { unlocked = true, open = true, jammed = true },
+        onSvc = "lock", offSvc = "unlock", toggle = false },
+    vacuum = { on = { cleaning = true }, off = { docked = true, idle = true, paused = true, returning = true, error = true },
+        onSvc = "start", offSvc = "return_to_base", toggle = false },
+}
+
+-- domains whose changes are one-way only, Home Assistant to Grenton: a Grenton script must not open a lock
+local ONE_WAY = { lock = true, alarm_control_panel = true }
 
 -- a domain's service that runs a "scene"-kind entity
 local RUN = {
@@ -62,7 +77,7 @@ local RUN = {
     button = { "button", "press" }, input_button = { "input_button", "press" },
 }
 
-local settings = { url = "", interval = 10, domains = "" }
+local settings = { url = "", interval = 10, domains = "", push = true }
 
 --------------------------------------------------------------------------------
 -- Helpers
@@ -254,13 +269,22 @@ local kinds = {}
 function kinds.switch(id)
     local obj = newBase(id)
     local domain = domainOf(id)
+    local special = SWITCH[domain] -- a lock is "on" when locked, a vacuum when cleaning
     function obj:_refresh()
         local st = self:_state()
-        if st == "on" then self:_update(1) elseif st == "off" then self:_update(0) end
+        if special then
+            if special.on[st] then self:_update(1) elseif special.off[st] then self:_update(0) end
+        elseif st == "on" then self:_update(1) elseif st == "off" then self:_update(0) end
     end
-    function obj:switchOn() call(domain, "turn_on", { entity_id = id }, id) end
-    function obj:switchOff() call(domain, "turn_off", { entity_id = id }, id) end
-    function obj:toggle() call(domain, "toggle", { entity_id = id }, id) end
+    function obj:switchOn() call(domain, special and special.onSvc or "turn_on", { entity_id = id }, id) end
+    function obj:switchOff() call(domain, special and special.offSvc or "turn_off", { entity_id = id }, id) end
+    function obj:toggle()
+        if special then
+            if self._value == 1 then self:switchOff() else self:switchOn() end
+        else
+            call(domain, "toggle", { entity_id = id }, id)
+        end
+    end
     function obj:isOn() return self._value == 1 end
     function obj:set(_, v) if isOnValue(v) then self:switchOn() else self:switchOff() end end
     function obj:setValue(v) self:set(nil, v) end -- bind(a, b) writes a value by setValue
@@ -391,6 +415,10 @@ end
 -- A cover: the value is the position, 0 closed to 100 open
 function kinds.cover(id)
     local obj = newBase(id)
+    local domain = domainOf(id) -- "cover", or "valve" with services of its own names
+    local svc = domain == "valve"
+        and { open = "open_valve", close = "close_valve", stop = "stop_valve", pos = "set_valve_position" }
+        or { open = "open_cover", close = "close_cover", stop = "stop_cover", pos = "set_cover_position" }
     function obj:getPosition() return self._value end
     function obj:_refresh()
         local p = num(self:_attr("current_position"))
@@ -400,9 +428,9 @@ function kinds.cover(id)
         end
         if p ~= nil then self:_update(clamp(round(p), 0, 100)) end
     end
-    function obj:open() call("cover", "open_cover", { entity_id = id }, id) end
-    function obj:close() call("cover", "close_cover", { entity_id = id }, id) end
-    function obj:stop() call("cover", "stop_cover", { entity_id = id }, id) end
+    function obj:open() call(domain, svc.open, { entity_id = id }, id) end
+    function obj:close() call(domain, svc.close, { entity_id = id }, id) end
+    function obj:stop() call(domain, svc.stop, { entity_id = id }, id) end
     function obj:setPosition(p)
         p = num(p)
         if not p then return end
@@ -411,7 +439,7 @@ function kinds.cover(id)
             if p >= 50 then self:open() else self:close() end
             return
         end
-        call("cover", "set_cover_position", { entity_id = id, position = p }, id)
+        call(domain, svc.pos, { entity_id = id, position = p }, id)
     end
     function obj:set(_, v) self:setPosition(v) end
     return obj
@@ -487,6 +515,43 @@ function kinds.climate(id)
     return obj
 end
 
+-- A media player: 1 when it is on (not off, standby or unavailable), plus playback and volume
+function kinds.media(id)
+    local obj = newBase(id)
+    function obj:_refresh()
+        local st = self:_state()
+        if st == nil or st == "unavailable" or st == "unknown" then return end
+        self:_update((st == "off" or st == "standby") and 0 or 1)
+    end
+    function obj:isOn() return self._value == 1 end
+    function obj:getPlayback() return self:_state() end -- playing, paused, idle...
+    function obj:getVolume()
+        local v = num(self:_attr("volume_level"))
+        return v and round(v * 100) or nil
+    end
+    local function svc(name, data)
+        data = data or {}
+        data.entity_id = id
+        call("media_player", name, data, id)
+    end
+    function obj:switchOn() svc("turn_on") end
+    function obj:switchOff() svc("turn_off") end
+    function obj:toggle() svc("toggle") end
+    function obj:play() svc("media_play") end
+    function obj:pause() svc("media_pause") end
+    function obj:playPause() svc("media_play_pause") end
+    function obj:stop() svc("media_stop") end
+    function obj:next() svc("media_next_track") end
+    function obj:previous() svc("media_previous_track") end
+    function obj:setVolume(p)
+        p = num(p)
+        if p then svc("volume_set", { volume_level = clamp(p, 0, 100) / 100 }) end
+    end
+    function obj:set(_, v) if isOnValue(v) then self:switchOn() else self:switchOff() end end
+    function obj:setValue(v) self:set(nil, v) end
+    return obj
+end
+
 -- A scene, script or button: expose(obj, "scene")
 function kinds.scene(id)
     local obj = newBase(id)
@@ -500,6 +565,83 @@ function kinds.scene(id)
     end
     obj.trigger = obj.execute
     return obj
+end
+
+--------------------------------------------------------------------------------
+-- Push: Home Assistant's WebSocket, state_changed events
+--------------------------------------------------------------------------------
+
+local push = { conn = nil, gen = 0, open = false, backoff = 2, retry = nil, off = false }
+
+local function closePush()
+    push.gen = push.gen + 1
+    push.open = false
+    if push.retry then plugin:clearTimer(push.retry) push.retry = nil end
+    if push.conn then
+        local c = push.conn
+        push.conn = nil
+        pcall(function() c:close() end)
+    end
+end
+
+local startPush
+
+local function retryPush()
+    if push.retry or push.off then return end
+    push.retry = plugin:setTimeout(push.backoff * 1000, function()
+        push.retry = nil
+        startPush()
+    end)
+    push.backoff = math.min(push.backoff * 2, 300)
+end
+
+startPush = function()
+    if push.conn or push.off or not settings.push then return end
+    local base, token = baseUrl(), plugin:secret("token")
+    if not base or not token or token == "" then return end
+    local url = (base:gsub("^http", "ws")) .. "/api/websocket" -- http -> ws, https -> wss
+    push.gen = push.gen + 1
+    local gen = push.gen
+    local conn, err = plugin:websocket(url)
+    if not conn then
+        plugin:log("warn", "WebSocket of Home Assistant not opened (" .. tostring(err) .. "), reading only")
+        retryPush()
+        return
+    end
+    if type(conn.send) ~= "function" then
+        -- this vclu cannot send over a WebSocket, so it cannot sign in: reading only
+        push.off = true
+        pcall(function() conn:close() end)
+        plugin:log("info", "this vclu cannot send over a WebSocket: changes come with the read")
+        return
+    end
+    push.conn = conn
+    local function send(t) conn:send(JSON:encode(t)) end
+    conn:onMessage(function(data)
+        if gen ~= push.gen then return end
+        local m = decode(data)
+        if type(m) ~= "table" then return end
+        if m.type == "auth_required" then
+            send({ type = "auth", access_token = token })
+        elseif m.type == "auth_ok" then
+            push.open, push.backoff = true, 2
+            send({ id = 1, type = "subscribe_events", event_type = "state_changed" })
+            plugin:log("info", "Home Assistant: changes arrive at once")
+        elseif m.type == "auth_invalid" then
+            push.off = true -- the token is refused: the read says it too
+            plugin:log("warn", "Home Assistant refused the token over the WebSocket")
+        elseif m.type == "event" and type(m.event) == "table" and type(m.event.data) == "table" then
+            local new = m.event.data.new_state
+            if type(new) == "table" and type(new.entity_id) == "string" and objs[new.entity_id] then
+                applyState(new)
+            end
+        end
+    end)
+    conn:onClose(function()
+        if gen ~= push.gen then return end
+        push.conn, push.open = nil, false
+        retryPush()
+    end)
 end
 
 --------------------------------------------------------------------------------
@@ -517,6 +659,7 @@ local function ensureRunning()
                 if not list then done(nil, err) return end
                 lastError = nil
                 for _, s in ipairs(list) do applyState(s) end
+                startPush()
                 done(list)
             end)
         end,
@@ -558,11 +701,14 @@ plugin:onInit(function(cfg)
     settings.url = tostring(cfg.url or "")
     settings.domains = tostring(cfg.domains or "")
     settings.interval = math.max(3, plugin:coerceNumber(cfg.interval, 10))
+    settings.push = cfg.push ~= false
 end)
 
 plugin:onCleanup(function()
     if poller then poller:stop() end
     poller = nil
+    closePush()
+    push.off = false
     for _, t in pairs(timers) do plugin:clearTimer(t) end
     timers = {}
     states, objs = {}, {}
@@ -610,7 +756,7 @@ local function rowOf(s, areas, wanted)
 
     local extra = { kind = kind }
     local expose = ({ switch = "switch", light = "light", cover = "cover", fan = "fan", climate = "climate",
-        scene = "scene" })[kind]
+        scene = "scene", media = "switch" })[kind]
     if kind == "number" then
         local unit, class = attrs.unit_of_measurement, attrs.device_class
         if type(unit) ~= "string" then unit = nil end
@@ -759,7 +905,7 @@ plugin:moduleCode(function(cfg, rows)
                     local g = "g" .. i
                     local missing = q("home-assistant: no Grenton object " .. grenton)
                     out[#out + 1] = string.format("local %s = _:get(%s)", g, q(grenton))
-                    if kind == "binary" or kind == "number" then
+                    if kind == "binary" or kind == "number" or ONE_WAY[domainOf(r.entity)] then
                         out[#out + 1] = string.format("if %s then bind(%s, %s, { oneWay = true }) else print(%s) end",
                             g, v, g, missing)
                     else

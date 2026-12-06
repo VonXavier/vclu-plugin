@@ -37,6 +37,18 @@
         "en": "E.g. light,switch,cover,climate. Handy when there are very many entities"
       }
     },
+    "push": {
+      "type": "boolean",
+      "default": true,
+      "label": {
+        "pl": "Natychmiastowe zmiany (WebSocket)",
+        "en": "Instant changes (WebSocket)"
+      },
+      "description": {
+        "pl": "Zmiany z Home Assistanta trafiają do vCLU od razu. Odczyt poniżej zostaje jako zabezpieczenie",
+        "en": "Changes in Home Assistant reach vCLU at once. The read below stays as the backup"
+      }
+    },
     "interval": {
       "type": "number",
       "default": 10,
@@ -48,8 +60,8 @@
         "en": "Read the state every"
       },
       "description": {
-        "pl": "Jedno zapytanie o wszystkie encje. Po poleceniu stan jest odczytywany od razu",
-        "en": "One request for all entities. After a command the state is read at once"
+        "pl": "Jedno zapytanie o wszystkie encje, zabezpieczenie dla zmian na żywo. Po poleceniu stan jest odczytywany od razu",
+        "en": "One request for all entities, the backup for live changes. After a command the state is read at once"
       }
     }
   },

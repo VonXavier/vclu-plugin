@@ -5,7 +5,8 @@ co wystawić w vCLU i (opcjonalnie) do którego obiektu Grenton to podpiąć. Je
 
 Wymagania: vCLU 1.14 lub nowszy i Home Assistant dostępny z vCLU po HTTP (domyślnie port 8123).
 
-> **Status:** wersja wstępna, jeszcze nie sprawdzona na prawdziwym Home Assistancie. Jeśli coś nie działa,
+> **Status:** odczyt i sterowanie sprawdzone na prawdziwym Home Assistancie (0.1.0). Zmiany na żywo przez WebSocket
+> oraz zamki, odtwarzacze, odkurzacze i zawory są nowe w 0.2.0 i jeszcze nie sprawdzone. Jeśli coś nie działa,
 > zajrzyj do **Debug → Logs**.
 
 ## Co obsługuje
@@ -23,9 +24,16 @@ Wymagania: vCLU 1.14 lub nowszy i Home Assistant dostępny z vCLU po HTTP (domy�
 | `input_number`, `number` | liczba z możliwością ustawienia |
 | `select`, `input_select`, `input_text` | tekst (tylko odczyt); ustawisz go ze skryptu |
 | `scene`, `script`, `button`, `input_button` | scena, czyli przycisk uruchamiający |
+| `lock` | przełącznik: 1 zamknięty, 0 otwarty (zamknij i otwórz) |
+| `media_player` | przełącznik wł./wył. oraz odtwarzanie, pauza, następny, poprzedni i głośność |
+| `vacuum` | przełącznik: 1 sprząta (start), 0 wraca do bazy |
+| `valve` | roleta: otwórz, zamknij, stop i pozycja 0-100% |
+| `humidifier`, `siren` | przełącznik |
+| `alarm_control_panel` | tekst z trybem alarmu (tylko odczyt) |
 
-Zamki, alarmy, kamery, odtwarzacze i inne domeny **nie są obsługiwane**: zamki i alarmy celowo, żeby nie trafiły
-do Grentona przypadkiem.
+**Zamki i alarmy trafiają do Grentona tylko w jedną stronę** (z Home Assistanta do obiektu), żeby skrypt Grentona
+nie mógł ich przypadkiem otworzyć lub wyłączyć. Sterować zamkiem możesz z vCLU. Kamery, aktualizacje, pogoda i inne
+domeny nie są obsługiwane.
 
 ## 1. Token w Home Assistancie
 
@@ -61,11 +69,13 @@ Na starcie obiekt dostaje stan encji.
 
 ## Jak to działa
 
-- **Odczyt:** co ustawiony czas (domyślnie 10 s) wtyczka czyta stan wszystkich encji jednym zapytaniem do `/api/states`.
-  Po poleceniu stan encji jest czytany od razu, więc zmiana z vCLU widać natychmiast.
+- **Zmiany na żywo:** wtyczka łączy się z WebSocketem Home Assistanta i dostaje zdarzenia `state_changed`, więc
+  włącznik w ścianie zmienia obiekt w vCLU od razu. Gdy vCLU nie pozwala wysyłać przez WebSocket albo połączenie padnie,
+  wtyczka łączy się ponownie, a w międzyczasie działa odczyt. Wyłączysz to w ustawieniach (**Natychmiastowe zmiany**).
+- **Odczyt (zabezpieczenie):** co ustawiony czas (domyślnie 10 s) wtyczka czyta stan wszystkich encji jednym zapytaniem
+  do `/api/states`. Przy działającym WebSockecie możesz go wydłużyć.
+- Po poleceniu stan encji jest czytany od razu.
 - **Sterowanie:** wtyczka wywołuje usługi Home Assistanta (`light.turn_on`, `cover.set_cover_position` i tak dalej).
-- **Zmiany w Home Assistancie** (np. włącznik w ścianie) trafiają do vCLU przy najbliższym odczycie, czyli do kilku
-  sekund. Na wielkiej instalacji wydłuż odczyt w ustawieniach.
 - Pomieszczenia pobiera szablon `area_name()` Home Assistanta. Gdy się nie uda, lista jest bez pomieszczeń.
 - Wtyczka działa lokalnie, bez chmury. Uprawnienie sieci domowej obejmuje porty 8123, 80 i 443; przy innym porcie
   zmień je na stronie wtyczek.
@@ -88,9 +98,9 @@ local g = _:get("CLU221010939.DOU0001")
 bind(g, lampa, { initial = lampa })
 ```
 
-Rodzaje (`kind`): `switch`, `light`, `number`, `setpoint`, `binary`, `text`, `cover`, `fan`, `climate`, `scene`.
+Rodzaje (`kind`): `switch`, `light`, `number`, `setpoint`, `binary`, `text`, `cover`, `fan`, `climate`, `media`, `scene`.
 Bez `kind` wynika z domeny (czujnik `sensor` to liczba, dla tekstu podaj `{ kind = "text" }`).
 Każdy obiekt ma `getValue()`, `isOnline()` i `onChange(cb)`. Przełącznik ma ponadto `switchOn()`, `switchOff()`,
 `toggle()` i `isOn()`. Światło dodaje `setBrightness(0-100)`, `setColorTemp(kelwiny)` i `setColor(r, g, b)`.
 Roleta ma `open()`, `close()`, `stop()` i `setPosition(0-100)`. Wentylator ma `setSpeed(0-100)`, termostat
-`setSetpoint(temperatura)`, `switchOn()`, `switchOff()` i `setMode("heat")`, a scena `execute()`.
+`setSetpoint(temperatura)`, `switchOn()`, `switchOff()` i `setMode("heat")`, odtwarzacz `play()`, `pause()`, `next()`, `previous()` i `setVolume(0-100)`, a scena `execute()`.

@@ -49,8 +49,8 @@
     {
       "id": "home-assistant",
       "name": "Home Assistant",
-      "version": "0.1.0",
-      "description": "Encje Home Assistanta w vCLU jednym kliknięciem: światła, przełączniki, czujniki, rolety, termostaty, wentylatory i sceny, opcjonalnie z przypisaniem do obiektów Grenton",
+      "version": "0.2.0",
+      "description": "Encje Home Assistanta w vCLU jednym kliknięciem: światła, przełączniki, zamki, czujniki, rolety, termostaty, wentylatory, odtwarzacze, odkurzacze i sceny, zmiany na żywo, opcjonalnie z przypisaniem do obiektów Grenton",
       "author": "VonXavier",
       "path": "plugins/home-assistant",
       "tags": ["home-assistant", "entities", "grenton"],
