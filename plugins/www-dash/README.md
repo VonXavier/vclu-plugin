@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.9.0
+# www dash (@vonxavier/www-dash) 0.10.0
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -117,13 +117,46 @@ Kliknij **✏️ Edytuj**. Na koniec **✔ Gotowe**. Zmiany zapisują się same.
 4. Przeciągnij kartę na lampę na zdjęciu.
 5. **✔ Gotowe**.
 
+### Mozaika pomieszczeń (kafelki ze zdjęciami)
+
+Kafelek na każdy pokój, ze zdjęciem w tle, temperaturą i liczbą zapalonych świateł. **Dotknięcie kafelka zapala
+albo gasi wszystkie światła w pokoju.** Zapalony kafelek się rozjaśnia i dostaje złotą ramkę.
+
+1. Urządzenia w vCLU muszą mieć ustawiony pokój (`area`). Bez tego nie ma z czego zrobić kafelków.
+2. **✏️ Edytuj → Widok → ▦ Mozaika pomieszczeń**. (W pustym widoku ten sam przycisk jest na ekranie powitalnym.)
+   Gdy bieżący widok ma już karty, powstaje nowy widok „Pomieszczenia”.
+3. Kafelki od razu działają, jeszcze bez zdjęć (ciemny gradient).
+4. Zdjęcie: w trybie **Edytuj** kliknij **⚙** na kafelku → **🖼 Zdjęcie kafelka (wgraj)** → wybierz fotografię.
+   Strona zmniejsza ją sama (około 85 kB). **Usuń zdjęcie kafelka** je kasuje.
+5. **✔ Gotowe**. Najlepiej wygląda z motywem **Ekran → Motyw → szkło**.
+
+Zwykłą kartę **Pokój** też zamienisz w taki kafelek: **⚙ → Kafelek w stylu mozaiki**.
+Zdjęć kafelków może być najwyżej 12 w całym panelu.
+
+### Dom na planie (strefy pokoi)
+
+Plan lub przekrój domu (może to być wygenerowana grafika albo zdjęcie rzutu), a na nim prostokątne **strefy
+pokoi**. Strefa, w której świeci się światło, rozświetla się na złoto. Dotknięcie strefy zapala albo gasi
+światła w tym pokoju.
+
+1. Najpierw **✏️ Edytuj → Widok → 🏡 Dom na planie: strefy pokoi**. Powstaje widok „Dom na planie” ze strefami
+   rozłożonymi równo na ekranie, po jednej na pokój.
+2. Wgraj plan domu przyciskiem **Zdjęcie** (w górnym pasku w trybie edycji).
+3. Przeciągnij każdą strefę na właściwy pokój. Fioletowy róg **⤡** zmienia jej szerokość i wysokość.
+4. **⚙** na strefie: nazwa, kolor poświaty, wielkość tekstu, godziny pokazywania.
+5. Lampy, rolety i czujniki w pokojach dodasz jak zwykle: **+ Dodaj**, potem przeciągnij kartę na plan.
+   Kształt **poświata** daje świecącą lampę w konkretnym miejscu.
+6. **✔ Gotowe**.
+
+Gdy zdjęcie planu nie mieści się na ekranie, zmniejsz **Ekran → Rozmiar kart**.
+
 ### Karty dodatkowe (**+ Dodaj → Karty dodatkowe**)
 
 | Karta | Co daje |
 |---|---|
 | Nagłówek sekcji | napis na całą szerokość, np. „Kuchnia” |
 | Lista urządzeń | kilka urządzeń w jednej karcie (zaznaczasz je w ⚙) |
-| Pokój | temperatura i wilgotność pokoju, przyciski **Zapal** i **Zgaś** |
+| Pokój | temperatura i wilgotność pokoju, przyciski **Zapal** i **Zgaś**; może być kafelkiem ze zdjęciem albo strefą na planie (niżej) |
 | Zegar i data | zegar |
 | Zgaś światła | gasi światła, które są w tym widoku |
 | Przycisk do widoku | przejście do innej zakładki |
@@ -325,9 +358,12 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 - Strona nie działa przez chmurę vCLU ani w aplikacji vclu.
 - Brak mapy, odtwarzaczy muzyki i panelu alarmu.
 - Zmiana portu może wymagać restartu vCLU.
+- Zdjęć kafelków jest najwyżej 12, a każde jest zmniejszane do około 85 kB (pamięć vCLU jest ograniczona).
 
 ## Zmiany
 
+- 0.10.0: mozaika pomieszczeń (kafelki pokoi ze zdjęciami, dotyk przełącza światła), dom na planie (strefy
+  pokoi, które świecą, z przeciąganiem i zmianą rozmiaru), motyw „szkło”.
 - 0.9.0: sceny, harmonogram, blokada edycji PIN-em, włącz na czas, zmiana widoków, ukrywanie i kopiowanie
   widoków, dźwięk alarmu, większy rozmiar kart.
 - 0.8.0: kolumny i szerokość kart, motyw automatyczny, własne plakietki, poświata, pokrętło, wyłączanie z

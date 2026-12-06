@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Login i hasło zostają w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.9.0"
+local VERSION = "0.10.0"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -115,7 +115,7 @@ local GUARDS = { confirm = true, pin = true }
 local CARDS = { clock = true, text = true, heading = true, link = true, web = true, image = true, alloff = true,
                 list = true, room = true, weather = true, calendar = true, shopping = true, vclu = true, multi = true,
                 frequent = true, log = true, scene = true }
-local SHAPES = { circle = true, badge = true, icon = true, glow = true }
+local SHAPES = { circle = true, badge = true, icon = true, glow = true, zone = true }
 local ALERTS = { on = true, off = true, above = true, below = true }
 local SCREENS = { phone = true, wide = true }
 local BADGES = { lights = true, temp = true, covers = true, motion = true }
@@ -126,7 +126,7 @@ local NUMERIC = { temperature = true, humidity = true, sensor = true, illuminanc
 local STAT_PATHS, STAT_DAYS = 20, 14
 local MAX_SCENES, MAX_SCENE_ITEMS, MAX_PLANS = 20, 30, 30
 local VIS = { on = true, off = true, above = true, below = true }
-local THEMES = { light = true, black = true, blue = true, auto = true }
+local THEMES = { light = true, black = true, blue = true, auto = true, glass = true }
 
 local MAX_VIEWS = 6
 local MAX_ITEMS = 100
@@ -135,6 +135,10 @@ local layout = persist("wwwdash_layout", {})
 -- Zdjęcie na widok; slot 1 ma nazwę z wersji 0.1
 local photos = { persist("wwwdash_photo", { data = "" }) }
 for i = 2, MAX_VIEWS do photos[i] = persist("wwwdash_photo_" .. i, { data = "" }) end
+-- Zdjęcia kafelków pokoi (mozaika); karta wskazuje numer miejsca w polu pic
+local MAX_PICS = 12
+local pics = {}
+for i = 1, MAX_PICS do pics[i] = persist("wwwdash_pic_" .. i, { data = "" }) end
 
 -- Układ z 0.1 (jedna lista) staje się widokiem "Dom"
 if type(layout.views) ~= "table" or not layout.views[1] then
@@ -387,6 +391,27 @@ details{margin-bottom:8px}summary{cursor:pointer;padding:6px 0}
 .rows .row button{padding:.3em .6em}
 #planpanel .row span{flex:1;text-align:left}#planpanel .row.off span{opacity:.5;text-decoration:line-through}
 .pin.scene{cursor:pointer}
+body.glass{--bg:#060d18;--fg:#eaf4ff;--card:#0f2236;--btn:#1d3a57;--line:#36587a;--acc:#5fe0d0;
+ background:radial-gradient(900px 600px at 10% -10%,#14486a99,transparent),radial-gradient(800px 600px at 100% 0%,#4a2a8a66,transparent),#060d18;background-attachment:fixed}
+.glass .pin{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-color:rgba(255,255,255,.2);color:#eaf4ff;box-shadow:0 6px 24px #0006}
+.glass .pin.glow,.glass .pin.zone,.glass .pin.heading,.glass .pin.text,.glass .pin.tile{backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+body .pin.tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;text-align:left;min-width:10em;min-height:9em;padding:.8em;
+ background:transparent;color:#fff;text-shadow:0 1px 4px #000c;border-color:rgba(255,255,255,.22);transition:box-shadow .3s,border-color .3s}
+.pin.tile .ico{display:none}
+.pin.tile .name{font-size:1.2em;font-weight:700}
+.pin.tile>*:not(.picbg):not(.tool){position:relative;z-index:1}
+.picbg{position:absolute;inset:-2px;border-radius:inherit;z-index:0;background:linear-gradient(135deg,#2c5068,#101d28) center/cover;filter:brightness(.55) saturate(.9);transition:filter .3s}
+.picbg:after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to top,#000a,transparent 60%)}
+.pin.tile.lit .picbg{filter:brightness(1.05) saturate(1.1)}
+body .pin.tile.lit{border-color:#ffc440;box-shadow:0 0 18px rgba(255,196,64,.5)}
+body .pin.zone{min-width:0;max-width:none;padding:.4em .6em;border-radius:.9em;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;text-align:left;
+ background:rgba(255,255,255,.04);border:1.5px solid rgba(255,255,255,.3);color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000;backdrop-filter:none;box-shadow:none;transition:background .3s,box-shadow .3s}
+.pin.zone small,.pin.zone .ico{display:none}
+.pin.zone .name{font-weight:700}
+.pin.zone i{font-size:.95em;font-weight:600}
+body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,255,196,64),.5),rgba(var(--gl,255,196,64),.14) 75%);border-color:rgba(var(--gl,255,196,64),.95);box-shadow:0 0 26px rgba(var(--gl,255,196,64),.55)}
+.edit .pin.zone{border-style:dashed}
+.rs{right:-8px;top:auto;bottom:-8px;background:#7a5af8;cursor:nwse-resize;touch-action:none}
 </style></head><body>
 <header><div id="tabs"></div>
 <button id="addbtn" class="only-edit primary">+ Dodaj</button>
@@ -406,6 +431,8 @@ details{margin-bottom:8px}summary{cursor:pointer;padding:6px 0}
 <div id="stage" class="empty"><img id="bg" alt="" hidden><div id="welcome" hidden>
 <b>Ten widok jest pusty</b><br>Wybierz, jak zacząć. Wszystko można potem zmienić.
 <button id="w-auto" class="primary">✨ Utwórz automatycznie z moich obiektów</button>
+<button id="w-rooms">▦ Mozaika pomieszczeń</button>
+<button id="w-zones">🏡 Dom na planie (strefy pokoi)</button>
 <button id="w-add">+ Dodam sam</button></div></div>
 <div id="msg" role="status"></div>
 <div id="night" hidden></div>
@@ -458,6 +485,8 @@ details{margin-bottom:8px}summary{cursor:pointer;padding:6px 0}
 <label data-f="url">Adres <input id="p-url" placeholder="http://..." maxlength="400"></label>
 <label data-f="link">Przejdź do <select id="p-view"></select></label>
 <label data-f="room">Pokój <select id="p-area"></select></label>
+<label data-f="room">Kafelek w stylu mozaiki (dotyk przełącza światła) <input id="p-tile" type="checkbox"></label>
+<div class="choices" data-f="pic"><button id="p-pic">🖼 Zdjęcie kafelka (wgraj)</button><button id="p-picdel">Usuń zdjęcie kafelka</button><input id="p-picfile" type="file" accept="image/*" hidden></div>
 <label data-f="shop">Lista (puste = pierwsza) <input id="p-list" maxlength="40"></label>
 <div data-f="list" id="p-paths" class="choices"></div>
 <label data-f="vclu">Dashboard <select id="p-dash"></select></label>
@@ -471,7 +500,7 @@ details{margin-bottom:8px}summary{cursor:pointer;padding:6px 0}
 <datalist id="icons"><option>💡<option>⏻<option>🌡<option>💧<option>🔥<option>❄<option>🚗<option>🚪<option>🔒<option>🌿<option>💦<option>⚡<option>📺<option>🛏<option>🛁<option>🍳<option>🎬<option>🌙<option>☀<option>🏠</datalist>
 <label data-f="all">Kolor <input id="p-color" type="color"></label>
 <label data-f="all">Przezroczystość <input id="p-alpha" type="range" min="0" max="100" step="5"></label>
-<label data-f="all">Kształt <select id="p-shape"><option value="">kafelek</option><option value="circle">koło</option><option value="badge">plakietka</option><option value="icon">sama ikona</option><option value="glow">poświata (lampa na zdjęciu)</option></select></label>
+<label data-f="all">Kształt <select id="p-shape"><option value="">kafelek</option><option value="circle">koło</option><option value="badge">plakietka</option><option value="icon">sama ikona</option><option value="glow">poświata (lampa na zdjęciu)</option><option value="zone">strefa (pokój na planie, dla karty Pokój)</option></select></label>
 <label data-f="all">Wielkość <select id="p-scale"><option value="0.75">mały</option><option value="">zwykły</option><option value="1.35">duży</option><option value="1.8">bardzo duży</option></select></label>
 <label data-f="act">Wymagaj przytrzymania <input id="p-hold" type="checkbox"></label>
 <label data-f="guard">Zabezpieczenie urządzenia <select id="p-guard"><option value="">brak</option><option value="confirm">pytaj o potwierdzenie</option><option value="pin">wymagaj PIN</option></select></label>
@@ -499,13 +528,14 @@ details{margin-bottom:8px}summary{cursor:pointer;padding:6px 0}
 <label>Kolumny (siatka) <select id="v-cols"><option value="">automatycznie</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <details><summary>Plakietki w pasku</summary><div id="v-badgelist" class="choices"></div></details>
 <div class="choices"><button id="v-auto">✨ Utwórz automatycznie z moich obiektów</button></div>
+<div class="choices"><button id="v-rooms">▦ Mozaika pomieszczeń (kafelki ze zdjęciami)</button><button id="v-zones">🏡 Dom na planie: strefy pokoi</button></div>
 <div class="choices"><button id="v-dup">⧉ Kopiuj widok</button></div>
 <div class="foot"><button id="v-left">◀ Przesuń</button><button id="v-right">Przesuń ▶</button><button id="v-del">Usuń widok</button><button class="close primary">Gotowe</button></div>
 </div>
 
 <div id="screenpanel" class="sheet">
 <h3>Ekran</h3>
-<label>Motyw (wszystkie urządzenia) <select id="s-theme"><option value="">ciemny</option><option value="light">jasny</option><option value="black">czarny</option><option value="blue">granatowy</option><option value="auto">jak w telefonie (jasny/ciemny)</option></select></label>
+<label>Motyw (wszystkie urządzenia) <select id="s-theme"><option value="">ciemny</option><option value="light">jasny</option><option value="black">czarny</option><option value="blue">granatowy</option><option value="auto">jak w telefonie (jasny/ciemny)</option><option value="glass">szkło (ciemny, przezroczyste kafelki)</option></select></label>
 <label>Rozmiar kart (to urządzenie) <select id="s-size"><option value="0.8">małe</option><option value="1">średnie</option><option value="1.3">duże</option><option value="1.6">bardzo duże</option></select></label>
 <label>Ukryj pasek (to urządzenie) <input id="s-kiosk" type="checkbox"></label>
 <label>Wygaszacz po <select id="s-saver"><option value="0">nigdy</option><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option></select></label>
@@ -536,7 +566,7 @@ details{margin-bottom:8px}summary{cursor:pointer;padding:6px 0}
 
 <script>
 var $=function(i){return document.getElementById(i)};
-var views=[],cur=0,items=[],objs={},photos={},hist={},extra={},theme='',editing=false,busy=false,picked=null,nodes=new Map(),touched=Date.now(),version='',serverNow=0;
+var views=[],cur=0,items=[],objs={},photos={},pics={},hist={},extra={},theme='',editing=false,busy=false,picked=null,nodes=new Map(),touched=Date.now(),version='',serverNow=0;
 var editPin="",scenes=[],plans=[],locked=false,rotatedAt=0,audio=null,guard={},timers={},stats={},logs=null,alerting="",saverTimer=0,saverShots=[],saverAt=0,pinDone=null,found=null,undoStack=[],lastSaved='',detail=null,detailHours=24,addTab='obj',addPicked={};
 var CARDS={heading:['Nagłówek sekcji','Duży napis na całą szerokość, np. „Salon”'],list:['Lista urządzeń','Kilka urządzeń w jednej karcie'],room:['Pokój','Temperatura i światła z jednego pokoju'],
  clock:['Zegar i data',''],weather:['Pogoda','Wymaga pluginu pogody (@vclu/weather)'],calendar:['Kalendarz','Najbliższe wydarzenia z kalendarzy vCLU'],shopping:['Lista zakupów','Wymaga pluginu Lista zakupów'],vclu:['Dashboard vCLU lub pluginu','Cała strona dashboardu w karcie'],
@@ -559,6 +589,8 @@ function api(path,body,type){
  return fetch('/dashboard/api/'+path,o).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t)});return r.json()})
 }
 function snapshot(){return JSON.stringify({views:views,theme:theme})}
+// zdjęcie kafelka pobieramy raz; po wczytaniu karta rysuje się ponownie
+function loadPic(n){if(pics[n]!==undefined)return;pics[n]='';api('pic/'+n).then(function(r){pics[n]=r.photo||'';draw()}).catch(function(){})}
 function post(data){return api('layout',data).catch(function(e){msg('Błąd zapisu: '+e.message)})}
 function save(){
  var now=snapshot();if(now===lastSaved)return;
@@ -725,7 +757,9 @@ function graph(it,o){
 function rgb(hex){return[1,3,5].map(function(i){return parseInt(hex.substr(i,2),16)})}
 function style(p,it,on){
  var t=typeof it.alpha==='number'?it.alpha:15,a=1-t/100,light=document.body.classList.contains('light');
- var c=rgb(on?(it.color||'#ffc440'):(light?'#ffffff':'#14262d'));
+ var glass=document.body.classList.contains('glass');
+ if(glass&&!on&&typeof it.alpha!=='number')a=.09;
+ var c=rgb(on?(it.color||'#ffc440'):(light?'#ffffff':glass?'#ffffff':'#14262d'));
  p.style.background='rgba('+c+','+a+')';
  if(on){p.style.color=(c[0]*.299+c[1]*.587+c[2]*.114)>140?'#231a00':'#fff';p.style.borderColor=it.color||'#ffe0a0'}
  else if(it.color)p.style.borderColor=it.color;
@@ -872,15 +906,21 @@ function buildCard(it,p,hold){
  else if(k==='room'){
   var here=areaObjects(it.area),lights=lightsIn(here),lit=lights.filter(isOn).length;
   p.appendChild(el('span','name',it.label||it.area||'Wybierz pokój (⚙)'));
+  var tapRoom=!!it.tile||it.shape==='zone';
+  if(it.tile){
+   var pb=el('div','picbg');if(it.pic){loadPic(it.pic);if(pics[it.pic])pb.style.backgroundImage='url('+pics[it.pic]+')'}
+   p.insertBefore(pb,p.firstChild);p.classList.add('tile')
+  }
   var info=[];
   here.forEach(function(o){if((o.type==='temperature'||o.type==='humidity')&&typeof o.value==='number'&&info.length<2)info.push(format(o,o.value))});
   if(info.length)p.appendChild(el('i','',info.join(' · ')));
   if(lights.length){
    p.appendChild(el('small','',lit?'światła: '+lit+' wł.':'światła zgaszone'));
    var all_=function(v){return function(){lights.forEach(function(l){if(isOn(l)!==v)send({path:l.path,on:v})})}};
-   p.appendChild(smallButtons([['Zapal','Zapal światła',all_(true),'allon'],['Zgaś','Zgaś światła',all_(false),'alloff']],hold))
+   if(tapRoom){if(!editing)press(p,false,all_(!lit))}
+   else p.appendChild(smallButtons([['Zapal','Zapal światła',all_(true),'allon'],['Zgaś','Zgaś światła',all_(false),'alloff']],hold))
   }
-  if(lit)style(p,it,true)
+  if(lit){p.classList.add('lit');if(tapRoom)p.style.setProperty('--gl',rgb(it.color||'#ffc440').join(','));else style(p,it,true)}
  }
  else if(k==='weather'){
   data=extra.weather;p.appendChild(el('span','name',it.label||'Pogoda'));
@@ -954,14 +994,17 @@ function build(it){
   if((k==='text'||k==='heading')&&!it.color&&typeof it.alpha!=='number'){p.style.background='none';p.style.borderColor='transparent';if(k==='heading')p.style.color='var(--fg)';else p.style.color='var(--fg)'}
   else style(p,it,isOn(o))
  }
+ if(k==='room'&&(it.tile||it.shape==='zone')){p.style.background='';p.style.color='';p.style.borderColor=''}
  var w=warnClass(it,o);if(w)p.classList.add(w);
  if(it.shape==='glow'){p.style.setProperty('--glow',o&&o.rgb||it.color||'#ffc440');if(isOn(o))p.classList.add('on')}
  if(isGrid()&&it.wide>1)p.style.gridColumn=it.wide>2?'1/-1':'span 2';
  if(!visible(it))p.classList.add('hidden-now');
  if(it.shape)p.classList.add(it.shape);
+ if(it.shape==='zone'&&!isGrid()){p.style.width=(it.w||16)+'%';p.style.height=(it.h||12)+'%'}
  if(name)p.title=name;
  p.oncontextmenu=function(e){e.preventDefault()};
  tools(p,it);
+ if(it.shape==='zone'&&!isGrid()&&editing)resizer(p,it);
  return p
 }
 function tool(p,cls,txt,aria,action){
@@ -974,6 +1017,20 @@ function tools(p,it){
  function move(d){var i=items.indexOf(it),j=i+d;if(j<0||j>=items.length)return;items.splice(i,1);items.splice(j,0,it);save();draw()}
  if(isGrid()){tool(p,'mv l','◀','Wcześniej',function(){move(-1)});tool(p,'mv r','▶','Później',function(){move(1)});sortable(p,it,tool(p,'mv m','✥','Przeciągnij'))}
  else if(editing)drag(p,it)
+}
+// strefa pokoju na planie: fioletowy róg zmienia szerokość i wysokość (środek zostaje)
+function resizer(p,it){
+ var t=tool(p,'rs','⤡','Zmień rozmiar');
+ t.onpointerdown=function(e){
+  e.stopPropagation();e.preventDefault();busy=true;t.setPointerCapture(e.pointerId);
+  t.onpointermove=function(ev){
+   var r=$('stage').getBoundingClientRect(),b=p.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2;
+   it.w=Math.round(Math.max(4,Math.min(100,Math.abs(ev.clientX-cx)*2/r.width*100))*10)/10;
+   it.h=Math.round(Math.max(4,Math.min(100,Math.abs(ev.clientY-cy)*2/r.height*100))*10)/10;
+   p.style.width=it.w+'%';p.style.height=it.h+'%'
+  };
+  t.onpointerup=t.onpointercancel=function(){t.onpointermove=null;busy=false;save();draw()}
+ }
 }
 // przesuwa pozostałe karty wokół przeciąganej (sama zostaje w drzewie, więc dotyk się nie urywa)
 function reorder(it){
@@ -1030,7 +1087,7 @@ function signature(it){
  if(k==='scene')dep.push(sceneById(it.scene));
  if(k==='link')dep.push(views.map(function(v){return v.id+v.name}));
  if(k==='list')dep.push((it.paths||[]).map(function(q){return objs[q]}));
- if(k==='room')dep.push(areaObjects(it.area));
+ if(k==='room')dep.push(areaObjects(it.area),it.pic?!!pics[it.pic]:0);
  if(k==='weather'||k==='calendar')dep.push(extra[k]);
  if(k==='shopping')dep.push((extra.shopping||{})['l:'+(it.list||'')]);
  return JSON.stringify(dep,function(key,v){return key==='changed'?undefined:v})
@@ -1237,7 +1294,7 @@ function openPanel(it){
   l.appendChild(c);l.appendChild(el('span','',(x.area?x.area+' · ':'')+nice(x)));box.appendChild(l)
  });
  var numeric=!!o&&typeof o.value==='number'&&!switchy(o)&&!binary(o)&&o.type!=='cover';
- var show={all:true,text:k==='text',url:k==='web'||k==='image',link:k==='link',room:k==='room',shop:k==='shopping',vclu:k==='vclu',list:k==='list'||k==='multi',grid:isGrid(),aval:it.alert==='above'||it.alert==='below',
+ var show={all:true,pic:k==='room'&&!!it.tile,text:k==='text',url:k==='web'||k==='image',link:k==='link',room:k==='room',shop:k==='shopping',vclu:k==='vclu',list:k==='list'||k==='multi',grid:isGrid(),aval:it.alert==='above'||it.alert==='below',
   obj:!!it.path,range:k==='gauge',num:numeric,scene:k==='scene',act:k==='scene'||k==='link'||k==='alloff'||k==='room'||!!(o&&o.control),
   vis:!!it.vis,vval:it.vis==='above'||it.vis==='below',guard:!!(it.path&&o&&o.control)};
  $('panel').querySelectorAll('[data-f]').forEach(function(e){e.style.display=show[e.dataset.f]?'':'none'});
@@ -1249,7 +1306,7 @@ function openPanel(it){
  ['min','max','vval','hi','lo'].forEach(function(f){$('p-'+f).value=typeof it[f]==='number'?it[f]:''});
  $('p-color').value=it.color||'#ffc440';
  $('p-alpha').value=typeof it.alpha==='number'?it.alpha:15;$('p-shape').value=it.shape||'';$('p-scale').value=it.scale||'';
- $('p-hold').checked=!!it.hold;$('p-guard').value=guard[it.path]||'';$('p-vis').value=it.vis||'';
+ $('p-tile').checked=!!it.tile;$('p-hold').checked=!!it.hold;$('p-guard').value=guard[it.path]||'';$('p-vis').value=it.vis||'';
  sheet('panel')
 }
 function change(key,value){
@@ -1269,6 +1326,28 @@ $('p-insert').onchange=function(){
  $('p-text').value=t;change('text',t)
 };
 $('p-hold').onchange=function(){change('hold',this.checked)};
+$('p-tile').onchange=function(){change('tile',this.checked);if(picked)openPanel(picked)};
+function picSlot(it){
+ if(it.pic)return it.pic;
+ var used={};views.forEach(function(v){v.items.forEach(function(i){if(i.pic)used[i.pic]=1})});
+ for(var n=1;n<=12;n++)if(!used[n])return n;
+ return 0
+}
+$('p-pic').onclick=function(){$('p-picfile').click()};
+$('p-picfile').onchange=function(){
+ var f=this.files[0],it=picked;this.value='';if(!f||!it)return;
+ var n=picSlot(it);if(!n){msg('Najwyżej 12 zdjęć kafelków');return}
+ msg('Wgrywam…');
+ shrink(f,720,85000).then(function(d){
+  it.pic=n;
+  // najpierw układ (miejsce n jest wtedy zajęte), potem zdjęcie
+  return Promise.resolve(save()).then(function(){return api('pic/'+n,d,'text/plain')}).then(function(){pics[n]=d;redraw();msg('Zdjęcie kafelka zapisane')})
+ }).catch(function(e){msg('Błąd: '+e.message)})
+};
+$('p-picdel').onclick=function(){
+ if(!picked||!picked.pic)return;
+ delete pics[picked.pic];delete picked.pic;save();redraw();msg('Usunięto zdjęcie kafelka')
+};
 $('p-guard').onchange=function(){
  var it=picked,mode=this.value;if(!it||!it.path)return;
  var was=guard[it.path]||'';
@@ -1289,7 +1368,7 @@ $('p-dup').onclick=function(){
 };
 $('p-all').onclick=function(){
  if(!picked)return;
- items.forEach(function(i){['color','alpha','shape','scale'].forEach(function(k){if(i.kind==='heading')return;if(picked[k]===undefined)delete i[k];else i[k]=picked[k]})});
+ items.forEach(function(i){['color','alpha','shape','scale'].forEach(function(k){if(i.kind==='heading'||(k==='shape'&&(picked.shape==='zone'||i.shape==='zone')))return;if(picked[k]===undefined)delete i[k];else i[k]=picked[k]})});
  save();draw();msg('Zastosowano w tym widoku')
 };
 
@@ -1438,6 +1517,39 @@ function autoView(){
  msg(made.length>100?'Dodano pierwsze 100 kart':'Gotowe! Użyj „Edytuj”, aby poprawić')
 }
 $('w-auto').onclick=$('v-auto').onclick=autoView;
+// nowy widok, gdy obecny ma już karty
+function freshView(name){
+ if(items.length){
+  var free=freeId();if(!free){msg('Brak miejsca na nowy widok (najwyżej 6)');return null}
+  views.push({id:free,name:name,items:[]});photos[free]='';cur=views.length-1
+ }
+ return views[cur]
+}
+// mozaika: po jednym kafelku na pokój, dwa największe pokoje są szersze
+function roomMosaic(){
+ var rooms=areas();if(!rooms.length){msg('Żaden obiekt nie ma przypisanego pokoju');return}
+ var v=freshView('Pomieszczenia');if(!v)return;
+ var n=function(a){return areaObjects(a).length};
+ rooms.sort(function(a,b){return n(b)-n(a)||a.localeCompare(b,'pl')});
+ var made=[{kind:'clock',wide:2}];
+ rooms.slice(0,40).forEach(function(a,i){var it={kind:'room',area:a,tile:true};if(i<2)it.wide=2;made.push(it)});
+ made.forEach(function(i){i.x=50;i.y=50});
+ v.type='grid';v.badges=true;v.icon=v.icon||'▦';v.items=made;
+ save();closeSheets();show(cur);
+ msg('Gotowe! Dotknięcie kafelka przełącza światła. Zdjęcie: Edytuj, ⚙ na kafelku')
+}
+// dom na planie: strefy pokoi rozłożone w siatce, do przeciągnięcia na właściwe miejsca
+function houseZones(){
+ var rooms=areas();if(!rooms.length){msg('Żaden obiekt nie ma przypisanego pokoju');return}
+ var v=freshView('Dom na planie');if(!v)return;
+ var list=rooms.slice(0,40),cols=Math.ceil(Math.sqrt(list.length)),rows=Math.ceil(list.length/cols),w=Math.floor(84/cols),h=Math.floor(80/rows);
+ var made=list.map(function(a,i){return{kind:'room',area:a,shape:'zone',x:8+w*(i%cols)+w/2,y:10+h*Math.floor(i/cols)+h/2,w:w-2,h:h-2}});
+ delete v.type;v.icon=v.icon||'🏡';v.items=made;
+ save();closeSheets();show(cur);setEditing(true);
+ msg(photos[v.id]?'Przeciągnij strefy na pokoje, ⤡ zmienia rozmiar':'Najpierw wgraj plan domu (Zdjęcie), potem ustaw strefy')
+}
+$('w-rooms').onclick=$('v-rooms').onclick=roomMosaic;
+$('w-zones').onclick=$('v-zones').onclick=houseZones;
 $('w-add').onclick=$('addbtn').onclick=openAdd;
 
 // ---- widoki i ekran ----
@@ -1448,7 +1560,7 @@ function showPhoto(){
  if(d){if(b.getAttribute('src')!==d)b.src=d;b.hidden=false;s.classList.remove('empty')}
  else{b.removeAttribute('src');b.hidden=true;s.classList.toggle('empty',!isGrid())}
  $('photobtn').style.display=isGrid()?'none':'';
- $('hint').textContent=isGrid()?'Edycja: + Dodaj nowe karty, przeciągnij ✥ (lub ◀ ▶), aby zmienić kolejność, ⚙ ustawienia, × usuwa.':'Edycja: + Dodaj nowe karty, przeciągnij je po zdjęciu, ⚙ ustawienia, × usuwa.';
+ $('hint').textContent=isGrid()?'Edycja: + Dodaj nowe karty, przeciągnij ✥ (lub ◀ ▶), aby zmienić kolejność, ⚙ ustawienia, × usuwa.':'Edycja: + Dodaj nowe karty, przeciągnij je po zdjęciu, ⚙ ustawienia, × usuwa. Strefa pokoju: fioletowy ⤡ zmienia jej rozmiar.';
  rescale()
 }
 function hiddenViews(){try{return JSON.parse(pref('hidden','[]'))||[]}catch(e){return []}}
@@ -1464,7 +1576,7 @@ function show(n){
  if(!isGrid())api('photo/'+v.id).then(function(r){photos[v.id]=r.photo||'';showPhoto()}).catch(function(e){msg('Błąd: '+e.message)})
 }
 var lightQuery=window.matchMedia('(prefers-color-scheme: light)');
-function applyTheme(){var t=theme==='auto'?(lightQuery.matches?'light':''):theme;document.body.classList.remove('light','black','blue');if(t)document.body.classList.add(t)}
+function applyTheme(){var t=theme==='auto'?(lightQuery.matches?'light':''):theme;document.body.classList.remove('light','black','blue','glass');if(t)document.body.classList.add(t)}
 if(lightQuery.addEventListener)lightQuery.addEventListener('change',function(){applyTheme();redraw()});
 function adopt(r){
  views=r.views.map(function(v){return{id:v.id,name:v.name,icon:v.icon,type:v.type,badges:v.badges,controls:v.controls,cols:v.cols,badgeSet:v.badgeSet&&arr(v.badgeSet),badgePaths:v.badgePaths,items:Array.isArray(v.items)?v.items:[]}});
@@ -1622,13 +1734,13 @@ $('s-importfile').onchange=function(){
  }).catch(function(e){msg('Nie wczytano: '+e.message)})
 };
 // zdjęcie zmniejszone tak, by zmieściło się w pamięci vCLU
-function shrink(f){
+function shrink(f,w0,max){
  return new Promise(function(ok,fail){
   var img=new Image(),url=URL.createObjectURL(f);
   img.onload=function(){
-   var w=1280,q=0.78,d;
+   var w=w0||1280,lim=max||190000,q=0.78,d;
    do{var k=Math.min(1,w/img.width),c=el('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);w=Math.round(w*.85);q=Math.max(.55,q-.05)}while(d.length>190000&&w>400);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);w=Math.round(w*.85);q=Math.max(.55,q-.05)}while(d.length>lim&&w>(w0?300:400));
    URL.revokeObjectURL(url);ok(d)
   };
   img.onerror=function(){URL.revokeObjectURL(url);fail(new Error('Nie można otworzyć tego pliku'))};img.src=url
@@ -2273,8 +2385,11 @@ local function cleanItem(it)
     end
     if #paths == 0 then paths = nil end
   end
+  local pic = num(it.pic, 1, MAX_PICS)
+  if pic then pic = math.floor(pic) end
   return {
     path = path, kind = kind, url = url, paths = paths,
+    pic = pic, tile = it.tile == true or nil, w = num(it.w, 4, 100), h = num(it.h, 4, 100),
     x = num(it.x, 0, 100) or 50, y = num(it.y, 0, 100) or 50,
     label = str(it.label, 160), icon = str(it.icon, 16), text = str(it.text, 600),
     area = str(it.area, 120), list = str(it.list, 120),
@@ -2346,6 +2461,16 @@ route("/dashboard/api/layout", "GET,POST", function(req)
   for i = 1, MAX_VIEWS do
     if not used[i] and photos[i].data ~= "" then photos[i].data = ""; photos[i]:save() end
   end
+  -- zdjęcia kafelków, których żadna karta już nie używa, zwalniają pamięć
+  local usedPics = {}
+  for _, v in ipairs(views) do
+    for _, it in ipairs(v.items) do
+      if it.pic then usedPics[it.pic] = true end
+    end
+  end
+  for i = 1, MAX_PICS do
+    if not usedPics[i] and pics[i].data ~= "" then pics[i].data = ""; pics[i]:save() end
+  end
   return json({ ok = true })
 end)
 
@@ -2359,6 +2484,21 @@ for i = 1, MAX_VIEWS do
     if d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 200000 then return text(400, "Złe zdjęcie") end
     photos[i].data = d
     photos[i]:save()
+    return json({ ok = true })
+  end)
+end
+
+-- Zdjęcia kafelków pokoi
+for i = 1, MAX_PICS do
+  route("/dashboard/api/pic/" .. i, "GET,POST", function(req)
+    if req.method == "GET" then return json({ photo = pics[i].data }) end
+    if not ours(req) then return text(403, "Odrzucone") end
+    local locked = editRefused(req)
+    if locked then return locked end
+    local d = req.body or ""
+    if d:sub(1, 23) ~= "data:image/jpeg;base64," or #d > 100000 then return text(400, "Złe zdjęcie") end
+    pics[i].data = d
+    pics[i]:save()
     return json({ ok = true })
   end)
 end
