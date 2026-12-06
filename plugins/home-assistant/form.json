@@ -37,6 +37,28 @@
         "en": "E.g. light,switch,cover,climate. Handy when there are very many entities"
       }
     },
+    "areas": {
+      "type": "string",
+      "label": {
+        "pl": "Tylko te pomieszczenia (puste = wszystkie)",
+        "en": "Only these rooms (empty = all)"
+      },
+      "description": {
+        "pl": "Nazwy pomieszczeń z Home Assistanta, oddzielone przecinkami, np. Salon, Kuchnia",
+        "en": "Area names from Home Assistant, separated by commas, e.g. Salon, Kuchnia"
+      }
+    },
+    "labels": {
+      "type": "string",
+      "label": {
+        "pl": "Tylko z tymi etykietami (puste = wszystkie)",
+        "en": "Only with these labels (empty = all)"
+      },
+      "description": {
+        "pl": "Etykieta nadana encji lub jej urządzeniu w Home Assistancie, np. vclu. Wymaga Home Assistanta 2024.4 lub nowszego",
+        "en": "A label set on the entity or its device in Home Assistant, e.g. vclu. Needs Home Assistant 2024.4 or newer"
+      }
+    },
     "push": {
       "type": "boolean",
       "default": true,

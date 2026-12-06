@@ -22,7 +22,7 @@
 
 local plugin = Plugin:new("home-assistant", {
     name = "Home Assistant",
-    version = "0.2.0",
+    version = "0.3.0",
     description = "Home Assistant entities as vclu objects, optionally linked to Grenton objects"
 })
 if type(plugin.discover) ~= "function" or type(plugin.moduleCode) ~= "function" then
@@ -50,6 +50,7 @@ local DOMAIN_KIND = {
     scene = "scene", script = "scene", button = "scene", input_button = "scene",
     lock = "switch", vacuum = "switch", humidifier = "switch", siren = "switch",
     valve = "cover", media_player = "media", alarm_control_panel = "text",
+    todo = "todo", calendar = "calendar",
 }
 
 -- the order of the wizard's list: what is switched first, readings last
@@ -57,7 +58,7 @@ local DOMAIN_ORDER = {
     light = 1, switch = 2, cover = 3, climate = 4, fan = 5, input_boolean = 6, scene = 7, script = 8,
     button = 9, input_button = 9, automation = 10, input_number = 11, number = 11, select = 12,
     input_select = 12, input_text = 12, lock = 3, valve = 3, vacuum = 5, humidifier = 5, siren = 6,
-    media_player = 6, alarm_control_panel = 13, person = 13, binary_sensor = 14, device_tracker = 15, sensor = 16,
+    media_player = 6, todo = 12, calendar = 13, alarm_control_panel = 13, person = 13, binary_sensor = 14, device_tracker = 15, sensor = 16,
 }
 
 -- switch-kind domains that are not on/off: what is "on" and the services that switch it
@@ -77,7 +78,7 @@ local RUN = {
     button = { "button", "press" }, input_button = { "input_button", "press" },
 }
 
-local settings = { url = "", interval = 10, domains = "", push = true }
+local settings = { url = "", interval = 10, domains = "", areas = "", labels = "", push = true }
 
 --------------------------------------------------------------------------------
 -- Helpers
@@ -141,7 +142,7 @@ local function api(method, path, body, cb)
     if not base then cb(nil, "podaj adres Home Assistanta w ustawieniach") return end
     if not token or token == "" then cb(nil, "podaj długoterminowy token w ustawieniach") return end
     plugin:httpRequest({
-        url = base .. path, method = method, json = body,
+        url = path:match("^https?://") and path or (base .. path), method = method, json = body,
         headers = { Authorization = plugin:bearerAuth(token) },
         timeout = HTTP_TIMEOUT, parseJson = "always",
     }, function(resp)
@@ -169,17 +170,18 @@ end
 --------------------------------------------------------------------------------
 
 local states = {}   -- entity_id -> the state object of Home Assistant
-local objs = {}     -- entity_id -> the object made by entity()
+local objs = {}     -- entity_id -> the objects made by entity() for it (its state and its attributes)
+local byKey = {}    -- what was passed to entity() -> the object
+local eventSubs = {} -- event type -> { cbs = {}, subscribed = false }
 local timers = {}
 local poller, lastError
 
 local function applyState(s)
     if type(s) ~= "table" or type(s.entity_id) ~= "string" then return end
     states[s.entity_id] = s
-    local obj = objs[s.entity_id]
-    if obj then
+    for _, obj in ipairs(objs[s.entity_id] or {}) do
         local ok, err = pcall(function() obj:_refresh() end)
-        if not ok then plugin:log("warn", s.entity_id .. ": " .. tostring(err)) end
+        if not ok then plugin:log("warn", obj._name .. ": " .. tostring(err)) end
     end
 end
 
@@ -250,6 +252,11 @@ local function newBase(id)
         local s = states[id]
         return s and type(s.attributes) == "table" and s.attributes[key] or nil
     end
+    -- the state, or the attribute an object was made for ("sensor.x#battery")
+    function obj:_reading()
+        if self._attrName then return self:_attr(self._attrName) end
+        return self:_state()
+    end
     function obj:isOnline()
         local st = self:_state()
         return st ~= nil and st ~= "unavailable"
@@ -288,6 +295,14 @@ function kinds.switch(id)
     function obj:isOn() return self._value == 1 end
     function obj:set(_, v) if isOnValue(v) then self:switchOn() else self:switchOff() end end
     function obj:setValue(v) self:set(nil, v) end -- bind(a, b) writes a value by setValue
+    if domain == "humidifier" then
+        function obj:getHumidity() return num(self:_attr("humidity")) end
+        function obj:setHumidity(h)
+            h = num(h)
+            if h then call("humidifier", "set_humidity", { entity_id = id, humidity = clamp(round(h), 0, 100) }, id) end
+        end
+        function obj:setMode(m) call("humidifier", "set_mode", { entity_id = id, mode = tostring(m) }, id) end
+    end
     return obj
 end
 
@@ -334,6 +349,11 @@ function kinds.light(id)
         if p <= 0 then self:switchOff() return end
         call("light", "turn_on", { entity_id = id, brightness_pct = clamp(round(p), 1, 100) }, id)
     end
+    function obj:effects()
+        local e = self:_attr("effect_list")
+        return type(e) == "table" and e or {}
+    end
+    function obj:setEffect(name) call("light", "turn_on", { entity_id = id, effect = tostring(name) }, id) end
     function obj:setColorTemp(k)
         k = num(k)
         if k then call("light", "turn_on", { entity_id = id, color_temp_kelvin = round(k) }, id) end
@@ -360,7 +380,7 @@ function kinds.number(id, opts)
     local obj = newBase(id)
     local domain = domainOf(id)
     function obj:_refresh()
-        local n = num(self:_state())
+        local n = num(self:_reading())
         if n then self:_update(n) end
     end
     if opts.writable then
@@ -391,7 +411,7 @@ function kinds.text(id)
     local obj = newBase(id)
     local domain = domainOf(id)
     function obj:_refresh()
-        local st = self:_state()
+        local st = self:_reading()
         if type(st) == "string" and st ~= "unavailable" and st ~= "unknown" then self:_update(st) end
     end
     function obj:modes()
@@ -465,6 +485,8 @@ function kinds.fan(id)
     function obj:switchOn() call("fan", "turn_on", { entity_id = id }, id) end
     function obj:switchOff() call("fan", "turn_off", { entity_id = id }, id) end
     function obj:toggle() call("fan", "toggle", { entity_id = id }, id) end
+    function obj:setPreset(m) call("fan", "set_preset_mode", { entity_id = id, preset_mode = tostring(m) }, id) end
+    function obj:oscillate(on) call("fan", "oscillate", { entity_id = id, oscillating = isOnValue(on) }, id) end
     function obj:setSpeed(p)
         p = num(p)
         if not p then return end
@@ -512,6 +534,101 @@ function kinds.climate(id)
     function obj:switchOn() call("climate", "turn_on", { entity_id = id }, id) end
     function obj:switchOff() call("climate", "turn_off", { entity_id = id }, id) end
     function obj:setMode(m) call("climate", "set_hvac_mode", { entity_id = id, hvac_mode = tostring(m) }, id) end
+    function obj:getPreset() return self:_attr("preset_mode") end
+    function obj:presets()
+        local l = self:_attr("preset_modes")
+        return type(l) == "table" and l or {}
+    end
+    function obj:setPreset(m) call("climate", "set_preset_mode", { entity_id = id, preset_mode = tostring(m) }, id) end
+    function obj:setFanMode(m) call("climate", "set_fan_mode", { entity_id = id, fan_mode = tostring(m) }, id) end
+    function obj:setSwingMode(m) call("climate", "set_swing_mode", { entity_id = id, swing_mode = tostring(m) }, id) end
+    function obj:setHumidity(h)
+        h = num(h)
+        if h then call("climate", "set_humidity", { entity_id = id, humidity = clamp(round(h), 0, 100) }, id) end
+    end
+    return obj
+end
+
+-- A to-do list: the value is the number of open items; items(cb), add(text), complete(text), remove(text)
+function kinds.todo(id)
+    local obj = newBase(id)
+    function obj:_refresh()
+        local n = num(self:_state())
+        if n then self:_update(n) end
+    end
+    readOnly(obj, "the count of open items")
+    -- cb(list, err): { { summary = "mleko", status = "needs_action", ... }, ... }; status "needs_action" or "completed"
+    function obj:items(cb, status)
+        api("POST", "/api/services/todo/get_items?return_response", { entity_id = id, status = { status or "needs_action" } },
+            function(res, err)
+                if err then cb(nil, err) return end
+                local r = type(res) == "table" and res.service_response
+                local entry = type(r) == "table" and r[id]
+                cb(type(entry) == "table" and entry.items or {})
+            end)
+    end
+    function obj:add(item) call("todo", "add_item", { entity_id = id, item = tostring(item) }, id) end
+    function obj:complete(item) call("todo", "update_item", { entity_id = id, item = tostring(item), status = "completed" }, id) end
+    function obj:reopen(item) call("todo", "update_item", { entity_id = id, item = tostring(item), status = "needs_action" }, id) end
+    function obj:remove(item) call("todo", "remove_item", { entity_id = id, item = tostring(item) }, id) end
+    return obj
+end
+
+-- A calendar: 1 while an event is on; events(days, cb) lists the coming ones
+function kinds.calendar(id)
+    local obj = newBase(id)
+    function obj:_refresh()
+        local st = self:_state()
+        if st == "on" then self:_update(1) elseif st == "off" then self:_update(0) end
+    end
+    readOnly(obj, "a calendar")
+    -- the event now or next, as Home Assistant reports it: message, start_time, end_time, location
+    function obj:getEvent()
+        return { message = self:_attr("message"), start_time = self:_attr("start_time"),
+            end_time = self:_attr("end_time"), location = self:_attr("location"), all_day = self:_attr("all_day") }
+    end
+    -- cb(list, err): { { summary = "...", start = { dateTime = "..." }, ["end"] = {...} }, ... }
+    function obj:events(days, cb)
+        local base = baseUrl()
+        if not base then cb(nil, "no address") return end
+        local now = os.time()
+        local function iso(t) return os.date("!%Y-%m-%dT%H:%M:%SZ", t) end
+        local url = plugin:url(base .. "/api/calendars/" .. id, { start = iso(now), ["end"] = iso(now + (num(days) or 7) * 86400) })
+        api("GET", url, nil, function(res, err)
+            if err then cb(nil, err) return end
+            cb(type(res) == "table" and res or {})
+        end)
+    end
+    return obj
+end
+
+-- A camera, by hand only (kind = "camera"): the value is its state (idle, streaming...);
+-- snapshot(cb) gives the picture (cb(bytes, err)), snapshotBase64(cb) the same for a data URI
+function kinds.camera(id)
+    local obj = newBase(id)
+    function obj:_refresh()
+        local st = self:_state()
+        if st ~= nil and st ~= "unavailable" and st ~= "unknown" then self:_update(st) end
+    end
+    readOnly(obj, "a camera")
+    function obj:snapshot(cb)
+        local base, token = baseUrl(), plugin:secret("token")
+        if not base or not token or token == "" then cb(nil, "no address or token") return end
+        plugin:httpRequest({
+            url = base .. "/api/camera_proxy/" .. id, method = "GET",
+            headers = { Authorization = plugin:bearerAuth(token) }, timeout = HTTP_TIMEOUT,
+        }, function(resp)
+            local status = tonumber(resp.status) or 0
+            if resp.err or status < 200 or status >= 300 then cb(nil, troubleOf(resp)) return end
+            cb(resp.body)
+        end)
+    end
+    function obj:snapshotBase64(cb)
+        self:snapshot(function(bytes, err)
+            if not bytes then cb(nil, err) return end
+            cb(Crypto.toBase64(bytes))
+        end)
+    end
     return obj
 end
 
@@ -571,7 +688,7 @@ end
 -- Push: Home Assistant's WebSocket, state_changed events
 --------------------------------------------------------------------------------
 
-local push = { conn = nil, gen = 0, open = false, backoff = 2, retry = nil, off = false }
+local push = { conn = nil, gen = 0, open = false, backoff = 2, retry = nil, off = false, nextId = 2 }
 
 local function closePush()
     push.gen = push.gen + 1
@@ -585,6 +702,18 @@ local function closePush()
 end
 
 local startPush
+
+-- subscribe to the events modules asked for with onEvent (after every sign-in)
+local function subscribeEvents()
+    if not (push.open and push.conn) then return end
+    for eventType, sub in pairs(eventSubs) do
+        if not sub.subscribed then
+            sub.subscribed = true
+            push.nextId = push.nextId + 1
+            push.conn:send(JSON:encode({ id = push.nextId, type = "subscribe_events", event_type = eventType }))
+        end
+    end
+end
 
 local function retryPush()
     if push.retry or push.off then return end
@@ -625,21 +754,32 @@ startPush = function()
             send({ type = "auth", access_token = token })
         elseif m.type == "auth_ok" then
             push.open, push.backoff = true, 2
+            for _, sub in pairs(eventSubs) do sub.subscribed = false end
             send({ id = 1, type = "subscribe_events", event_type = "state_changed" })
+            subscribeEvents()
             plugin:log("info", "Home Assistant: changes arrive at once")
         elseif m.type == "auth_invalid" then
             push.off = true -- the token is refused: the read says it too
             plugin:log("warn", "Home Assistant refused the token over the WebSocket")
         elseif m.type == "event" and type(m.event) == "table" and type(m.event.data) == "table" then
             local new = m.event.data.new_state
-            if type(new) == "table" and type(new.entity_id) == "string" and objs[new.entity_id] then
-                applyState(new)
+            if m.event.event_type == "state_changed" then
+                if type(new) == "table" and type(new.entity_id) == "string" and objs[new.entity_id] then
+                    applyState(new)
+                end
+            else
+                local sub = eventSubs[m.event.event_type]
+                for _, cb in ipairs(sub and sub.cbs or {}) do
+                    local ok, err = pcall(cb, m.event.data, m.event)
+                    if not ok then plugin:log("warn", "onEvent " .. tostring(m.event.event_type) .. ": " .. tostring(err)) end
+                end
             end
         end
     end)
     conn:onClose(function()
         if gen ~= push.gen then return end
         push.conn, push.open = nil, false
+        for _, sub in pairs(eventSubs) do sub.subscribed = false end
         retryPush()
     end)
 end
@@ -675,31 +815,109 @@ local function ensureRunning()
 end
 
 --- An entity of Home Assistant as an object for expose.
--- @param entityId string "light.salon"
--- @param opts table|nil { kind = "switch"|"light"|"number"|"setpoint"|"binary"|"text"|"cover"|"fan"|"climate"|"scene" };
+-- @param entityId string "light.salon"; "light.salon#battery_level" reads an attribute (a number or, with kind = "text", a text)
+-- @param opts table|nil { kind = "switch"|"light"|"number"|"setpoint"|"binary"|"text"|"cover"|"fan"|"climate"|"media"|"scene" };
 --   without it the kind follows from the domain (a sensor is a number: use kind = "text" for a text)
 function plugin:entity(entityId, opts)
-    if type(entityId) ~= "string" or not entityId:match("^[%w_]+%.[%w_]+$") then
-        error("entity(entityId[, opts]): the id of an entity as text, e.g. \"light.salon\"", 2)
+    local base, attr
+    if type(entityId) == "string" then
+        base, attr = entityId:match("^([%w_]+%.[%w_]+)#([%w_]+)$")
+        if not base and entityId:match("^[%w_]+%.[%w_]+$") then base = entityId end
+    end
+    if not base then
+        error("entity(entityId[, opts]): the id of an entity as text, e.g. \"light.salon\" or \"climate.salon#current_humidity\"", 2)
     end
     opts = type(opts) == "table" and opts or {}
-    if not objs[entityId] then
-        local kind = opts.kind or DOMAIN_KIND[domainOf(entityId)]
+    if attr then opts.kind = opts.kind or "number" end
+    local obj = byKey[entityId]
+    if not obj then
+        local kind = opts.kind or DOMAIN_KIND[domainOf(base)]
         if kind == "setpoint" then kind, opts.writable = "number", true end
         local make = kinds[kind]
         if not make then error("entity: no kind for '" .. entityId .. "', give opts.kind", 2) end
-        local obj = make(entityId, opts)
-        obj._name = entityId
-        objs[entityId] = obj
-        if states[entityId] then obj:_refresh() end
+        obj = make(base, opts)
+        obj._name, obj._attrName = entityId, attr
+        byKey[entityId] = obj
+        local list = objs[base]
+        if not list then list = {} objs[base] = list end
+        list[#list + 1] = obj
+        if states[base] then obj:_refresh() end
     end
     ensureRunning()
-    return objs[entityId]
+    return obj
+end
+
+--- The state of an entity as Home Assistant reports it, or nil: { state = "on", attributes = { ... } }
+function plugin:entityState(entityId)
+    return states[entityId]
+end
+
+--- Calls a service of Home Assistant: ha:call("light.turn_on", { entity_id = "light.salon", brightness_pct = 30 })
+-- @param done function|nil called with (true) or (false, error)
+function plugin:call(service, data, done)
+    local domain, name = tostring(service):match("^([%w_]+)%.([%w_]+)$")
+    if not domain then error("call(service, data): the service as \"domain.name\", e.g. \"light.turn_on\"", 2) end
+    api("POST", "/api/services/" .. domain .. "/" .. name, type(data) == "table" and data or {}, function(res, err)
+        if err then
+            plugin:log("warn", service .. ": " .. tostring(err))
+        elseif type(res) == "table" then
+            for _, st in ipairs(res) do applyState(st) end
+        end
+        if done then done(err == nil, err) end
+    end)
+end
+
+--- Fires an event on Home Assistant's bus: ha:fireEvent("vclu_alarm", { zone = "garaz" })
+function plugin:fireEvent(eventType, data, done)
+    if type(eventType) ~= "string" or not eventType:match("^[%w_]+$") then
+        error("fireEvent(eventType, data): the type as text, e.g. \"vclu_alarm\"", 2)
+    end
+    api("POST", "/api/events/" .. eventType, type(data) == "table" and data or {}, function(_, err)
+        if err then plugin:log("warn", "event " .. eventType .. ": " .. tostring(err)) end
+        if done then done(err == nil, err) end
+    end)
+end
+
+--- Runs cb(data) for every event of this type on Home Assistant's bus (needs the WebSocket).
+-- @return function that stops it
+function plugin:onEvent(eventType, cb)
+    if type(eventType) ~= "string" or type(cb) ~= "function" then error("onEvent(eventType, callback)", 2) end
+    if not settings.push or push.off then
+        plugin:log("warn", "onEvent " .. eventType .. ": events need the WebSocket (setting 'Instant changes')")
+    end
+    local sub = eventSubs[eventType]
+    if not sub then sub = { cbs = {}, subscribed = false } eventSubs[eventType] = sub end
+    sub.cbs[#sub.cbs + 1] = cb
+    ensureRunning()
+    subscribeEvents()
+    return function()
+        for i, c in ipairs(sub.cbs) do
+            if c == cb then table.remove(sub.cbs, i) return end
+        end
+    end
+end
+
+-- an agent or the assistant calls a service; the manifest asks the user to confirm it
+if type(plugin.action) == "function" then
+    plugin:action("call", function(p)
+        local service = type(p) == "table" and tostring(p.service or "") or ""
+        if not service:match("^[%w_]+%.[%w_]+$") then return nil, "service: e.g. light.turn_on" end
+        local data = {}
+        if type(p.data) == "string" and p.data ~= "" then
+            data = decode(p.data)
+            if type(data) ~= "table" then return nil, "data: JSON object, e.g. {\"brightness_pct\": 30}" end
+        end
+        if type(p.entity_id) == "string" and p.entity_id ~= "" then data.entity_id = p.entity_id end
+        plugin:call(service, data)
+        return { text = "Wywołano " .. service .. " w Home Assistancie." }
+    end)
 end
 
 plugin:onInit(function(cfg)
     settings.url = tostring(cfg.url or "")
     settings.domains = tostring(cfg.domains or "")
+    settings.areas = tostring(cfg.areas or "")
+    settings.labels = tostring(cfg.labels or "")
     settings.interval = math.max(3, plugin:coerceNumber(cfg.interval, 10))
     settings.push = cfg.push ~= false
 end)
@@ -711,7 +929,7 @@ plugin:onCleanup(function()
     push.off = false
     for _, t in pairs(timers) do plugin:clearTimer(t) end
     timers = {}
-    states, objs = {}, {}
+    states, objs, byKey, eventSubs = {}, {}, {}, {}
 end)
 
 --------------------------------------------------------------------------------
@@ -735,6 +953,35 @@ local function fetchAreas(cb)
         end
         cb(map)
     end)
+end
+
+-- the labels of every entity (its own and its device's) that has any, as names; labels are a bonus
+local LABEL_TEMPLATE = "{% set ns = namespace(r=[]) %}{% for s in states %}{% set d = device_id(s.entity_id) %}"
+    .. "{% set l = labels(s.entity_id) | list + (labels(d) | list if d else []) %}"
+    .. "{% if l %}{% set ns.r = ns.r + [[s.entity_id, l | map('label_name') | list]] %}{% endif %}{% endfor %}{{ ns.r | tojson }}"
+
+local function fetchLabels(cb)
+    api("POST", "/api/template", { template = LABEL_TEMPLATE }, function(res, err)
+        if type(res) == "string" then res = decode(res) end
+        if type(res) ~= "table" then cb(nil, err or "unexpected answer") return end
+        local map = {}
+        for _, pair in ipairs(res) do
+            if type(pair) == "table" and type(pair[1]) == "string" and type(pair[2]) == "table" then
+                map[pair[1]] = pair[2]
+            end
+        end
+        cb(map)
+    end)
+end
+
+-- "Salon, Kuchnia" -> { salon = true, kuchnia = true }, or nil for an empty text
+local function listSet(text)
+    local set, any = {}, false
+    for w in tostring(text or ""):gmatch("[^,]+") do
+        w = w:match("^%s*(.-)%s*$"):lower()
+        if w ~= "" then set[w] = true any = true end
+    end
+    return any and set or nil
 end
 
 local function wantedDomains(cfg)
@@ -778,6 +1025,11 @@ local function rowOf(s, areas, wanted)
         else expose, extra.class = "binary_sensor", class end
     elseif kind == "text" then
         expose = "text"
+    elseif kind == "todo" then
+        expose = "number"
+        extra.sclass = "measurement"
+    elseif kind == "calendar" then
+        expose = "binary_sensor"
     elseif kind == "climate" then
         extra.min, extra.max = num(attrs.min_temp), num(attrs.max_temp)
     end
@@ -792,17 +1044,42 @@ local function rowOf(s, areas, wanted)
     }, DOMAIN_ORDER[domain] or 99
 end
 
+-- the battery of a device that reports it as an attribute (a light, a lock, a cover...)
+local function batteryRow(s, row)
+    local attrs = type(s.attributes) == "table" and s.attributes or {}
+    if domainOf(s.entity_id) == "sensor" or num(attrs.battery_level) == nil then return nil end
+    return {
+        id = slug(s.entity_id) .. "_battery", entity = s.entity_id .. "#battery_level", name = row.name .. " bateria",
+        area = row.area, expose = "none", gtype = "auto",
+        extra = JSON:encode({ kind = "number", attr = "battery_level", unit = "%", class = "battery", sclass = "measurement" }),
+    }
+end
+
 plugin:discover(function(cfg, done)
     settings.url = tostring(cfg.url or settings.url or "")
+    local wantAreas, wantLabels = listSet(cfg.areas or settings.areas), listSet(cfg.labels or settings.labels)
     fetchStates(function(list, err)
         if not list then done(nil, tostring(err)) return end
         fetchAreas(function(areas)
+          local function build(labels)
             local wanted = wantedDomains(cfg)
             local items = {}
             for _, s in ipairs(list) do
                 if type(s) == "table" and type(s.entity_id) == "string" then
                     local row, order = rowOf(s, areas, wanted)
-                    if row then items[#items + 1] = { row = row, order = order } end
+                    local keep = row ~= nil
+                    if keep and wantAreas then keep = wantAreas[tostring(areas[s.entity_id] or ""):lower()] == true end
+                    if keep and wantLabels then
+                        keep = false
+                        for _, name in ipairs(labels[s.entity_id] or {}) do
+                            if wantLabels[tostring(name):lower()] then keep = true end
+                        end
+                    end
+                    if keep then
+                        items[#items + 1] = { row = row, order = order }
+                        local battery = batteryRow(s, row)
+                        if battery then items[#items + 1] = { row = battery, order = 17 } end
+                    end
                 end
             end
             table.sort(items, function(a, b)
@@ -822,10 +1099,22 @@ plugin:discover(function(cfg, done)
                 for i = #rows, MAX_ROWS + 1, -1 do rows[i] = nil end
             end
             if #rows == 0 then
-                done(nil, "Nie znaleziono encji, które wtyczka obsługuje (sprawdź filtr domen)")
+                done(nil, "Nie znaleziono encji, które wtyczka obsługuje (sprawdź filtry: domeny, pomieszczenia, etykiety)")
             else
                 done(rows)
             end
+          end
+          if wantLabels then
+              fetchLabels(function(labels, lerr)
+                  if not labels then
+                      done(nil, "Nie udało się pobrać etykiet z Home Assistanta (potrzebna wersja 2024.4 lub nowsza): " .. tostring(lerr))
+                      return
+                  end
+                  build(labels)
+              end)
+          else
+              build({})
+          end
         end)
     end)
 end)
@@ -878,9 +1167,10 @@ plugin:moduleCode(function(cfg, rows)
 
             local o = { "path = " .. q("ha." .. id), "name = " .. q(r.name) }
             if r.expose == "number" then
-                if kind == "number" then o[#o + 1] = "readonly = true" end
+                local reading = kind == "number" or kind == "todo"
+                if reading then o[#o + 1] = "readonly = true" end
                 if info.unit then o[#o + 1] = "unit = " .. q(info.unit) end
-                if kind == "number" then
+                if reading then
                     if info.class then o[#o + 1] = "device_class = " .. q(info.class) end
                     o[#o + 1] = "state_class = " .. q(info.sclass or "measurement")
                 end
@@ -905,7 +1195,8 @@ plugin:moduleCode(function(cfg, rows)
                     local g = "g" .. i
                     local missing = q("home-assistant: no Grenton object " .. grenton)
                     out[#out + 1] = string.format("local %s = _:get(%s)", g, q(grenton))
-                    if kind == "binary" or kind == "number" or ONE_WAY[domainOf(r.entity)] then
+                    if kind == "binary" or kind == "number" or kind == "todo" or kind == "calendar"
+                        or ONE_WAY[domainOf(r.entity)] then
                         out[#out + 1] = string.format("if %s then bind(%s, %s, { oneWay = true }) else print(%s) end",
                             g, v, g, missing)
                     else
