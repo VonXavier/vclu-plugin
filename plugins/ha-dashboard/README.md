@@ -1,4 +1,4 @@
-# Dashboard HA (@vonxavier/ha-dashboard) 0.1.0
+# Dashboard HA (@vonxavier/ha-dashboard) 0.2.0
 
 Sam tworzy w **Home Assistancie** dashboard ze **wszystkimi dostępnymi encjami**. Nic nie piszesz i nie wklejasz:
 podajesz adres i token, a w lewym menu Home Assistanta pojawia się nowa pozycja z gotowym dashboardem.
@@ -11,7 +11,8 @@ podajesz adres i token, a w lewym menu Home Assistanta pojawia się nowa pozycja
 - zakładka **Techniczne** na diagnostykę i konfigurację urządzeń (zasięg, bateria, wersje),
 - zakładka **Start** z podsumowaniem,
 - encje ukryte przez Ciebie w Home Assistancie są pomijane,
-- odświeżanie samo: nowe urządzenia i pomieszczenia pojawiają się po starcie vCLU i co kilka godzin.
+- odświeżanie samo: nowe urządzenia i pomieszczenia pojawiają się po starcie vCLU i co kilka godzin,
+- **import z GitHuba** (od 0.2.0): wklejasz link do cudzego dashboardu, a plugin dopasowuje go do Twoich encji (opis niżej).
 
 Obiekty Grenton, które wystawiasz do Home Assistanta pluginem [Grenton](../grenton-ha/README.md), są dla Home Assistanta
 zwykłymi encjami, więc też lądują na tym dashboardzie.
@@ -42,6 +43,35 @@ Wynik (ile encji, ile pomieszczeń) i ewentualny błąd są w logu pluginu. Dash
 | Encje techniczne w osobnej zakładce | Wyłącz, jeśli diagnostyka ma być razem z resztą w pomieszczeniach. |
 | Buduj po starcie vCLU i po zapisie ustawień | Włączone: dashboard powstaje po 15 sekundach od startu pluginu. |
 | Odświeżaj co | Co ile godzin (domyślnie 6). `0` = tylko po starcie i akcją ręczną. |
+| Import z GitHuba: link | Patrz niżej. Puste = bez importu. |
+| Zamiana encji przy imporcie | Pary `stara=nowa` oddzielone przecinkami. |
+| Nazwa i adres zaimportowanego dashboardu | Domyślnie „Import z GitHub” i `vclu-import`. Adres musi zawierać myślnik i różnić się od adresu głównego dashboardu. |
+
+## Import dashboardu z GitHuba (0.2.0)
+
+W ustawieniu **Import z GitHuba: link** wklej link do repozytorium, folderu albo pliku z dashboardem Home Assistanta, np.
+`https://github.com/matt8707/hass-config`. Plugin pobiera `ui-lovelace.yaml` (także pliki dołączone przez `!include`),
+dopasowuje go do Twojego Home Assistanta i zapisuje jako **drugi dashboard** (domyślnie „Import z GitHub”, adres `vclu-import`).
+Działają linki: repozytorium, folder (`/tree/gałąź/folder`), plik (`/blob/gałąź/plik.yaml`) i `raw.githubusercontent.com`.
+Gałąź ze znakiem `/` w nazwie nie jest obsługiwana. Szukane pliki: `ui-lovelace.yaml`, `lovelace/ui-lovelace.yaml`,
+`dashboard.yaml`, `lovelace.yaml`.
+
+**Czego się spodziewać.** Cudzy dashboard odnosi się do cudzych urządzeń, więc plugin go dopasowuje:
+
+- karty z encjami, których **nie masz**, są pomijane, a lista brakujących trafia do zakładki **Raport** w nowym dashboardzie,
+- karty **niestandardowe** (`custom:button-card`, `custom:mushroom-…` i inne) są pomijane, bo wymagają zainstalowanych dodatków z HACS;
+  też są wypisane w Raporcie,
+- zostają karty standardowe Home Assistanta (encje, kafelki, wykresy, termostaty, markdown, stosy kart i tak dalej), z kolejnością i układem z oryginału,
+- **Zamiana encji** pozwala podmienić cudze encje na swoje: `light.salon_cudzy=light.salon, sensor.temp_x=sensor.temperatura`.
+  Zapisz ustawienia, a lista w Raporcie od razu się skróci.
+
+**Uczciwie o `matt8707/hass-config`:** to dashboard zbudowany prawie w całości z `custom:button-card` (około trzech czwartych kart),
+z szablonami, popupami i cudzymi encjami, a repozytorium nie jest już rozwijane. Po imporcie zostanie z niego niewiele.
+Import sprawdza się dla dashboardów na standardowych kartach, np. z oficjalnej dokumentacji i prostych repozytoriów z konfiguracją HA.
+
+Czego import nie robi: nie instaluje dodatków z HACS, nie czyta `!include_dir_*` (wymagają listy plików folderu),
+nie przenosi motywów, układów `custom:grid-layout` ani sekretów (`!secret`).
+Ustawienie zostaw puste, jeśli nie chcesz importu. Import odświeża się razem z głównym dashboardem i **nadpisuje** zaimportowany dashboard.
 
 ## Ważne: ręczne zmiany znikają
 
@@ -76,6 +106,8 @@ d:build(function(ok, tekst) print(tekst) end)
 |---|---|
 | `the token was refused` | Token jest zły albo skasowany. Utwórz nowy i wklej do ustawień. |
 | `entities: ... (the token must belong to an administrator)` | Token należy do konta bez uprawnień administratora. Utwórz go na koncie administratora. |
+| `GitHub: no Lovelace file found` | W repozytorium nie ma `ui-lovelace.yaml` (ani innych szukanych plików). Podaj link do konkretnego pliku (`/blob/...`). |
+| `Import: nothing from ... fits` | Wszystkie karty to karty niestandardowe albo mają cudze encje. Uzupełnij **Zamianę encji** albo wybierz inny dashboard. |
 | `creating the dashboard: ...` | Dashboard o takim adresie już istnieje, ale w trybie YAML. Zmień **Adres dashboardu**. |
 | `WebSocket not opened` albo brak odpowiedzi | Sprawdź adres i port oraz czy vCLU ma dostęp do sieci lokalnej. |
 | `this vclu cannot send over a WebSocket` | Ta wersja vCLU nie pozwala wysyłać przez WebSocket. Zaktualizuj vCLU. |
