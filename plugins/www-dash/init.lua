@@ -510,6 +510,24 @@ body.matt{--bg:#17181b;--fg:#f2f2f5;--card:#232428;--btn:#34363c;--line:#3f4148;
 .matt #badges{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;background:rgba(40,41,46,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:3em;padding:6px 10px;gap:4px;max-width:96vw}
 .matt #badges button{background:transparent;border:0;color:#f2f2f5}
 .matt #badges button.on{background:#f4f4f7;color:#1b1c1f}
+.matt #details{top:50%;bottom:auto;transform:translateY(-50%);max-width:880px;width:calc(100% - 24px);max-height:88vh;border-radius:28px;padding:22px 24px;
+ background:rgba(38,39,44,.72);box-shadow:0 0 0 100vmax rgba(0,0,0,.5),0 20px 60px #000a;color:#f2f2f5}
+.matt #details.open,.matt #details[style*="block"]{display:grid!important;grid-template-columns:minmax(220px,.8fr) minmax(0,1.4fr);column-gap:26px;align-items:start}
+.matt #details>*{grid-column:1}
+.matt #details #d-chart,.matt #details #d-range,.matt #details #d-sum,.matt #details #d-log,.matt #details #d-days{grid-column:2}
+.matt #details #d-chart{grid-row:1/span 4}
+.matt #details #d-range{grid-row:5}.matt #details #d-sum{grid-row:6}.matt #details #d-log{grid-row:7}.matt #details #d-days{grid-row:8}
+.matt #details .foot{grid-column:1/-1;margin-top:14px}
+.matt #details h3{font-size:1.5em;font-weight:700;margin-bottom:2px}
+.matt #d-state{font-size:3em;font-weight:300;text-align:left;line-height:1.1;margin:.1em 0}
+.matt #d-when{opacity:.55;margin-bottom:10px}
+.matt #d-bar{height:10px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden;margin:4px 0 14px}
+.matt #d-bar i{display:block;height:100%;background:#ff9f1c;border-radius:6px;transition:width .3s}
+.matt #d-ctl{justify-content:flex-start}
+.matt #d-ctl button{border-radius:2em;background:rgba(255,255,255,.14);color:#f2f2f5;border:0;padding:.6em 1.2em}
+.matt #d-ctl input[type=range]{accent-color:#ff9f1c;height:28px}
+.matt #d-range button{border-radius:2em}
+@media (max-width:700px){.matt #details.open,.matt #details[style*="block"]{display:block!important}.matt #details{top:auto;bottom:0;transform:none;border-radius:26px 26px 0 0}}
 .matt .sheet{background:rgba(35,36,40,.78);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:0;border-radius:26px 26px 0 0}
 @media (max-width:760px){.matt #stage.grid{padding-left:8px}.matt .pin.side{position:static;width:auto;grid-column:1/-1}}
 body .pin.tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;text-align:left;min-width:10em;min-height:9em;padding:.8em;
@@ -698,7 +716,7 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 
 <div id="details" class="sheet">
 <h3 id="d-name"></h3>
-<div id="d-state"></div><div id="d-when"></div><div id="d-ctl"></div>
+<div id="d-state"></div><div id="d-when"></div><div id="d-bar" hidden><i></i></div><div id="d-ctl"></div>
 <div class="seg" id="d-range"><button data-h="1">1 h</button><button data-h="6">6 h</button><button data-h="24" class="active">24 h</button><button data-h="0">wszystko</button></div>
 <div id="d-after" class="btns"></div>
 <div id="d-sum"></div><div id="d-chart"></div><div id="d-log" class="rows"></div><div id="d-days" class="rows"></div>
@@ -1432,6 +1450,8 @@ function drawDetails(force){
  var sig=JSON.stringify(o);if(!force&&sig===detailSig){$('d-when').textContent=ago(o.changed);return}
  detailSig=sig;
  $('d-name').textContent=(ICONS[o.type]||'')+' '+nice(o)+(o.area?' · '+o.area:'');
+ var pct=o.level!==undefined?(isOn(o)?o.level:0):(o.type==='number'&&o.max>o.min?(o.value-o.min)/(o.max-o.min)*100:o.setpos?o.value:null);
+ var bar=$('d-bar');bar.hidden=pct===null;if(pct!==null)bar.firstChild.style.width=Math.max(0,Math.min(100,pct))+'%';
  $('d-state').textContent=runnable(o)?'':label(o);$('d-when').textContent=ago(o.changed);
  var box=$('d-ctl');box.innerHTML='';
  function button(t,fn){var b=el('button','primary',t);press(b,o.hold,fn);box.appendChild(b)}
