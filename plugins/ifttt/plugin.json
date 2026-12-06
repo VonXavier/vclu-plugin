@@ -1,7 +1,7 @@
 {
   "id": "ifttt",
   "name": "IFTTT",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "IFTTT Webhooks: zdarzenia z vCLU do IFTTT i polecenia z IFTTT do vCLU (przez ntfy.sh, bez otwierania portow)",
   "api": 2,
   "requires": {

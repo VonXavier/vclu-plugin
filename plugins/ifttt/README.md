@@ -133,11 +133,32 @@ Applet: **If** cokolwiek. **Then** Webhooks → *Make a web request*:
 `brama` to nazwa polecenia z powiązania. Po niej możesz dać wartość, np. `TWÓJ_TOKEN roleta 40`.
 Działa też JSON: `{"token":"...","command":"roleta","value":40}`.
 
-Test bez IFTTT:
+### Test odbioru prosto z ntfy
 
-```bash
-curl -d "TWÓJ_TOKEN brama" https://ntfy.sh/TWÓJ_TEMAT
-```
+Sprawdza drogę do vCLU bez IFTTT i bez zużywania kredytów. Do testu wybierz zwykłe światło, nie bramę,
+zamek ani alarm.
+
+1. W konfiguracji włącz odbiór i wpisz temat oraz token poleceń.
+2. Dodaj wiersz: **IFTTT → vCLU**, Nazwa `test`, Kod obiektu wyjścia światła, akcja **przełącz**.
+3. Zapisz kod modułu, zrób **Reload Lua Runtime** i odczekaj 10 s.
+4. W aplikacji ntfy albo na <https://ntfy.sh/app> zasubskrybuj swój temat i wyślij na nim:
+
+   ```
+   TWÓJ_TOKEN test
+   ```
+
+   Z komputera to samo robi:
+
+   ```bash
+   curl -d "TWÓJ_TOKEN test" https://ntfy.sh/TWÓJ_TEMAT
+   ```
+
+5. Światło powinno zmienić stan.
+
+**Używaj małych liter.** Temat i token muszą się zgadzać co do wielkości liter, więc najprościej mieć w nich
+tylko małe litery i cyfry (tak generuje `openssl rand -hex 24`). Pisząc na telefonie sprawdź, czy klawiatura
+nie zamieniła pierwszej litery wiadomości na wielką: wtedy token się nie zgadza i polecenie jest odrzucane.
+W samej nazwie polecenia wielkość liter nie ma znaczenia.
 
 Z własnego kodu:
 

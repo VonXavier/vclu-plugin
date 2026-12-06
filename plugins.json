@@ -59,7 +59,7 @@
     {
       "id": "ifttt",
       "name": "IFTTT",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "description": "IFTTT Webhooks: zdarzenia do IFTTT i polecenia z IFTTT przez ntfy.sh",
       "author": "VonXavier",
       "path": "plugins/ifttt",
