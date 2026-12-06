@@ -518,7 +518,7 @@ body.matt{--bg:#17181b;--fg:#f2f2f5;--card:#232428;--btn:#34363c;--line:#3f4148;
 .matt .side .greet{font-size:1.5em;font-weight:700;margin-top:.7em}
 .matt .side .sum{font-size:1.25em;font-weight:700;line-height:1.3}
 .matt .side .dim{opacity:.55;font-size:.95em}
-.matt #stage.grid{grid-template-columns:repeat(auto-fill,minmax(calc(150px*var(--size,1)),1fr));gap:12px;padding-left:270px;padding-bottom:70px}
+.matt #stage.grid{grid-template-columns:repeat(auto-fill,minmax(calc(150px*var(--size,1)),1fr));gap:12px;padding-bottom:70px}
 .matt .pin.clock{grid-column:1/-1}
 .matt #badges{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;background:rgba(40,41,46,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:3em;padding:6px 10px;gap:4px;max-width:96vw}
 .matt #badges button{background:transparent;border:0;color:#f2f2f5}
