@@ -1,15 +1,19 @@
 {
   "id": "home-assistant",
   "name": "Home Assistant",
-  "version": "0.1.0",
-  "description": "Encje Home Assistanta w vCLU jednym kliknieciem: swiatla, przelaczniki, czujniki, rolety, termostaty, wentylatory i sceny, opcjonalnie z przypisaniem do obiektow Grenton",
+  "version": "0.3.0",
+  "description": "Encje Home Assistanta w vCLU jednym kliknieciem: swiatla, przelaczniki, zamki, czujniki, rolety, termostaty, wentylatory, odtwarzacze, odkurzacze, listy zadan i sceny, zmiany na zywo, wywolywanie uslug i zdarzenia, opcjonalnie z przypisaniem do obiektow Grenton",
   "api": 2,
   "requires": {
     "vclu": ">=1.14.0"
   },
   "permissions": {
     "lan": {
-      "ports": [8123, 80, 443],
+      "ports": [
+        8123,
+        80,
+        443
+      ],
       "why": {
         "pl": "Odczyt i sterowanie encjami w Home Assistancie w sieci domowej (domyslnie port 8123)",
         "en": "Reads and controls the entities of Home Assistant on the home network (port 8123 by default)"
@@ -19,9 +23,56 @@
   "author": "VonXavier",
   "homepage": "https://github.com/VonXavier/vclu-plugin",
   "form": "form.json",
-  "files": ["init.lua", "form.json", "README.md"],
-  "docs": [
-    { "title": "README", "file": "README.md" }
+  "files": [
+    "init.lua",
+    "form.json",
+    "README.md"
   ],
-  "tags": ["home-assistant", "entities", "grenton"]
+  "docs": [
+    {
+      "title": "README",
+      "file": "README.md"
+    }
+  ],
+  "tags": [
+    "home-assistant",
+    "entities",
+    "grenton"
+  ],
+  "actions": [
+    {
+      "name": "call",
+      "confirm": true,
+      "description": {
+        "pl": "Wywołaj usługę w Home Assistancie, np. light.turn_on, notify.mobile_app_telefon albo script.turn_on.",
+        "en": "Call a service in Home Assistant, e.g. light.turn_on, notify.mobile_app_phone or script.turn_on."
+      },
+      "params": {
+        "service": {
+          "type": "string",
+          "required": true,
+          "description": {
+            "pl": "Usługa jako domena.nazwa, np. light.turn_on",
+            "en": "The service as domain.name, e.g. light.turn_on"
+          }
+        },
+        "entity_id": {
+          "type": "string",
+          "required": false,
+          "description": {
+            "pl": "Encja, której dotyczy usługa, np. light.salon",
+            "en": "The entity the service is for, e.g. light.salon"
+          }
+        },
+        "data": {
+          "type": "string",
+          "required": false,
+          "description": {
+            "pl": "Dodatkowe parametry jako obiekt JSON, np. {\"brightness_pct\": 30}",
+            "en": "Extra parameters as a JSON object, e.g. {\"brightness_pct\": 30}"
+          }
+        }
+      }
+    }
+  ]
 }

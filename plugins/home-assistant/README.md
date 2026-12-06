@@ -5,7 +5,8 @@ co wystawić w vCLU i (opcjonalnie) do którego obiektu Grenton to podpiąć. Je
 
 Wymagania: vCLU 1.14 lub nowszy i Home Assistant dostępny z vCLU po HTTP (domyślnie port 8123).
 
-> **Status:** wersja wstępna, jeszcze nie sprawdzona na prawdziwym Home Assistancie. Jeśli coś nie działa,
+> **Status:** odczyt i sterowanie sprawdzone na prawdziwym Home Assistancie (0.1.0). Zmiany na żywo przez WebSocket
+> oraz zamki, odtwarzacze, odkurzacze i zawory (0.2.0) oraz wszystko z 0.3.0 (usługi, zdarzenia, filtry, listy zadań, kalendarz, kamery) są jeszcze nie sprawdzone. Jeśli coś nie działa,
 > zajrzyj do **Debug → Logs**.
 
 ## Co obsługuje
@@ -23,9 +24,19 @@ Wymagania: vCLU 1.14 lub nowszy i Home Assistant dostępny z vCLU po HTTP (domy�
 | `input_number`, `number` | liczba z możliwością ustawienia |
 | `select`, `input_select`, `input_text` | tekst (tylko odczyt); ustawisz go ze skryptu |
 | `scene`, `script`, `button`, `input_button` | scena, czyli przycisk uruchamiający |
+| `lock` | przełącznik: 1 zamknięty, 0 otwarty (zamknij i otwórz) |
+| `media_player` | przełącznik wł./wył. oraz odtwarzanie, pauza, następny, poprzedni i głośność |
+| `vacuum` | przełącznik: 1 sprząta (start), 0 wraca do bazy |
+| `valve` | roleta: otwórz, zamknij, stop i pozycja 0-100% |
+| `humidifier`, `siren` | przełącznik |
+| `alarm_control_panel` | tekst z trybem alarmu (tylko odczyt) |
+| `todo` | liczba otwartych pozycji listy (tylko odczyt); pozycje dodasz i odhaczysz ze skryptu |
+| `calendar` | czujnik tak/nie: trwa wydarzenie; listę wydarzeń pobierzesz ze skryptu |
+| `camera` | kamera do aplikacji vCLU: wtyczka rejestruje ją w module (`Camera.register`), a w Auto & Edit Dashboard dodajesz ją jako `id=Nazwa` |
 
-Zamki, alarmy, kamery, odtwarzacze i inne domeny **nie są obsługiwane**: zamki i alarmy celowo, żeby nie trafiły
-do Grentona przypadkiem.
+**Zamki i alarmy trafiają do Grentona tylko w jedną stronę** (z Home Assistanta do obiektu), żeby skrypt Grentona
+nie mógł ich przypadkiem otworzyć lub wyłączyć. Sterować zamkiem możesz z vCLU. Aktualizacje, pogoda i inne
+domeny nie są obsługiwane.
 
 ## 1. Token w Home Assistancie
 
@@ -37,12 +48,13 @@ więc najlepiej utwórz osobny, np. o nazwie „vCLU”, który możesz w każde
 
 1. **Plugins → Repositories**, dodaj `https://github.com/VonXavier/vclu-plugin`, zainstaluj **Home Assistant**.
 2. **Konfiguruj**, krok **Ustawienia**: wpisz adres (np. `http://192.168.1.20:8123`) i token, **zapisz**.
-   Wtyczka musi być włączona. Gdy masz bardzo dużo encji, w polu **Tylko te domeny** wpisz np. `light,switch,cover,climate`.
+   Wtyczka musi być włączona. Gdy masz bardzo dużo encji, zawęź listę: **Tylko te domeny** (np. `light,switch,cover,climate`), **Tylko te pomieszczenia** (np. `Salon, Kuchnia`)
+   albo **Tylko z tymi etykietami** (np. `vclu`: nadaj tę etykietę w Home Assistancie encjom lub urządzeniom, które chcesz mieć w vCLU; potrzebny Home Assistant 2024.4 lub nowszy).
 3. Krok **Urządzenia**: kliknij **Wykryj**. Pojawią się encje z nazwami i pomieszczeniami z Home Assistanta.
    Przy każdej wybierz **Wystaw w vCLU jako** (albo **Nie wystawiaj**) i ewentualnie wpisz **Obiekt Grenton**.
 4. Krok **Kod**: **Zapisz do modułu i przeładuj**.
 
-Teksty i śledzone osoby są na liście, ale domyślnie nie wystawione. Zaznacz je, jeśli ich potrzebujesz.
+Teksty i śledzone urządzenia są na liście, ale domyślnie nie wystawione. Baterie urządzeń, które podają ją jako atrybut, dostają osobny wiersz „… bateria” (też domyślnie niewystawiony). Encje `person` są wystawione jako obecność, więc mogą zasilać wtyczkę obecności domowników.
 
 ## Przypisanie do obiektów Grenton (opcjonalnie)
 
@@ -61,11 +73,13 @@ Na starcie obiekt dostaje stan encji.
 
 ## Jak to działa
 
-- **Odczyt:** co ustawiony czas (domyślnie 10 s) wtyczka czyta stan wszystkich encji jednym zapytaniem do `/api/states`.
-  Po poleceniu stan encji jest czytany od razu, więc zmiana z vCLU widać natychmiast.
+- **Zmiany na żywo:** wtyczka łączy się z WebSocketem Home Assistanta i dostaje zdarzenia `state_changed`, więc
+  włącznik w ścianie zmienia obiekt w vCLU od razu. Gdy vCLU nie pozwala wysyłać przez WebSocket albo połączenie padnie,
+  wtyczka łączy się ponownie, a w międzyczasie działa odczyt. Wyłączysz to w ustawieniach (**Natychmiastowe zmiany**).
+- **Odczyt (zabezpieczenie):** co ustawiony czas (domyślnie 10 s) wtyczka czyta stan wszystkich encji jednym zapytaniem
+  do `/api/states`. Przy działającym WebSockecie możesz go wydłużyć.
+- Po poleceniu stan encji jest czytany od razu.
 - **Sterowanie:** wtyczka wywołuje usługi Home Assistanta (`light.turn_on`, `cover.set_cover_position` i tak dalej).
-- **Zmiany w Home Assistancie** (np. włącznik w ścianie) trafiają do vCLU przy najbliższym odczycie, czyli do kilku
-  sekund. Na wielkiej instalacji wydłuż odczyt w ustawieniach.
 - Pomieszczenia pobiera szablon `area_name()` Home Assistanta. Gdy się nie uda, lista jest bez pomieszczeń.
 - Wtyczka działa lokalnie, bez chmury. Uprawnienie sieci domowej obejmuje porty 8123, 80 i 443; przy innym porcie
   zmień je na stronie wtyczek.
@@ -88,9 +102,45 @@ local g = _:get("CLU221010939.DOU0001")
 bind(g, lampa, { initial = lampa })
 ```
 
-Rodzaje (`kind`): `switch`, `light`, `number`, `setpoint`, `binary`, `text`, `cover`, `fan`, `climate`, `scene`.
+Rodzaje (`kind`): `switch`, `light`, `number`, `setpoint`, `binary`, `text`, `cover`, `fan`, `climate`, `media`, `scene`.
 Bez `kind` wynika z domeny (czujnik `sensor` to liczba, dla tekstu podaj `{ kind = "text" }`).
 Każdy obiekt ma `getValue()`, `isOnline()` i `onChange(cb)`. Przełącznik ma ponadto `switchOn()`, `switchOff()`,
 `toggle()` i `isOn()`. Światło dodaje `setBrightness(0-100)`, `setColorTemp(kelwiny)` i `setColor(r, g, b)`.
 Roleta ma `open()`, `close()`, `stop()` i `setPosition(0-100)`. Wentylator ma `setSpeed(0-100)`, termostat
-`setSetpoint(temperatura)`, `switchOn()`, `switchOff()` i `setMode("heat")`, a scena `execute()`.
+`setSetpoint(temperatura)`, `switchOn()`, `switchOff()` i `setMode("heat")`, odtwarzacz `play()`, `pause()`, `next()`, `previous()` i `setVolume(0-100)`, a scena `execute()`.
+
+## Usługi, zdarzenia i dodatki w skryptach
+
+```lua
+local ha = Plugin.getPlugin("@vonxavier/home-assistant")
+
+-- dowolna usługa Home Assistanta (też z akcji dla agentów i asystenta: "call", z potwierdzeniem)
+ha:call("light.turn_on", { entity_id = "light.salon", brightness_pct = 30 })
+ha:call("notify.mobile_app_telefon", { message = "Ktoś przy bramie" })
+
+-- zdarzenia na szynie Home Assistanta (odbiór wymaga WebSocketu)
+ha:onEvent("vclu_alarm", function(data) print(data.zone) end)
+ha:fireEvent("vclu_alarm", { zone = "garaz" })
+
+-- atrybut encji jako osobny obiekt: po "#"
+local bateria = ha:entity("lock.drzwi#battery_level")
+local wilg = ha:entity("climate.salon#current_humidity")
+
+-- stan i atrybuty bez obiektu
+local st = ha:entityState("light.salon")  -- { state = "on", attributes = { ... } } albo nil
+
+-- lista zadań, kalendarz, kamera (zdjęcie do skryptu; w aplikacji vCLU kamera idzie przez kreator)
+local zakupy = ha:entity("todo.zakupy")
+zakupy:add("mleko"); zakupy:complete("mleko")
+zakupy:items(function(lista, err) print(#lista) end)
+ha:entity("calendar.rodzina"):events(7, function(lista) print(#lista) end)
+ha:entity("camera.brama", { kind = "camera" }):snapshotBase64(function(b64) print(#b64) end)
+```
+
+Dodatkowe metody: termostat `getPreset()`, `presets()`, `setPreset(p)`, `setFanMode(m)`, `setSwingMode(m)`, `setHumidity(h)`;
+światło `effects()` i `setEffect(nazwa)`; wentylator `setPreset(p)` i `oscillate(true)`; nawilżacz `setHumidity(h)` i `setMode(m)`.
+Akcja `call` pozwala agentowi wywołać każdą usługę (także `lock.unlock`), dlatego vCLU prosi o potwierdzenie.
+
+**Kamery w aplikacji vCLU:** w kreatorze wybierz przy kamerze **Kamera (do aplikacji vCLU)**. Moduł zarejestruje ją jako
+`camera_nazwa` (id jest w kodzie modułu), a Home Assistant co jakiś czas zmienia token w adresie obrazu, więc wtyczka
+rejestruje kamerę ponownie przy każdej zmianie. Obraz idzie po sieci domowej, przez chmurę vCLU kamery są domyślnie ukryte.
