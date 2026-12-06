@@ -15,6 +15,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | [BleBox](plugins/blebox/README.md) | Steruje urządzeniami switchBox, switchBoxD i gateBox po lokalnym HTTP, bez chmury. |
 | [IFTTT](plugins/ifttt/README.md) | Wysyła zdarzenia do IFTTT i przyjmuje z niego polecenia, bez otwierania portów. |
 | [InPost Paczki](plugins/inpost/README.md) | Znajduje numery paczek w Gmailu i daje Grentonowi sygnał: nowa, do odbioru, odebrana. |
+| [Obecność domowników](plugins/obecnosc/README.md) | Pokazuje, kto jest w domu, z aplikacji vclu: czujnik dla każdego domownika, „ktoś w domu” i sygnały dla Grentona. |
 | [Shelly](plugins/shelly/README.md) | Łączy Shelly Gen2 i nowsze z Grentonem po HTTP lub MQTT: przekaźnik i pomiar mocy. |
 | [Tuya](plugins/tuya/README.md) | Urządzenia Tuya i Smart Life przez chmurę, z logowaniem kodem QR jak w Home Assistant: przełączniki, światła z jasnością i kolorem, czujniki, termostaty, wentylatory, rolety i sceny. |
 | [www dash](plugins/www-dash/README.md) | Twój panel domu w przeglądarce: automatyczny widok z pokoi, karty, historia, zawartość z pluginów, tryb tabletu; za loginem i hasłem. |

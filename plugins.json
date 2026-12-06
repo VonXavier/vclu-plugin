@@ -57,6 +57,16 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "obecnosc",
+      "name": "Obecność domowników",
+      "version": "0.1.0",
+      "description": "Kto jest w domu z aplikacji vclu: czujnik dla każdego domownika, ktoś w domu i sygnały dla Grentona",
+      "author": "VonXavier",
+      "path": "plugins/obecnosc",
+      "tags": ["presence", "obecnosc", "app"],
+      "requires": { "vclu": ">=1.13.0" }
+    },
+    {
       "id": "shelly",
       "name": "Shelly",
       "version": "0.4.0",
