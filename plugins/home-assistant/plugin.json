@@ -1,0 +1,27 @@
+{
+  "id": "home-assistant",
+  "name": "Home Assistant",
+  "version": "0.1.0",
+  "description": "Encje Home Assistanta w vCLU jednym kliknieciem: swiatla, przelaczniki, czujniki, rolety, termostaty, wentylatory i sceny, opcjonalnie z przypisaniem do obiektow Grenton",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.14.0"
+  },
+  "permissions": {
+    "lan": {
+      "ports": [8123, 80, 443],
+      "why": {
+        "pl": "Odczyt i sterowanie encjami w Home Assistancie w sieci domowej (domyslnie port 8123)",
+        "en": "Reads and controls the entities of Home Assistant on the home network (port 8123 by default)"
+      }
+    }
+  },
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "docs": [
+    { "title": "README", "file": "README.md" }
+  ],
+  "tags": ["home-assistant", "entities", "grenton"]
+}

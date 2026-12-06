@@ -1,0 +1,231 @@
+{
+  "code": true,
+  "settings": {
+    "url": {
+      "type": "string",
+      "required": true,
+      "default": "http://homeassistant.local:8123",
+      "label": {
+        "pl": "Adres Home Assistanta",
+        "en": "Home Assistant address"
+      },
+      "description": {
+        "pl": "Z portem, np. http://192.168.1.20:8123. Bez końcowego ukośnika",
+        "en": "With the port, e.g. http://192.168.1.20:8123. No trailing slash"
+      }
+    },
+    "token": {
+      "type": "secret",
+      "required": true,
+      "label": {
+        "pl": "Długoterminowy token dostępu",
+        "en": "Long-lived access token"
+      },
+      "description": {
+        "pl": "Home Assistant → Twój profil (lewe menu, na dole) → Bezpieczeństwo → Długoterminowe tokeny dostępu → Utwórz token. Zapisz ustawienia, potem Wykryj",
+        "en": "Home Assistant → your profile (bottom of the left menu) → Security → Long-lived access tokens → Create token. Save the settings, then Discover"
+      }
+    },
+    "domains": {
+      "type": "string",
+      "label": {
+        "pl": "Tylko te domeny (puste = wszystkie)",
+        "en": "Only these domains (empty = all)"
+      },
+      "description": {
+        "pl": "Np. light,switch,cover,climate. Przydatne, gdy encji jest bardzo dużo",
+        "en": "E.g. light,switch,cover,climate. Handy when there are very many entities"
+      }
+    },
+    "interval": {
+      "type": "number",
+      "default": 10,
+      "min": 3,
+      "max": 600,
+      "unit": "s",
+      "label": {
+        "pl": "Odczyt stanu co",
+        "en": "Read the state every"
+      },
+      "description": {
+        "pl": "Jedno zapytanie o wszystkie encje. Po poleceniu stan jest odczytywany od razu",
+        "en": "One request for all entities. After a command the state is read at once"
+      }
+    }
+  },
+  "devices": {
+    "discover": true,
+    "max": 500,
+    "fields": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": {
+          "pl": "Id",
+          "en": "Id"
+        }
+      },
+      "entity": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": {
+          "pl": "Encja",
+          "en": "Entity"
+        }
+      },
+      "name": {
+        "type": "string",
+        "required": true,
+        "label": {
+          "pl": "Nazwa",
+          "en": "Name"
+        }
+      },
+      "area": {
+        "type": "string",
+        "label": {
+          "pl": "Pomieszczenie",
+          "en": "Room"
+        }
+      },
+      "grenton": {
+        "type": "string",
+        "label": {
+          "pl": "Obiekt Grenton (opcjonalnie)",
+          "en": "Grenton object (optional)"
+        },
+        "description": {
+          "pl": "Ścieżka obiektu CLU, np. CLU221010939.DOU0001. Encja i obiekt Grenton będą zsynchronizowane. Zostaw puste, jeśli nie chcesz przypisywać.",
+          "en": "Path of a CLU object, e.g. CLU221010939.DOU0001. The entity and the Grenton object are kept in step. Leave empty for no assignment."
+        }
+      },
+      "gtype": {
+        "type": "enum",
+        "options": [
+          "auto",
+          "onoff",
+          "fraction",
+          "percent",
+          "percent_inv"
+        ],
+        "default": "auto",
+        "optionLabels": {
+          "auto": {
+            "pl": "Bez przeliczeń",
+            "en": "No conversion"
+          },
+          "onoff": {
+            "pl": "Wł./wył. (0 lub 1)",
+            "en": "On/off (0 or 1)"
+          },
+          "fraction": {
+            "pl": "Ściemniacz 0-1",
+            "en": "Dimmer 0-1"
+          },
+          "percent": {
+            "pl": "Procenty 0-100",
+            "en": "Percent 0-100"
+          },
+          "percent_inv": {
+            "pl": "Procenty 0-100, odwrócone",
+            "en": "Percent 0-100, inverted"
+          }
+        },
+        "label": {
+          "pl": "Typ obiektu Grenton",
+          "en": "Grenton object type"
+        },
+        "description": {
+          "pl": "Jak przeliczyć wartość światła, wentylatora lub rolety na obiekt Grenton. Bez przeliczeń: światło 0-1, wentylator i roleta 0-100.",
+          "en": "How a light, fan or cover value is converted for the Grenton object. No conversion: light 0-1, fan and cover 0-100."
+        }
+      },
+      "expose": {
+        "type": "enum",
+        "options": [
+          "switch",
+          "light",
+          "number",
+          "binary_sensor",
+          "motion",
+          "occupancy",
+          "climate",
+          "fan",
+          "cover",
+          "scene",
+          "text",
+          "none"
+        ],
+        "default": "switch",
+        "optionLabels": {
+          "switch": {
+            "pl": "Przełącznik",
+            "en": "Switch"
+          },
+          "light": {
+            "pl": "Światło",
+            "en": "Light"
+          },
+          "number": {
+            "pl": "Liczba (czujnik lub nastawa)",
+            "en": "Number (sensor or setpoint)"
+          },
+          "binary_sensor": {
+            "pl": "Czujnik tak/nie (drzwi, zalanie, dym)",
+            "en": "Yes/no sensor (door, flood, smoke)"
+          },
+          "motion": {
+            "pl": "Czujnik ruchu",
+            "en": "Motion sensor"
+          },
+          "occupancy": {
+            "pl": "Obecność (czujnik, osoba)",
+            "en": "Presence (sensor, person)"
+          },
+          "climate": {
+            "pl": "Termostat",
+            "en": "Thermostat"
+          },
+          "fan": {
+            "pl": "Wentylator",
+            "en": "Fan"
+          },
+          "cover": {
+            "pl": "Roleta, zasłona, brama",
+            "en": "Blind, curtain, gate"
+          },
+          "scene": {
+            "pl": "Scena, skrypt, przycisk",
+            "en": "Scene, script, button"
+          },
+          "text": {
+            "pl": "Tekst (tylko odczyt)",
+            "en": "Text (read only)"
+          },
+          "none": {
+            "pl": "Nie wystawiaj",
+            "en": "Don't expose"
+          }
+        },
+        "label": {
+          "pl": "Wystaw w vCLU jako",
+          "en": "Expose in vCLU as"
+        }
+      },
+      "extra": {
+        "type": "string",
+        "readonly": true,
+        "label": {
+          "pl": "Dodatkowe opcje",
+          "en": "Extra options"
+        },
+        "description": {
+          "pl": "Wypełnia się samo",
+          "en": "Filled in by itself"
+        }
+      }
+    }
+  }
+}
