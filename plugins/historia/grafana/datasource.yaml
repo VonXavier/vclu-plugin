@@ -1,11 +1,14 @@
 apiVersion: 1
+deleteDatasources:
+  - name: vclu-historia
+    orgId: 1
 datasources:
-  - name: vclu
-    uid: vclu-influx
+  - name: vclu-historia
+    uid: vclu-historia-influx
     type: influxdb
     access: proxy
     url: $__env{INFLUX_URL}
-    isDefault: true
+    isDefault: false
     jsonData:
       version: Flux
       organization: $__env{INFLUX_ORG}

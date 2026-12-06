@@ -20,7 +20,7 @@
         "type": "query",
         "datasource": {
           "type": "influxdb",
-          "uid": "vclu-influx"
+          "uid": "vclu-historia-influx"
         },
         "query": "SHOW TAG VALUES FROM \"__RP__\".\"vclu\" WITH KEY = \"path\"",
         "multi": true,
@@ -38,7 +38,7 @@
       "title": "${path}",
       "datasource": {
         "type": "influxdb",
-        "uid": "vclu-influx"
+        "uid": "vclu-historia-influx"
       },
       "gridPos": {
         "x": 0,
@@ -51,7 +51,7 @@
           "refId": "A",
           "datasource": {
             "type": "influxdb",
-            "uid": "vclu-influx"
+            "uid": "vclu-historia-influx"
           },
           "rawQuery": true,
           "resultFormat": "time_series",
