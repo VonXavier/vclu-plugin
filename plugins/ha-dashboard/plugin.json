@@ -1,0 +1,37 @@
+{
+  "id": "ha-dashboard",
+  "name": "Dashboard HA",
+  "version": "0.1.0",
+  "description": "Sam tworzy w Home Assistancie dashboard ze wszystkimi dostępnymi encjami: zakładka na każde pomieszczenie, karty dobrane do typu encji, odświeżany automatycznie",
+  "author": "VonXavier",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.14.0"
+  },
+  "permissions": {
+    "lan": {
+      "ports": [8123, 80, 443],
+      "why": {
+        "pl": "Odczyt encji i zapis dashboardu w Home Assistancie w sieci domowej (domyślnie port 8123)",
+        "en": "Reads the entities and writes the dashboard in Home Assistant on the home network (port 8123 by default)"
+      }
+    }
+  },
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "docs": [
+    { "title": "README", "file": "README.md" }
+  ],
+  "tags": ["home-assistant", "dashboard", "lovelace"],
+  "actions": [
+    {
+      "name": "build",
+      "confirm": true,
+      "description": {
+        "pl": "Utwórz lub odśwież dashboard w Home Assistancie teraz. Ręczne zmiany w tym dashboardzie zostaną nadpisane.",
+        "en": "Create or refresh the dashboard in Home Assistant now. Manual changes in that dashboard are overwritten."
+      }
+    }
+  ]
+}
