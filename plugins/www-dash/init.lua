@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Login i hasło zostają w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.12.0"
+local VERSION = "0.13.0"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -360,6 +360,8 @@ body.menu #burger{font-size:0}body.menu #burger::before{content:'✕';font-size:
 .rm{right:-8px;background:#c0453a}.cfg{left:-8px;background:#2f7d74}
 .mv{top:auto;bottom:-8px;background:#555}.mv.l{left:-8px}.mv.r{right:-8px}
 
+.pin iframe.gfx{display:block;width:100%;height:170px;border:0;border-radius:8px;margin-top:6px;pointer-events:none}
+#d-chart iframe.gfx{height:280px;pointer-events:auto}
 .sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:460px;max-height:85vh;overflow:auto;background:var(--card);border:1px solid var(--line);
  border-radius:16px 16px 0 0;padding:14px;display:none;z-index:5;box-shadow:0 -4px 20px #0008}
 .sheet h3{margin:0 0 10px;font-size:17px}
@@ -510,6 +512,7 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <label data-f="text">Treść <textarea id="p-text" rows="3" maxlength="200"></textarea></label>
 <label data-f="text">Wstaw wartość <select id="p-insert"></select></label>
 <label data-f="url">Adres <input id="p-url" placeholder="http://..." maxlength="400"></label>
+<label data-f="gf">Wykres z Historii (Grafana) na karcie <input id="p-gf" type="checkbox"></label>
 <label data-f="grange">Zakres czasu <select id="p-grange"><option value="1h">1 godzina</option><option value="6h">6 godzin</option><option value="24h">24 godziny</option><option value="7d">7 dni</option><option value="30d">30 dni</option><option value="1y">rok</option></select></label>
 <small data-f="grange">W Grafanie: panel → Share → Link → skopiuj i wklej wyżej.</small>
 <label data-f="link">Przejdź do <select id="p-view"></select></label>
@@ -1021,7 +1024,8 @@ function build(it){
   if(dialable(o)&&k==='dial')p.appendChild(dial(o));
   if(o&&k==='energy')p.appendChild(energy(o));
   if(o&&timers[o.path])p.appendChild(el('small','','⏲ za '+left(o.path)+' min'));
-  if(o&&k==='graph')p.appendChild(graph(it,o));
+  if(o&&it.gf&&gfOk(o))p.appendChild(gfFrame(o.path,it.range));
+  else if(o&&k==='graph')p.appendChild(graph(it,o));
   if(adjustable(o)&&(k==='slider'||(!k&&views[cur].controls)))p.appendChild(sliderFor(o));
   if(adjustable(o)&&k==='steps')p.appendChild(steps(o,hold));
   if(o&&k==='colors'&&o.control&&o.rgb)p.appendChild(swatches(o));
@@ -1119,13 +1123,13 @@ function fit(p,it){
 }
 // od czego zależy wygląd karty: przebudowuje się tylko po zmianie (ramki i obrazy nie przeładowują się)
 function signature(it){
- var k=it.kind,dep=[it,it.path?objs[it.path]:0,it.vpath?objs[it.vpath]:0,editing,isGrid(),theme,views[cur].controls,guard,visible(it),timers[it.path]?left(it.path):0];
+ var k=it.kind,dep=[it,it.path?objs[it.path]:0,it.vpath?objs[it.vpath]:0,editing,isGrid(),theme,views[cur].controls,guard,visible(it),timers[it.path]?left(it.path):0,it.gf?grafanaBase+histOn:0];
  if(k==='text')dep.push(noteText(it));
  if(k==='frequent')dep.push(usage(),Object.keys(usage()).map(function(q){return objs[q]}));
  if(k==='log')dep.push(logs);
  if(k==='multi')dep.push((it.paths||[]).map(function(q){return [objs[q],(hist[q]||{}).at]}));
  if(k==='energy')dep.push((stats[it.path]||{}).at);
- if(k==='graph')dep.push((hist[it.path]||{}).at);
+ if(k==='graph'&&!it.gf)dep.push((hist[it.path]||{}).at);
  if(k==='alloff')dep.push(lightsHere().length);
  if(k==='scene')dep.push(sceneById(it.scene));
  if(k==='influx')dep.push(influxSt);
@@ -1235,9 +1239,19 @@ function tick(){
  var b=$('saverbox');b.children[0].textContent=t;b.children[1].textContent=day;b.style.top=(10+(d.getMinutes()%6)*12)+'%'
 }
 
-function sheet(id){['planpanel','search','addpanel','panel','viewpanel','screenpanel','details'].forEach(function(s){$(s).style.display=s===id?'block':'none'})}
+var sheetAt=0;
+function sheet(id){sheetAt=Date.now();['planpanel','search','addpanel','panel','viewpanel','screenpanel','details'].forEach(function(s){$(s).style.display=s===id?'block':'none'})}
 function closeSheets(){picked=null;detail=null;sheet('')}
 document.querySelectorAll('.close').forEach(function(b){b.onclick=closeSheets});
+// kliknięcie poza panelem zamyka go; zmiany zapisują się na bieżąco, a pole w trakcie edycji dostaje blur
+document.addEventListener('click',function(ev){
+ var open=['planpanel','search','panel','viewpanel','screenpanel','details'].some(function(s){return $(s).style.display==='block'});
+ if(!open||Date.now()-sheetAt<500)return;
+ var t=ev.target;if(!t||!t.closest||t.closest('.sheet,#addpanel,#pinbox,#msg,#saver,[data-keepsheet]'))return;
+ ev.stopPropagation();ev.preventDefault();
+ var a=document.activeElement;if(a&&a.blur&&a!==document.body)a.blur();
+ closeSheets()
+},true);
 
 // ---- szczegóły urządzenia (przytrzymanie karty, dotknięcie czujnika) ----
 function openDetails(q){
@@ -1277,7 +1291,10 @@ function onFor(q,min,pin){
 }
 function drawHist(o){
  var box=$('d-hist');box.innerHTML='';
- if(!histOn||!grafanaBase||typeof o.value!=='number'||['scene','button','text'].indexOf(o.type)>=0)return;
+ if(!gfOk(o))return;
+ var t=el('button',detailGf?'active':'',detailGf?'📈 Wykres z Grafany: włączony':'📈 Wykres z Grafany tutaj');
+ t.onclick=function(){detailGf=!detailGf;try{localStorage.setItem('wd_gf',detailGf?'1':'0')}catch(e){}drawHist(o);drawHistory()};
+ box.appendChild(t);
  var a=el('button','','📊 Historia (Grafana)');
  a.onclick=function(){window.open(grafanaBase+'/d/vclu-historia/vclu?orgId=1&viewPanel=1&var-path='+encodeURIComponent(o.path),'_blank','noopener')};
  box.appendChild(a)
@@ -1307,7 +1324,14 @@ function drawHistory(){
  var every=(hist[detail]||{}).points||[],from=detailHours?Date.now()-detailHours*3600000:0;
  var pts=every.filter(function(p){return p[0]>=from}),before=every.filter(function(p){return p[0]<from}).pop();
  if(before&&from)pts.unshift([from,before[1]]);
- var box=$('d-chart'),log=$('d-log');box.innerHTML='';log.innerHTML='';$('d-sum').textContent='';
+ var box=$('d-chart'),log=$('d-log');
+ if(detailGf&&gfOk(o)){
+  var r=detailHours===1?'1h':detailHours===6?'6h':detailHours===0?'30d':'24h',cur=box.firstChild;
+  if(cur&&cur.tagName==='IFRAME'&&cur.dataset.path===o.path&&cur.dataset.r===r)return;
+  box.innerHTML='';log.innerHTML='';$('d-sum').textContent='';$('d-range').hidden=false;
+  box.appendChild(gfFrame(o.path,r));return
+ }
+ box.innerHTML='';log.innerHTML='';$('d-sum').textContent='';
  $('d-range').hidden=!every.length;
  if(!pts.length){box.appendChild(el('small','',every.length?'brak zmian w tym czasie':'brak historii'));return}
  if(!switchy(o)&&!binary(o)){var v=pts.map(function(p){return p[1]});$('d-sum').textContent='min '+format(o,Math.min.apply(null,v))+' · średnia '+format(o,Math.round(v.reduce(function(a,b){return a+b},0)/v.length*10)/10)+' · max '+format(o,Math.max.apply(null,v))}
@@ -1346,7 +1370,7 @@ function openPanel(it){
   l.appendChild(c);l.appendChild(el('span','',(x.area?x.area+' · ':'')+nice(x)));box.appendChild(l)
  });
  var numeric=!!o&&typeof o.value==='number'&&!switchy(o)&&!binary(o)&&o.type!=='cover';
- var show={all:true,pic:k==='room'&&!!it.tile,text:k==='text',url:k==='web'||k==='image'||k==='grafana',grange:k==='grafana',link:k==='link',room:k==='room',shop:k==='shopping',vclu:k==='vclu',list:k==='list'||k==='multi',grid:isGrid(),aval:it.alert==='above'||it.alert==='below',
+ var show={all:true,pic:k==='room'&&!!it.tile,text:k==='text',url:k==='web'||k==='image'||k==='grafana',grange:k==='grafana'||(!!it.gf&&!!o&&gfOk(o)),gf:!!o&&gfOk(o),link:k==='link',room:k==='room',shop:k==='shopping',vclu:k==='vclu',list:k==='list'||k==='multi',grid:isGrid(),aval:it.alert==='above'||it.alert==='below',
   obj:!!it.path,range:k==='gauge',num:numeric,scene:k==='scene',act:k==='scene'||k==='link'||k==='alloff'||k==='room'||!!(o&&o.control),
   vis:!!it.vis,vval:it.vis==='above'||it.vis==='below',guard:!!(it.path&&o&&o.control)};
  $('panel').querySelectorAll('[data-f]').forEach(function(e){e.style.display=show[e.dataset.f]?'':'none'});
@@ -1359,7 +1383,7 @@ function openPanel(it){
  ['min','max','vval','hi','lo'].forEach(function(f){$('p-'+f).value=typeof it[f]==='number'?it[f]:''});
  $('p-color').value=it.color||'#ffc440';
  $('p-alpha').value=typeof it.alpha==='number'?it.alpha:15;$('p-shape').value=it.shape||'';$('p-scale').value=it.scale||'';
- $('p-tile').checked=!!it.tile;$('p-hold').checked=!!it.hold;$('p-guard').value=guard[it.path]||'';$('p-vis').value=it.vis||'';
+ $('p-gf').checked=!!it.gf;$('p-tile').checked=!!it.tile;$('p-hold').checked=!!it.hold;$('p-guard').value=guard[it.path]||'';$('p-vis').value=it.vis||'';
  sheet('panel')
 }
 function change(key,value){
@@ -1379,6 +1403,7 @@ $('p-insert').onchange=function(){
  $('p-text').value=t;change('text',t)
 };
 $('p-hold').onchange=function(){change('hold',this.checked)};
+$('p-gf').onchange=function(){change('gf',this.checked);if(picked)openPanel(picked)};
 $('p-tile').onchange=function(){change('tile',this.checked);if(picked)openPanel(picked)};
 function picSlot(it){
  if(it.pic)return it.pic;
@@ -1504,6 +1529,14 @@ function grafanaSrc(it){
  return o.href
 }
 $('p-grange').onchange=function(){change('range',this.value)};
+// wykres z Grafany dla jednego obiektu (dashboard Historii, panel 1, zmienna path)
+function gfOk(o){return !!(histOn&&grafanaBase&&o&&typeof o.value==='number'&&['scene','button','text'].indexOf(o.type)<0)}
+function gfFrame(path,range){
+ var f=el('iframe','gfx');f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');f.referrerPolicy='no-referrer';f.loading='lazy';f.dataset.path=path;f.dataset.r=range||'24h';
+ f.src=grafanaBase+'/d-solo/vclu-historia/vclu?orgId=1&panelId=1&var-path='+encodeURIComponent(path)+'&theme='+(document.body.classList.contains('light')?'light':'dark')+'&from=now-'+(range||'24h')+'&to=now&refresh=1m';
+ return f
+}
+var detailGf=false;try{detailGf=localStorage.getItem('wd_gf')==='1'}catch(e){}
 // ---- sceny i harmonogram ----
 var DAYS=['Pn','Wt','Śr','Cz','Pt','So','Nd'];
 function sceneById(id){return scenes.filter(function(s){return s.id===id})[0]}
@@ -2524,7 +2557,7 @@ local function cleanItem(it)
     color = type(it.color) == "string" and it.color:match("^#%x%x%x%x%x%x$") and it.color or nil,
     alpha = num(it.alpha, 0, 100), scale = num(it.scale, 0.5, 4),
     shape = SHAPES[it.shape] and it.shape or nil,
-    hold = it.hold == true or nil,
+    hold = it.hold == true or nil, gf = it.gf == true or nil,
     vis = VIS[it.vis] and it.vis or nil, vval = num(it.vval, -1e9, 1e9), vpath = str(it.vpath, 200),
     min = num(it.min, -1e9, 1e9), max = num(it.max, -1e9, 1e9),
     hi = num(it.hi, -1e9, 1e9), lo = num(it.lo, -1e9, 1e9),
