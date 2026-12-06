@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.13.1
+# www dash (@vonxavier/www-dash) 0.14.1
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -77,8 +77,14 @@ Masz już panel z poprzedniej wersji? Zostaje bez zmian. Automatyczny widok doda
 
 ## Menu i przeciąganie
 
-- Menu (widoki, szukanie, **✏️ Edytuj**) jest pod okrągłym znaczkiem **☰** w prawym górnym rogu. Dotknij go, a pasek
-  się pokaże; dotknij **✕** albo widoku, a się schowa.
+- Widoki (karty u góry) są zawsze widoczne, gdy masz ich więcej niż jeden. Pod okrągłym znaczkiem **☰** w prawym górnym
+  rogu jest pionowa lista: **Szukaj urządzenia**, **Historia**, **Sceny**, **Harmonogram**, **Edytuj ten widok**,
+  **Ustawienia widoku**, **Nowy widok** i **Ustawienia panelu**. Dotknij poza listą, a się schowa.
+- Edycja widoku (karty, zdjęcie, cofanie) jest oddzielona od ustawień całego panelu (motyw, wygaszacz, PIN) oraz od
+  scen i harmonogramu: każde ma swoje okno.
+- **📊 Historia** to osobna część portalu: pełny ekran z dashboardem Grafany (wymaga pluginu Historia).
+- Wykresy w szczegółach urządzenia są domyślnie z vCLU. W **Ustawieniach panelu** możesz włączyć „Wykresy w szczegółach
+  z Grafany” (na tym urządzeniu), a wtedy zamiast nich pojawia się wykres z Grafany.
 - **Przeciągnij palcem w lewo lub w prawo**, aby przejść do następnego lub poprzedniego widoku (telefon, tablet).
   Nie działa na suwakach, w ramkach i w trybie edycji. Ukryte na tym urządzeniu widoki są pomijane.
 
@@ -384,6 +390,8 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
+- 0.14.1: opcje automatyczne (karta na pomieszczenie, osobne kafelki, mozaika, dom na planie) przeniesione z ustawień widoku do osobnej pozycji w menu ☰: „✨ Widoki automatyczne”.
+- 0.14.0: nowe menu: pionowa lista pod ☰ (tylko edycja i ustawienia), widoki zawsze na wierzchu; ustawienia panelu, edycja widoku, sceny i harmonogram w osobnych oknach; osobna strona Historia; wykresy z Grafany w szczegółach jako opcja panelu (zniknęły dwa przyciski z okna szczegółów).
 - 0.13.1: w ustawieniach ekranu (✏️ Edytuj → Ekran) można wyłączyć komunikat o nowej wersji pluginu; ustawienie dotyczy tylko tego urządzenia.
 - 0.13.0: wykres z Grafany przy dowolnym obiekcie liczbowym: w ustawieniach karty (⚙) zaznacz „Wykres z Historii (Grafana) na karcie” (wymaga pluginu Historia), a w szczegółach urządzenia przycisk „📈 Wykres z Grafany tutaj” podmienia wbudowany wykres. Kliknięcie poza otwartym panelem ustawień zamyka go, a zmiany zostają zapisane.
 - 0.12.0: wykresy na lata przeniesione do osobnego pluginu Historia (www dash tylko je pokazuje: przycisk
