@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.14.1
+# www dash (@vonxavier/www-dash) 0.15.0
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -28,11 +28,17 @@ Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
 1. Na liście dostępnych pluginów znajdź **www dash** (nie widać? kliknij ikonę odświeżania ⟳).
 2. Kliknij **Install** i potwierdź.
 
-**Krok 3. Ustaw login i hasło**
+**Krok 3. Ustawienia (w tym zabezpieczenie strony)**
 
 1. Przejdź do zainstalowanych pluginów. Na karcie **www dash** kliknij **⚙**.
-2. **Nazwa użytkownika**: np. `dom` (bez dwukropka).
-3. **Hasło**: wymyśl **nowe**, co najmniej 8 znaków. Zapamiętaj je.
+2. **Zabezpieczenie strony**: wybierz jedno.
+   - **Bez hasła (sieć lokalna)**: domyślne. Strona otwiera się bez pytania. Działa tylko w Twojej sieci domowej,
+     więc to bezpieczne, dopóki nie wystawisz portu do internetu.
+   - **Login i hasło**: przeglądarka zapyta o nazwę użytkownika (np. `dom`, bez dwukropka) i hasło (min. 8 znaków).
+   - **Samo hasło lub PIN**: przeglądarka zapyta o hasło, a login może być dowolny lub pusty. Wystarczą 4 znaki,
+     np. PIN `1234`.
+3. **Nazwa użytkownika** i **Hasło lub PIN**: wypełnij zgodnie z wybranym zabezpieczeniem. Przy „Bez hasła” zostaw
+   puste. Hasło wymyśl **nowe** i zapamiętaj.
 4. **Kod PIN (opcjonalnie)**: 4–8 cyfr, jeśli chcesz chronić np. bramę. Można dodać później.
 5. **Port strony**: zostaw `8081`.
 6. **Adres vCLU**: zostaw puste, vCLU wykryje swój adres sam.
@@ -51,13 +57,13 @@ Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
 **Krok 5. Otwórz panel**
 
 1. W przeglądarce wpisz `http://IP-vclu:8081/dashboard/www` (np. `http://192.168.1.9:8081/dashboard/www`).
-2. Podaj nazwę i hasło z kroku 3.
+2. Jeśli ustawiłeś zabezpieczenie, podaj dane z kroku 3 (bez zabezpieczenia strona otworzy się od razu).
 3. Na telefonie dodaj stronę do ekranu głównego (menu przeglądarki → **Dodaj do ekranu głównego**).
 
 **Krok 6 (wygodny skrót). Otwieranie z listy Dashboardów**
 
 1. W panelu vCLU kliknij po lewej **Dashboards** i otwórz **www dash**.
-2. Dotknij kafelka **Otwórz panel**. Strona otworzy się w nowej karcie i zapyta o hasło z kroku 3.
+2. Dotknij kafelka **Otwórz panel**. Strona otworzy się w nowej karcie i zapyta o hasło z kroku 3, jeśli je ustawiłeś.
 
 Nie trzeba pamiętać adresu. Kafelek działa tylko w domu (lub przez VPN), nie przez chmurę.
 Otwiera zły adres (np. łączysz się przez VPN)? Wpisz właściwy w **⚙ → Adres vCLU**, potem
@@ -362,7 +368,7 @@ Nie musisz usuwać pluginu. Układ i zdjęcia zostają.
 | **Handler not found** | moduł nie jest zapisany: **⚙** → **Dalej** → **„Zapisz do modułu i przeładuj”** |
 | Kreator pisze **„Bez zmian względem pliku”**, a strona jest stara | zrób kroki 2 i 3 z [Aktualizacji](#aktualizacja) (⏸, potem ▶) |
 | Strona w ogóle się nie otwiera | sprawdź adres i port `8081`, czy telefon jest w tej sieci lub VPN |
-| Ciągle pyta o hasło | hasło musi mieć min. 8 znaków; popraw w **⚙** |
+| Ciągle pyta o hasło | login i hasło: min. 8 znaków, samo hasło lub PIN: min. 4; popraw w **⚙**. Po 20 błędnych próbach w ciągu minuty strona zamyka się na minutę |
 | **Brak połączenia z vCLU** | vCLU jest wyłączone, przeładowuje się albo straciłeś Wi-Fi |
 | Brak urządzeń na liście | urządzenia muszą być udostępnione w vCLU (np. `exposeRegistry()` w module) |
 | Nie da się sterować urządzeniem | jest tylko do odczytu albo wymaga PIN-u w vCLU |
@@ -374,8 +380,8 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Bezpieczeństwo
 
-- To zwykłe HTTP: używaj tylko w domu lub przez VPN, z osobnym hasłem. **Nie wystawiaj portu do internetu.**
-- Kto zna hasło, steruje wszystkim, co widać. Profile dostępu vCLU nie są tu stosowane.
+- To zwykłe HTTP: używaj tylko w domu lub przez VPN. Zabezpieczenie jest opcjonalne (domyślnie wyłączone), bo strona działa w sieci lokalnej. Jeśli ktoś ma dostęp do Twojego Wi-Fi (goście, nieznane urządzenia), ustaw hasło. **Nie wystawiaj portu do internetu.**
+- Bez zabezpieczenia (albo po podaniu hasła) każdy w sieci steruje wszystkim, co widać. Profile dostępu vCLU nie są tu stosowane.
 - Urządzenia z PIN-em lub tylko do odczytu nie dają się sterować.
 - W kartach „Strona WWW” i „Obraz” podawaj tylko zaufane adresy.
 
@@ -390,6 +396,7 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
+- 0.15.0: w ustawieniach pluginu wybór zabezpieczenia strony: bez hasła (domyślnie), login i hasło albo samo hasło/PIN. Po 20 błędnych próbach w minucie strona zamyka się na minutę. Instalacje sprzed 0.15.0 z ustawionym hasłem zostają przy loginie i haśle, dopóki nie zapiszesz ustawień od nowa (w ⚙ wybór pokaże się wtedy domyślnie jako „Bez hasła”, więc przy zapisie wybierz właściwy).
 - 0.14.1: opcje automatyczne (karta na pomieszczenie, osobne kafelki, mozaika, dom na planie) przeniesione z ustawień widoku do osobnej pozycji w menu ☰: „✨ Widoki automatyczne”.
 - 0.14.0: nowe menu: pionowa lista pod ☰ (tylko edycja i ustawienia), widoki zawsze na wierzchu; ustawienia panelu, edycja widoku, sceny i harmonogram w osobnych oknach; osobna strona Historia; wykresy z Grafany w szczegółach jako opcja panelu (zniknęły dwa przyciski z okna szczegółów).
 - 0.13.1: w ustawieniach ekranu (✏️ Edytuj → Ekran) można wyłączyć komunikat o nowej wersji pluginu; ustawienie dotyczy tylko tego urządzenia.

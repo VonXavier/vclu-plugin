@@ -1,9 +1,39 @@
 {
   "code": true,
   "settings": {
+    "protection": {
+      "type": "enum",
+      "default": "none",
+      "options": [
+        "none",
+        "login",
+        "password"
+      ],
+      "label": {
+        "pl": "Zabezpieczenie strony",
+        "en": "Page protection"
+      },
+      "optionLabels": {
+        "none": {
+          "pl": "Bez hasła (sieć lokalna)",
+          "en": "No password (local network)"
+        },
+        "login": {
+          "pl": "Login i hasło",
+          "en": "Login and password"
+        },
+        "password": {
+          "pl": "Samo hasło lub PIN",
+          "en": "Password or PIN only"
+        }
+      },
+      "description": {
+        "pl": "Domyślnie bez hasła. Strona działa tylko w sieci lokalnej",
+        "en": "No password by default. The page works only on the local network"
+      }
+    },
     "username": {
       "type": "string",
-      "required": true,
       "default": "dom",
       "label": {
         "pl": "Nazwa użytkownika",
@@ -12,18 +42,20 @@
       "description": {
         "pl": "Bez dwukropka",
         "en": "No colon"
+      },
+      "showIf": {
+        "protection": "login"
       }
     },
     "password": {
       "type": "secret",
-      "required": true,
       "label": {
-        "pl": "Hasło",
-        "en": "Password"
+        "pl": "Hasło lub PIN",
+        "en": "Password or PIN"
       },
       "description": {
-        "pl": "Co najmniej 8 znaków",
-        "en": "At least 8 characters"
+        "pl": "Wypełnij przy zabezpieczeniu. Login i hasło: co najmniej 8 znaków. Samo hasło lub PIN: co najmniej 4 znaki (login przeglądarki może być dowolny)",
+        "en": "Needed when protected. Login and password: at least 8 characters. Password or PIN only: at least 4 (any login works)"
       }
     },
     "pin": {

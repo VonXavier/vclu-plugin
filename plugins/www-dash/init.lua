@@ -1,8 +1,8 @@
 -- @vonxavier/www-dash (Plugin API 2)
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
--- Login i hasło zostają w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
+-- Zabezpieczenie (brak, login i hasło albo samo hasło/PIN) zostaje w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.14.1"
+local VERSION = "0.15.0"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -26,7 +26,27 @@ local function base64(s)
   return table.concat(out)
 end
 
+local DEC = {}
+for i = 1, 64 do DEC[B64:byte(i)] = i - 1 end
+local function unbase64(s)
+  s = tostring(s):gsub("[^%w%+/]", "")
+  local out = {}
+  for i = 1, #s, 4 do
+    local chunk = s:sub(i, i + 3)
+    local n, len = 0, #chunk
+    if len < 2 then break end
+    for k = 1, 4 do n = n * 64 + (DEC[chunk:byte(k)] or 0) end
+    local b1, b2, b3 = math.floor(n / 65536) % 256, math.floor(n / 256) % 256, n % 256
+    out[#out + 1] = string.char(b1) .. (len > 2 and string.char(b2) or "") .. (len > 3 and string.char(b3) or "")
+  end
+  return table.concat(out)
+end
+
 local username = "dom"
+-- none: bez hasła (sieć lokalna), login: login i hasło, password: samo hasło lub PIN (login dowolny).
+-- Do czasu wczytania ustawień strona jest zamknięta.
+local mode = "login"
+local authFails, authLock = 0, 0
 local port, address = 8081, nil
 
 -- Adres IP albo nazwa komputera, bez http:// i portu
@@ -64,13 +84,22 @@ function plugin:grafanaUrl()
 end
 
 local function problem()
+  if mode == "none" then return nil end
   local pass = plugin:secret("password")
-  if username == "" or username:find(":", 1, true) then return "nazwa użytkownika jest pusta albo ma dwukropek" end
-  if type(pass) ~= "string" or #pass < MIN_PASSWORD then return "hasło musi mieć co najmniej " .. MIN_PASSWORD .. " znaków" end
+  local min = mode == "login" and MIN_PASSWORD or 4
+  if mode == "login" and (username == "" or username:find(":", 1, true)) then return "nazwa użytkownika jest pusta albo ma dwukropek" end
+  if type(pass) ~= "string" or #pass < min then return "hasło musi mieć co najmniej " .. min .. " znaków" end
 end
 
 plugin:onInit(function(cfg)
   username = tostring((cfg and cfg.username) or "dom")
+  local want = cfg and cfg.protection
+  if want ~= "none" and want ~= "login" and want ~= "password" then
+    -- ustawienia sprzed 0.15.0: kto miał hasło, zostaje z loginem i hasłem
+    local old = plugin:secret("password")
+    want = (type(old) == "string" and old ~= "") and "login" or "none"
+  end
+  mode = want
   address = host(cfg and cfg.address)
   grafana = origin(cfg and cfg.grafana)
   port = math.floor(tonumber(cfg and cfg.port) or 8081)
@@ -78,7 +107,8 @@ plugin:onInit(function(cfg)
   local ok, err = pcall(buildDashboard)
   if not ok then plugin:log("warn", "Nie dodano do listy Dashboardów: " .. tostring(err)) end
   local why = problem()
-  if why then plugin:log("warn", "Strona jest zablokowana: " .. why) end
+  if why then plugin:log("warn", "Strona jest zablokowana: " .. why)
+  elseif mode == "none" then plugin:log("info", "Strona działa bez hasła (tylko sieć lokalna)") end
 end)
 
 --- Moduł podaje adres wykryty przez vCLU; adres wpisany w ustawieniach ma pierwszeństwo
@@ -107,10 +137,31 @@ function plugin:checkPin(pin)
   return "bad"
 end
 
---- Czy nagłówek Authorization pasuje do loginu i hasła z kreatora
+--- Czy nagłówek Authorization pasuje do ustawionego zabezpieczenia (przy braku zabezpieczenia zawsze tak).
+--- Po 20 błędnych próbach w ciągu minuty strona jest zamknięta na minutę.
 function plugin:check(header)
+  if mode == "none" then return true end
   if problem() or type(header) ~= "string" then return false end
-  return header == "Basic " .. base64(username .. ":" .. plugin:secret("password"))
+  if os.time() < authLock then return false end
+  local pass, ok = plugin:secret("password"), false
+  if mode == "login" then
+    ok = header == "Basic " .. base64(username .. ":" .. pass)
+  else
+    local enc = header:match("^Basic%s+(.+)$")
+    local given = enc and unbase64(enc):match("^[^:]*:(.*)$")
+    ok = given ~= nil and given == pass
+  end
+  if ok then authFails = 0; return true end
+  if header ~= "" then
+    authFails = authFails + 1
+    if authFails >= 20 then authFails, authLock = 0, os.time() + 60 end
+  end
+  return false
+end
+
+--- Rodzaj zabezpieczenia: "none", "login" albo "password"
+function plugin:getProtection()
+  return mode
 end
 
 local TEMPLATE = [===[
