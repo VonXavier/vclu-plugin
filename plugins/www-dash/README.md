@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.16.0
+# www dash (@vonxavier/www-dash) 0.17.0
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -397,6 +397,7 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
+- 0.17.0: motyw **„panel”** (⚙ → Motyw → panel): grafitowe tło, ciemne kafelki, które po włączeniu robią się jasne, duże nagłówki sekcji i dolny pasek przycisków. Nowa karta **Panel boczny** (Dodaj → Karty dodatkowe): zegar, data, powitanie zależne od pory dnia, zdanie „2 światła i 1 urządzenie jest włączonych”, pogoda i najbliższe wydarzenie. „Mozaika pomieszczeń” przy tym motywie sama dodaje panel boczny. Przy ekranie węższym niż 760 px panel boczny wchodzi nad kafelki.
 - 0.16.0: nowa karta „Zgaś wybrane”: wybierasz pokoje i/lub pojedyncze światła z listy i gasisz je jednym przyciskiem.
 - 0.15.0: w ustawieniach pluginu wybór zabezpieczenia strony: bez hasła (domyślnie), login i hasło albo samo hasło/PIN. Po 20 błędnych próbach w minucie strona zamyka się na minutę. Instalacje sprzed 0.15.0 z ustawionym hasłem zostają przy loginie i haśle, dopóki nie zapiszesz ustawień od nowa (w ⚙ wybór pokaże się wtedy domyślnie jako „Bez hasła”, więc przy zapisie wybierz właściwy).
 - 0.14.1: opcje automatyczne (karta na pomieszczenie, osobne kafelki, mozaika, dom na planie) przeniesione z ustawień widoku do osobnej pozycji w menu ☰: „✨ Widoki automatyczne”.

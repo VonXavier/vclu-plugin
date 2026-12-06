@@ -181,7 +181,7 @@ local GUARDS = { confirm = true, pin = true }
 -- karty, które nie potrzebują obiektu
 local CARDS = { clock = true, text = true, heading = true, link = true, web = true, image = true, alloff = true, offsel = true,
                 list = true, room = true, weather = true, calendar = true, shopping = true, vclu = true, multi = true,
-                frequent = true, log = true, scene = true, grafana = true, influx = true }
+                frequent = true, log = true, scene = true, grafana = true, influx = true, side = true }
 local RANGES = { ["1h"] = true, ["6h"] = true, ["24h"] = true, ["7d"] = true, ["30d"] = true, ["1y"] = true }
 local SHAPES = { circle = true, badge = true, icon = true, glow = true, zone = true }
 local ALERTS = { on = true, off = true, above = true, below = true }
@@ -194,7 +194,7 @@ local NUMERIC = { temperature = true, humidity = true, sensor = true, illuminanc
 local STAT_PATHS, STAT_DAYS = 20, 14
 local MAX_SCENES, MAX_SCENE_ITEMS, MAX_PLANS = 20, 30, 30
 local VIS = { on = true, off = true, above = true, below = true }
-local THEMES = { light = true, black = true, blue = true, auto = true, glass = true }
+local THEMES = { light = true, black = true, blue = true, auto = true, glass = true, matt = true }
 
 local MAX_VIEWS = 6
 local MAX_ITEMS = 100
@@ -489,6 +489,29 @@ body.glass{--bg:#060d18;--fg:#eaf4ff;--card:#0f2236;--btn:#1d3a57;--line:#36587a
  background:radial-gradient(900px 600px at 10% -10%,#14486a99,transparent),radial-gradient(800px 600px at 100% 0%,#4a2a8a66,transparent),#060d18;background-attachment:fixed}
 .glass .pin{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-color:rgba(255,255,255,.2);color:#eaf4ff;box-shadow:0 6px 24px #0006}
 .glass .pin.glow,.glass .pin.zone,.glass .pin.heading,.glass .pin.text,.glass .pin.tile{backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+body.matt{--bg:#17181b;--fg:#f2f2f5;--card:#232428;--btn:#34363c;--line:#3f4148;--acc:#ffb347;background:#17181b}
+.matt .pin{border:0!important;border-radius:22px;background:rgba(255,255,255,.07)!important;color:#f2f2f5!important;box-shadow:none;align-items:flex-start;text-align:left;justify-content:space-between;padding:.9em;transition:background .25s,color .25s}
+.matt .pin .ico{font-size:1.5em;margin-bottom:.5em;filter:grayscale(.3)}
+.matt .pin .name{font-weight:600;font-size:.95em}
+.matt .pin i,.matt .pin small{opacity:.6;font-style:normal;font-size:.8em}
+.matt .pin.on,.matt .pin.lit{background:#f4f4f7!important;color:#1b1c1f!important}
+.matt .pin.on i,.matt .pin.on small{opacity:.55}
+.matt .pin.on .ico{filter:none}
+.matt .pin.heading{grid-column:1/-1;background:none!important;font-size:1.6em;font-weight:700;padding:.4em .1em 0;min-height:0}
+.matt .pin.heading .name{font-size:1em;font-weight:700}
+.matt .pin.side{background:none!important;position:fixed;left:14px;top:14px;width:236px;min-height:0;padding:.4em .6em;cursor:default;gap:.3em;z-index:1}
+.matt .side .clock-t{font-size:4.2em;font-weight:300;line-height:1}
+.matt .side .clock-d{font-size:1.05em;opacity:.7;text-transform:capitalize}
+.matt .side .greet{font-size:1.5em;font-weight:700;margin-top:.7em}
+.matt .side .sum{font-size:1.25em;font-weight:700;line-height:1.3}
+.matt .side .dim{opacity:.55;font-size:.95em}
+.matt #stage.grid{grid-template-columns:repeat(auto-fill,minmax(calc(150px*var(--size,1)),1fr));gap:12px;padding-left:270px;padding-bottom:70px}
+.matt .pin.clock{grid-column:1/-1}
+.matt #badges{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;background:rgba(40,41,46,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:3em;padding:6px 10px;gap:4px;max-width:96vw}
+.matt #badges button{background:transparent;border:0;color:#f2f2f5}
+.matt #badges button.on{background:#f4f4f7;color:#1b1c1f}
+.matt .sheet{background:rgba(35,36,40,.78);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:0;border-radius:26px 26px 0 0}
+@media (max-width:760px){.matt #stage.grid{padding-left:8px}.matt .pin.side{position:static;width:auto;grid-column:1/-1}}
 body .pin.tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;text-align:left;min-width:10em;min-height:9em;padding:.8em;
  background:transparent;color:#fff;text-shadow:0 1px 4px #000c;border-color:rgba(255,255,255,.22);transition:box-shadow .3s,border-color .3s}
 .pin.tile .ico{display:none}
@@ -650,7 +673,7 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 
 <div id="screenpanel" class="sheet">
 <h3>Ekran</h3>
-<label>Motyw (wszystkie urządzenia) <select id="s-theme"><option value="">ciemny</option><option value="light">jasny</option><option value="black">czarny</option><option value="blue">granatowy</option><option value="auto">jak w telefonie (jasny/ciemny)</option><option value="glass">szkło (ciemny, przezroczyste kafelki)</option></select></label>
+<label>Motyw (wszystkie urządzenia) <select id="s-theme"><option value="">ciemny</option><option value="light">jasny</option><option value="black">czarny</option><option value="blue">granatowy</option><option value="auto">jak w telefonie (jasny/ciemny)</option><option value="glass">szkło (ciemny, przezroczyste kafelki)</option><option value="matt">panel (grafit, jasne kafelki, panel boczny)</option></select></label>
 <label>Rozmiar kart (to urządzenie) <select id="s-size"><option value="0.8">małe</option><option value="1">średnie</option><option value="1.3">duże</option><option value="1.6">bardzo duże</option></select></label>
 <label>Ukryj pasek (to urządzenie) <input id="s-kiosk" type="checkbox"></label>
 <label>Wygaszacz po <select id="s-saver"><option value="0">nigdy</option><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option></select></label>
@@ -687,7 +710,7 @@ var $=function(i){return document.getElementById(i)};
 var views=[],cur=0,items=[],objs={},photos={},pics={},hist={},extra={},theme='',editing=false,busy=false,picked=null,nodes=new Map(),touched=Date.now(),version='',serverNow=0;
 var editPin="",scenes=[],plans=[],locked=false,rotatedAt=0,audio=null,guard={},timers={},stats={},logs=null,alerting="",saverTimer=0,saverShots=[],saverAt=0,pinDone=null,found=null,undoStack=[],lastSaved='',detail=null,detailHours=24,addTab='obj',addPicked={};
 var CARDS={heading:['Nagłówek sekcji','Duży napis na całą szerokość, np. „Salon”'],list:['Lista urządzeń','Kilka urządzeń w jednej karcie'],room:['Pokój','Temperatura i światła z jednego pokoju'],
- clock:['Zegar i data',''],weather:['Pogoda','Wymaga pluginu pogody (@vclu/weather)'],calendar:['Kalendarz','Najbliższe wydarzenia z kalendarzy vCLU'],shopping:['Lista zakupów','Wymaga pluginu Lista zakupów'],vclu:['Dashboard vCLU lub pluginu','Cała strona dashboardu w karcie'],
+ clock:['Zegar i data',''],side:['Panel boczny','Zegar, powitanie i co jest włączone (motyw „panel”)'],weather:['Pogoda','Wymaga pluginu pogody (@vclu/weather)'],calendar:['Kalendarz','Najbliższe wydarzenia z kalendarzy vCLU'],shopping:['Lista zakupów','Wymaga pluginu Lista zakupów'],vclu:['Dashboard vCLU lub pluginu','Cała strona dashboardu w karcie'],
  multi:['Wykres kilku czujników','Do 4 urządzeń na jednym wykresie'],frequent:['Najczęściej używane','Układa się samo na tym urządzeniu'],log:['Dziennik zmian','Co i kiedy się zmieniło (około doby)'],
  scene:['Scena','Ustawia kilka urządzeń jednym dotknięciem'],
  alloff:['Zgaś światła','Jeden przycisk gasi światła w tym widoku'],offsel:['Zgaś wybrane','Lista świateł i pokoi do zaznaczenia, obok przycisk „Zgaś wybrane”'],link:['Przycisk do widoku','Przechodzi do innego widoku'],text:['Notatka','Dowolny tekst'],image:['Obraz / kamera','Obrazek z adresu http'],web:['Strona WWW','Strona z adresu http w ramce'],grafana:['Wykres Grafany','Panel z Grafany (link z Share)'],influx:['Status Historii','Ile pomiarów poszło do bazy (plugin Historia)']};
@@ -1007,9 +1030,27 @@ function problem(data,missing){
  return null
 }
 
+function listPl(parts){return parts.length<2?parts.join(''):parts.slice(0,-1).join(', ')+' i '+parts[parts.length-1]}
+function sideCard(p,it){
+ var h=new Date().getHours(),hi=h<5?['Dobranoc','🌙']:h<10?['Dzień dobry','☀️']:h<18?['Miłego dnia','🌤']:['Dobry wieczór','🌆'];
+ p.appendChild(el('span','clock-t'));p.appendChild(el('small','clock-d'));
+ p.appendChild(el('div','greet',hi[1]+' '+hi[0]));
+ var list=all(),lights=lightsIn(list).filter(isOn),parts=[];
+ if(lights.length)parts.push(lights.length+(lights.length===1?' światło':lights.length<5?' światła':' świateł'));
+ var fans=list.filter(function(o){return (o.type==='fan'||o.type==='switch')&&isOn(o)&&o.control});
+ if(fans.length)parts.push(fans.length+(fans.length===1?' urządzenie':' urządzeń'));
+ var op=list.filter(function(o){return o.type==='cover'&&o.value>0});if(op.length)parts.push('rolet otwartych: '+op.length);
+ var lk=list.filter(function(o){return o.type==='lock'&&Number(o.value)<=0});if(lk.length)parts.push('niezamknięte: '+lk.length);
+ p.appendChild(el('div','sum',parts.length?listPl(parts)+' '+(lights.length+fans.length===1?'jest włączone':'jest włączonych'):'Wszystko wyłączone'));
+ var w=extra.weather,hh=w&&arr(w.hours)[0];
+ if(hh&&typeof hh.temp==='number')p.appendChild(el('div','dim',sky(hh.icon)+' '+Math.round(hh.temp)+' °C'));
+ var c=extra.calendar,ev=c&&arr(c.events)[0];
+ if(ev)p.appendChild(el('div','dim','📅 '+ev.title+' · '+new Date(ev.at*1000).toLocaleString('pl-PL',ev.allDay?{weekday:'short',day:'numeric',month:'numeric'}:{weekday:'short',hour:'2-digit',minute:'2-digit'})))
+}
 function buildCard(it,p,hold){
  var k=it.kind,rows,bad,data;
  if(k==='clock'){p.appendChild(el('span','clock-t'));p.appendChild(el('small','clock-d'));if(it.label)p.appendChild(el('span','name',it.label))}
+ else if(k==='side'){sideCard(p,it)}
  else if(k==='text'){p.appendChild(el('span','note',noteText(it)))}
  else if(k==='heading'){p.appendChild(el('span','name',it.label||'Nagłówek'))}
  else if(k==='link'){var to=views.filter(function(v){return v.id===it.view})[0];p.appendChild(el('span','name',it.label||(to?to.name:'Wybierz widok')));
@@ -1161,6 +1202,7 @@ function build(it){
   else style(p,it,isOn(o))
  }
  if(k==='room'&&(it.tile||it.shape==='zone')){p.style.background='';p.style.color='';p.style.borderColor=''}
+ if(o&&k!=='room'&&isOn(o)&&o.control)p.classList.add('lit');
  var w=warnClass(it,o);if(w)p.classList.add(w);
  if(it.shape==='glow'){p.style.setProperty('--glow',o&&o.rgb||it.color||'#ffc440');if(isOn(o))p.classList.add('on')}
  if(isGrid()&&it.wide>1)p.style.gridColumn=it.wide>2?'1/-1':'span 2';
@@ -1250,6 +1292,7 @@ function signature(it){
  if(k==='energy')dep.push((stats[it.path]||{}).at);
  if(k==='graph'&&!it.gf)dep.push((hist[it.path]||{}).at);
  if(k==='alloff')dep.push(lightsHere().length);
+ if(k==='side')dep.push(all().map(function(o){return o.path+isOn(o)}).join(),extra.weather,new Date().getHours());
  if(k==='offsel')dep.push(lightsIn(all()).map(function(o){return o.path+isOn(o)}).join());
  if(k==='scene')dep.push(sceneById(it.scene));
  if(k==='influx')dep.push(influxSt);
@@ -1760,8 +1803,8 @@ function roomMosaic(){
  var v=freshView('Pomieszczenia');if(!v)return;
  var n=function(a){return areaObjects(a).length};
  rooms.sort(function(a,b){return n(b)-n(a)||a.localeCompare(b,'pl')});
- var made=[{kind:'clock',wide:2}];
- rooms.slice(0,40).forEach(function(a,i){var it={kind:'room',area:a,tile:true};if(i<2)it.wide=2;made.push(it)});
+ var made=[theme==='matt'?{kind:'side'}:{kind:'clock',wide:2}];
+ rooms.slice(0,40).forEach(function(a,i){var it={kind:'room',area:a,tile:true};if(i<2&&theme!=='matt')it.wide=2;made.push(it)});
  made.forEach(function(i){i.x=50;i.y=50});
  v.type='grid';v.badges=true;v.icon=v.icon||'▦';v.items=made;
  save();closeSheets();show(cur);
@@ -1806,7 +1849,7 @@ function show(n){
  if(!isGrid())api('photo/'+v.id).then(function(r){photos[v.id]=r.photo||'';showPhoto()}).catch(function(e){msg('Błąd: '+e.message)})
 }
 var lightQuery=window.matchMedia('(prefers-color-scheme: light)');
-function applyTheme(){var t=theme==='auto'?(lightQuery.matches?'light':''):theme;document.body.classList.remove('light','black','blue','glass');if(t)document.body.classList.add(t)}
+function applyTheme(){var t=theme==='auto'?(lightQuery.matches?'light':''):theme;document.body.classList.remove('light','black','blue','glass','matt');if(t)document.body.classList.add(t)}
 if(lightQuery.addEventListener)lightQuery.addEventListener('change',function(){applyTheme();redraw()});
 function adopt(r){
  views=r.views.map(function(v){return{id:v.id,name:v.name,icon:v.icon,type:v.type,badges:v.badges,controls:v.controls,cols:v.cols,badgeSet:v.badgeSet&&arr(v.badgeSet),badgePaths:v.badgePaths,items:Array.isArray(v.items)?v.items:[]}});
