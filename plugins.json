@@ -39,7 +39,7 @@
     {
       "id": "historia",
       "name": "Historia",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "description": "Wykresy z miesięcy i lat: wysyła pomiary do InfluxDB 1.x lub 2.x, a Grafana je rysuje; skrypt instalacyjny stawia Grafanę (i bazę, jeśli jej nie masz) jedną komendą",
       "author": "VonXavier",
       "path": "plugins/historia",

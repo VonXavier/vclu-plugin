@@ -2,7 +2,7 @@
 -- Wysyła pomiary urządzeń do InfluxDB przez plugin "InfluxDB Metrics". Token zostaje w pluginie:
 -- moduł wygenerowany przez kreator pyta o niego tylko przy starcie.
 
-local VERSION = "0.2.1"
+local VERSION = "0.2.2"
 
 local plugin = Plugin:new("historia", {
   name = "Historia",
@@ -90,6 +90,15 @@ local function skip(h)
   return t == "scene" or t == "button" or t == "text"
 end
 
+-- Wartość tagu albo nil: InfluxDB odrzuca całą paczkę, gdy któryś tag jest pusty
+-- ("missing tag value"), a nowa linia lub końcowy \ psują składnię linii.
+local function tag(v)
+  if v == nil then return nil end
+  local s = tostring(v):gsub("[\r\n]+", " "):gsub("\\+$", "")
+  if s:match("^%s*$") then return nil end
+  return s
+end
+
 local function number(h)
   local ok, v = pcall(h.getValue, h)
   if not ok then return nil end
@@ -125,7 +134,8 @@ local function start()
         local v = number(h)
         if v then
           local o = h.options or {}
-          collector:fields("vclu", { value = v }, { path = path, type = h.type, name = tostring(o.name or path), area = o.area })
+          collector:fields("vclu", { value = v },
+            { path = tag(path), type = tag(h.type), name = tag(o.name) or tag(path), area = tag(o.area) })
           n = n + 1
         end
       end
