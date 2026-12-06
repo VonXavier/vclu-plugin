@@ -2,33 +2,74 @@
   "code": true,
   "settings": {
     "influxHost": {
-      "type": "string", "required": true, "default": "http://127.0.0.1:8086",
-      "label": { "pl": "Adres InfluxDB", "en": "InfluxDB address" },
-      "description": { "pl": "Skrypt instalacyjny wypisuje go na końcu", "en": "The install script prints it at the end" }
+      "type": "string",
+      "required": true,
+      "default": "http://127.0.0.1:8086",
+      "label": {
+        "pl": "Adres InfluxDB",
+        "en": "InfluxDB address"
+      },
+      "description": {
+        "pl": "Skrypt instalacyjny wypisuje go na końcu",
+        "en": "The install script prints it at the end"
+      }
     },
     "influxToken": {
-      "type": "secret", "required": true,
-      "label": { "pl": "Token InfluxDB", "en": "InfluxDB token" },
-      "description": { "pl": "Skrypt instalacyjny wypisuje go na końcu", "en": "The install script prints it at the end" }
+      "type": "secret",
+      "required": true,
+      "label": {
+        "pl": "Token InfluxDB (1.x: użytkownik:hasło)",
+        "en": "InfluxDB token (1.x: user:password)"
+      },
+      "description": {
+        "pl": "InfluxDB 2: token z zapisem. InfluxDB 1.x: konto z zapisem w formie użytkownik:hasło",
+        "en": "InfluxDB 2: a write token. InfluxDB 1.x: a write account as user:password"
+      }
     },
     "influxOrg": {
-      "type": "string", "default": "dom",
-      "label": { "pl": "Organizacja", "en": "Organization" },
-      "description": { "pl": "Zostaw „dom”, jeśli używałeś skryptu", "en": "Keep \"dom\" if you used the script" }
+      "type": "string",
+      "default": "dom",
+      "label": {
+        "pl": "Organizacja",
+        "en": "Organization"
+      },
+      "description": {
+        "pl": "Zostaw „dom”. InfluxDB 1.x ją ignoruje",
+        "en": "Keep \"dom\". InfluxDB 1.x ignores it"
+      }
     },
     "influxBucket": {
-      "type": "string", "default": "vclu",
-      "label": { "pl": "Bucket", "en": "Bucket" },
-      "description": { "pl": "Zostaw „vclu”, jeśli używałeś skryptu", "en": "Keep \"vclu\" if you used the script" }
+      "type": "string",
+      "default": "vclu",
+      "label": {
+        "pl": "Bucket (1.x: baza/polityka)",
+        "en": "Bucket (1.x: database/policy)"
+      },
+      "description": {
+        "pl": "InfluxDB 2: np. vclu. InfluxDB 1.x: baza/polityka retencji, np. vclu/autogen",
+        "en": "InfluxDB 2: e.g. vclu. InfluxDB 1.x: database/retention policy, e.g. vclu/autogen"
+      }
     },
     "grafana": {
       "type": "string",
-      "label": { "pl": "Adres Grafany", "en": "Grafana address" },
-      "description": { "pl": "np. http://192.168.1.9:3000. Używa go www dash do wykresów", "en": "e.g. http://192.168.1.9:3000. www dash uses it for charts" }
+      "label": {
+        "pl": "Adres Grafany",
+        "en": "Grafana address"
+      },
+      "description": {
+        "pl": "np. http://192.168.1.9:3000. Używa go www dash do wykresów",
+        "en": "e.g. http://192.168.1.9:3000. www dash uses it for charts"
+      }
     },
     "every": {
-      "type": "number", "default": 60, "min": 30, "max": 3600,
-      "label": { "pl": "Co ile sekund wysyłać", "en": "Send every seconds" }
+      "type": "number",
+      "default": 60,
+      "min": 30,
+      "max": 3600,
+      "label": {
+        "pl": "Co ile sekund wysyłać",
+        "en": "Send every seconds"
+      }
     }
   }
 }

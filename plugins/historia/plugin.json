@@ -1,8 +1,8 @@
 {
   "id": "historia",
   "name": "Historia",
-  "version": "0.1.1",
-  "description": "Wykresy z miesięcy i lat: wysyła pomiary urządzeń do InfluxDB, a Grafana je rysuje. Skrypt instalacyjny stawia bazę i Grafanę jedną komendą.",
+  "version": "0.2.0",
+  "description": "Wykresy z miesięcy i lat: wysyła pomiary urządzeń do InfluxDB, a Grafana je rysuje. Działa z InfluxDB 1.x i 2.x; skrypt instalacyjny stawia Grafanę (i bazę, jeśli jej nie masz) jedną komendą.",
   "author": "VonXavier",
   "api": 2,
   "requires": {
