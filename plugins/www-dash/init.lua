@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Login i hasło zostają w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.13.0"
+local VERSION = "0.13.1"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -581,6 +581,7 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <label>…do <input id="s-nto" type="time"></label>
 <label>Zmieniaj widoki co (to urządzenie) <select id="s-rotate"><option value="0">nigdy</option><option value="15">15 s</option><option value="30">30 s</option><option value="60">1 min</option></select></label>
 <label>Dźwięk i wibracja alarmu (to urządzenie) <input id="s-beep" type="checkbox"></label>
+<label>Komunikat o nowej wersji pluginu (to urządzenie) <input id="s-stale" type="checkbox"></label>
 <details><summary>Widoki na tym urządzeniu</summary><div id="s-views" class="choices"></div></details>
 <label>Blokada edycji PIN-em (wszystkie urządzenia) <input id="s-lock" type="checkbox"></label>
 <small id="s-influx"></small>
@@ -1712,7 +1713,7 @@ function refresh(){
  return api('state').then(function(r){
   guard=r.guard||{};timers=r.timers||{};scenes=arr(r.scenes);plans=arr(r.plans);influxSt=r.influx||null;grafanaBase=r.grafana||'';histOn=!!r.historia;locked=!!r.lock;objs={};(Array.isArray(r.objects)?r.objects:[]).forEach(function(o){objs[o.path]=o});version=r.module;serverNow=r.now;draw();drawDetails();alerts();
   if($('search').style.display==='block'&&!busy)fillSearch();
-  var w=$('stale');w.hidden=!r.stale;
+  var w=$('stale');w.hidden=!r.stale||pref('nostale','')==='1';
   if(r.stale)w.textContent='Plugin ma wersję '+r.stale+', a ta strona '+r.module+'. W vCLU: Plugins → www dash → Konfiguruj → Dalej → „Zapisz do modułu i przeładuj”.'
  }).catch(function(){msg('Brak połączenia z vCLU')})
 }
@@ -1821,7 +1822,7 @@ $('screencfg').onclick=function(){
  $('s-theme').value=theme;$('s-size').value=String(Number(pref('size',1)));$('s-kiosk').checked=pref('kiosk','')==='1';
  $('s-saver').value=pref('saver','0');$('s-saverwhat').value=pref('saverwhat','');$('s-home').value=pref('home','0');options($('s-start'),[['','ostatnio oglądany']].concat(views.map(function(v){return[v.id,v.name]})),pref('start',''));
  $('s-dim').value=pref('dim','');$('s-nfrom').value=pref('nfrom','22:00');$('s-nto').value=pref('nto','06:00');
- $('s-rotate').value=pref('rotate','0');$('s-beep').checked=pref('beep','')==='1';$('s-lock').checked=locked;
+ $('s-rotate').value=pref('rotate','0');$('s-beep').checked=pref('beep','')==='1';$('s-stale').checked=pref('nostale','')!=='1';$('s-lock').checked=locked;
  var hide=$('s-views');hide.innerHTML='';
  views.forEach(function(v){var l=el('label'),c=el('input');c.type='checkbox';c.checked=shown(v);c.dataset.view=v.id;
   c.onchange=function(){var set=hiddenViews().filter(function(i){return i!==v.id});if(!c.checked)set.push(v.id);
@@ -1850,6 +1851,7 @@ $('s-clear').onclick=function(){
 };
 $('s-home').onchange=function(){setPref('home',this.value)};
 $('s-rotate').onchange=function(){setPref('rotate',this.value)};
+$('s-stale').onchange=function(){setPref('nostale',this.checked?'':'1');if(this.checked)refresh();else $('stale').hidden=true};
 $('s-beep').onchange=function(){setPref('beep',this.checked?'1':'');if(this.checked)beep()};
 $('s-lock').onchange=function(){
  var box=this,on=box.checked;box.checked=locked;
