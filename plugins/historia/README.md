@@ -1,4 +1,4 @@
-# Historia (@vonxavier/historia) 0.2.0
+# Historia (@vonxavier/historia) 0.2.1
 
 Wykresy temperatury, zużycia energii i stanów urządzeń **z miesięcy i lat**. vCLU pamięta tylko około doby,
 więc Historia wysyła pomiary do bazy **InfluxDB**, a **Grafana** rysuje z nich wykresy. Wszystko działa
@@ -152,6 +152,7 @@ SELECT mean("value") FROM "autogen"."vclu" WHERE $timeFilter AND "path" = 'salon
 
 ## Zmiany
 
+- 0.2.1: skrypt sam odczytuje domyślną politykę retencji bazy 1.x (np. two_years) zamiast zakładać autogen; źródło danych Grafany ma unikalną nazwę i uid (vclu-historia / vclu-historia-influx), więc nie koliduje z Twoimi i nie przejmuje domyślnego. Stare źródło „vclu” z 0.2.0 zostaje w Grafanie nietknięte, możesz je usunąć ręcznie.
 - 0.2.0: obsługa InfluxDB 1.x (skrypt wykrywa wersję, nie instaluje InfluxDB 2 obok 1.x; dashboard w InfluxQL).
 - 0.1.1: naprawa instalacji w vCLU (komunikat „invalid file name”).
 - 0.1.0: pierwsza wersja: wysyłka do InfluxDB, skrypt instalacyjny, gotowy dashboard Grafany, wariant z Dockerem.

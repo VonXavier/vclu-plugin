@@ -47,12 +47,22 @@ ask() { # zmienna, pytanie, domyślna
 
 if [ "$MODE" = v1 ]; then
   ask INFLUX_DB "Nazwa bazy InfluxDB (database)" "vclu"
-  ask INFLUX_RP "Polityka retencji (retention policy)" "autogen"
   ask INFLUX_USER "Konto do ODCZYTU dla Grafany (użytkownik)" "grafana"
   if [ -z "${INFLUX_PASS:-}" ] && [ -z "$DRY" ] && [ -r /dev/tty ]; then
     read -r -s -p "Hasło tego konta: " INFLUX_PASS </dev/tty; echo
   fi
   [ -n "${INFLUX_PASS:-}" ] || { echo "Brak hasła. Podaj je w zmiennej INFLUX_PASS."; exit 1; }
+  # domyślna polityka retencji bazy (u każdego może się nazywać inaczej, np. two_years)
+  if [ -z "${INFLUX_RP:-}" ]; then
+    RPJSON="${HISTORIA_FAKE_RP_JSON:-}"
+    if [ -z "$RPJSON" ] && [ -z "$DRY" ]; then
+      RPJSON="$(curl -s -G --user "$INFLUX_USER:$INFLUX_PASS" --data-urlencode "q=SHOW RETENTION POLICIES" \
+        --data-urlencode "db=$INFLUX_DB" http://127.0.0.1:8086/query || true)"
+    fi
+    DEFRP="$(printf '%s' "$RPJSON" | grep -o '\["[A-Za-z0-9_]*",[^]]*,true\]' | head -n1 | sed 's/^\["\([A-Za-z0-9_]*\)".*/\1/')"
+    [ -z "$DEFRP" ] || echo "Domyślna polityka retencji bazy $INFLUX_DB: $DEFRP"
+  fi
+  ask INFLUX_RP "Polityka retencji (retention policy)" "${DEFRP:-autogen}"
   for v in "$INFLUX_DB" "$INFLUX_RP"; do
     printf '%s' "$v" | grep -Eq '^[A-Za-z0-9_]+$' || { echo "Nazwa bazy i polityki: tylko litery, cyfry i _."; exit 1; }
   done
@@ -129,14 +139,17 @@ if [ "$MODE" = v2 ]; then
 else
   cat > "$ROOT/etc/grafana/provisioning/datasources/vclu.yaml" <<'YAML'
 apiVersion: 1
+deleteDatasources:
+  - name: vclu-historia
+    orgId: 1
 datasources:
-  - name: vclu
-    uid: vclu-influx
+  - name: vclu-historia
+    uid: vclu-historia-influx
     type: influxdb
     access: proxy
     url: $__env{INFLUX_URL}
     user: $__env{INFLUX_USER}
-    isDefault: true
+    isDefault: false
     jsonData:
       dbName: $__env{INFLUX_DB}
       httpMode: GET
