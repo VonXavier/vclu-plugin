@@ -37,16 +37,6 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
-      "id": "ha-dashboard",
-      "name": "Dashboard HA",
-      "version": "0.2.0",
-      "description": "Sam tworzy w Home Assistancie dashboard ze wszystkimi dostępnymi encjami (zakładka na pomieszczenie, karty dobrane do typu encji) i importuje dashboard z linku GitHub, dopasowując go do Twoich encji",
-      "author": "VonXavier",
-      "path": "plugins/ha-dashboard",
-      "tags": ["home-assistant", "dashboard", "lovelace", "github"],
-      "requires": { "vclu": ">=1.14.0" }
-    },
-    {
       "id": "historia",
       "name": "Historia",
       "version": "0.2.2",
