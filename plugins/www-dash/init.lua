@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Zabezpieczenie (brak, login i hasło albo samo hasło/PIN) zostaje w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.20.0"
+local VERSION = "0.20.1"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -491,17 +491,19 @@ body.glass{--bg:#060d18;--fg:#eaf4ff;--card:#0f2236;--btn:#1d3a57;--line:#36587a
  background:radial-gradient(900px 600px at 10% -10%,#14486a99,transparent),radial-gradient(800px 600px at 100% 0%,#4a2a8a66,transparent),#060d18;background-attachment:fixed}
 .glass .pin{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-color:rgba(255,255,255,.2);color:#eaf4ff;box-shadow:0 6px 24px #0006}
 .glass .pin.glow,.glass .pin.zone,.glass .pin.heading,.glass .pin.text,.glass .pin.tile{backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
-#sidebox{position:fixed;left:12px;width:236px;max-height:calc(100vh - 80px);overflow:auto;display:flex;flex-direction:column;gap:8px;z-index:1;padding:4px}
+#sidebox{position:absolute;left:12px;width:236px;display:flex;flex-direction:column;gap:8px;z-index:1;padding:4px}
 #sidebox[hidden]{display:none}
 #sidebox>*{flex:none}
-#sidebox .pin.side{position:relative;transform:none;background:none!important;border:0!important;box-shadow:none;align-items:flex-start;text-align:left;cursor:default;min-height:0;max-width:none;padding:.2em .3em;gap:.3em}
+#sidebox .pin.side{position:relative;transform:none;background:none!important;border:0!important;box-shadow:none;display:block!important;width:auto;text-align:left;cursor:default;min-height:0;max-width:none;padding:.2em .3em}
+#sidebox .pin.side>*{display:block;margin:0 0 .35em;overflow-wrap:anywhere}
 #sidebox .pin.side .clock-t{font-size:3.6em;font-weight:300;line-height:1}
 #sidebox .pin.side .clock-d{font-size:1.05em;opacity:.7;text-transform:capitalize}
 #sidebox .pin.side .greet{font-size:1.4em;font-weight:700;margin-top:.5em}
 #sidebox .pin.side .sum{font-size:1.2em;font-weight:700;line-height:1.3}
 #sidebox .pin.side .dim{opacity:.6}
 body.hasside #stage.grid{padding-left:268px}
-@media (max-width:760px){#sidebox{position:static;width:auto;max-height:none;margin:8px}body.hasside #stage.grid{padding-left:8px}}
+@media (max-width:640px){#sidebox{position:static;width:auto;margin:8px}body.hasside #stage.grid{padding-left:8px}}
+body.matt .pin.tile,body.matt .pin.zone{background-image:none!important;text-shadow:none!important}
 body.matt{--bg:#17181b;--fg:#f2f2f5;--card:#232428;--btn:#34363c;--line:#3f4148;--acc:#ffb347;background:#17181b}
 .matt .pin{border:0!important;border-radius:22px;background:rgba(255,255,255,.07)!important;color:#f2f2f5!important;box-shadow:none;align-items:flex-start;text-align:left;justify-content:space-between;padding:.9em;transition:background .25s,color .25s}
 .matt .pin .ico{font-size:1.5em;margin-bottom:.5em;filter:grayscale(.3)}
@@ -1388,7 +1390,7 @@ function sidePlace(keep){
  var v=views[cur],sb=$('sidebox'),on=!!(v&&v.side&&isGrid());
  sb.hidden=!on;document.body.classList.toggle('hasside',on);
  if(!on)return;
- sb.style.top=($('stage').offsetTop+6)+'px';
+ sb.style.top=Math.round($('stage').getBoundingClientRect().top+window.pageYOffset+6)+'px';
  var info=$('sideinfo');if(!info){info=el('div','pin side');info.id='sideinfo';sb.insertBefore(info,sb.firstChild)}
  info.innerHTML='';sideFill(info,v.sideShow||null);
  var prev=info;
