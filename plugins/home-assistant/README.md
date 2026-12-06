@@ -3,6 +3,9 @@
 Wciąga encje z Home Assistanta do vCLU jednym kreatorem: wpisujesz adres i token, klikasz **Wykryj**, zaznaczasz
 co wystawić w vCLU i (opcjonalnie) do którego obiektu Grenton to podpiąć. Jedno i drugie można łączyć.
 
+Drugi kierunek, czyli obiekty Grenton pokazane w Home Assistancie, to osobny plugin
+[Grenton](../grenton-ha/README.md).
+
 Wymagania: vCLU 1.14 lub nowszy i Home Assistant dostępny z vCLU po HTTP (domyślnie port 8123).
 
 > **Status:** odczyt i sterowanie sprawdzone na prawdziwym Home Assistancie (0.1.0). Zmiany na żywo przez WebSocket

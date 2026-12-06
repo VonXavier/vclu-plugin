@@ -1,0 +1,19 @@
+{
+  "id": "grenton-ha",
+  "name": "Grenton",
+  "version": "0.1.0",
+  "description": "Obiekty Grenton w Home Assistancie: kreator wykrywa obiekty CLU z rejestru vCLU, wybierasz które, jako co, z jaką nazwą i w którym pomieszczeniu, a vCLU wystawia je do Home Assistanta przez MQTT",
+  "author": "VonXavier",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.14.0"
+  },
+  "permissions": {},
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "tags": ["home-assistant", "grenton", "mqtt"],
+  "docs": [
+    { "title": "README", "file": "README.md" }
+  ]
+}

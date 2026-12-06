@@ -14,6 +14,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | [Auto & Edit Dashboard](plugins/auto-edit-dashboard/README.md) | Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność, motywy, zdjęcie domu, pogoda i kamery. |
 | [BleBox](plugins/blebox/README.md) | Steruje urządzeniami switchBox, switchBoxD i gateBox po lokalnym HTTP, bez chmury. |
 | [Home Assistant](plugins/home-assistant/README.md) | Wciąga encje Home Assistanta do vCLU jednym kreatorem (światła, przełączniki, zamki, czujniki, rolety, termostaty, wentylatory, odtwarzacze, odkurzacze, listy zadań, sceny; wywołuje usługi i zdarzenia HA) i opcjonalnie przypisuje je do obiektów Grenton. |
+| [Grenton](plugins/grenton-ha/README.md) | Pokazuje obiekty Grenton w Home Assistancie: kreator wykrywa obiekty CLU, Ty wybierasz które, jako co, z jaką nazwą i w którym pomieszczeniu. Drugi kierunek to plugin Home Assistant. |
 | [IFTTT](plugins/ifttt/README.md) | Wysyła zdarzenia do IFTTT i przyjmuje z niego polecenia, bez otwierania portów. |
 | [Historia](plugins/historia/README.md) | Wykresy z miesięcy i lat: wysyła pomiary do InfluxDB 1.x lub 2.x, a Grafana je rysuje. Skrypt instalacyjny stawia Grafanę (i bazę, jeśli jej nie masz) jedną komendą. |
 | [InPost Paczki](plugins/inpost/README.md) | Znajduje numery paczek w Gmailu i daje Grentonowi sygnał: nowa, do odbioru, odebrana. |

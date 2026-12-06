@@ -1,0 +1,53 @@
+{
+  "code": true,
+  "settings": {
+    "clu": {
+      "type": "string",
+      "label": { "pl": "Tylko te CLU (puste = wszystkie)", "en": "Only these CLUs (empty = all)" },
+      "description": {
+        "pl": "Numery CLU oddzielone przecinkami, np. CLU221010884. Zapisz ustawienia, potem Wykryj",
+        "en": "CLU serials separated by commas, e.g. CLU221010884. Save the settings, then Discover"
+      }
+    }
+  },
+  "devices": {
+    "discover": true,
+    "max": 500,
+    "fields": {
+      "object": {
+        "type": "object",
+        "required": true,
+        "label": { "pl": "Obiekt Grenton", "en": "Grenton object" },
+        "description": { "pl": "Ścieżka obiektu CLU, np. CLU221010884.DOU0961", "en": "Path of a CLU object, e.g. CLU221010884.DOU0961" }
+      },
+      "name": {
+        "type": "string",
+        "required": true,
+        "label": { "pl": "Nazwa w Home Assistancie", "en": "Name in Home Assistant" }
+      },
+      "area": {
+        "type": "string",
+        "label": { "pl": "Pomieszczenie", "en": "Room" },
+        "description": { "pl": "Puste = bez pomieszczenia", "en": "Empty = no room" }
+      },
+      "expose": {
+        "type": "enum",
+        "default": "none",
+        "options": ["light", "switch", "dimmer", "cover", "temperature", "humidity", "sensor", "binary_sensor", "motion", "none"],
+        "optionLabels": {
+          "light": { "pl": "Światło", "en": "Light" },
+          "switch": { "pl": "Przełącznik (np. brama, pompa)", "en": "Switch (e.g. gate, pump)" },
+          "dimmer": { "pl": "Ściemniacz", "en": "Dimmer" },
+          "cover": { "pl": "Roleta", "en": "Cover" },
+          "temperature": { "pl": "Temperatura", "en": "Temperature" },
+          "humidity": { "pl": "Wilgotność", "en": "Humidity" },
+          "sensor": { "pl": "Czujnik (liczba)", "en": "Sensor (number)" },
+          "binary_sensor": { "pl": "Czujnik tak/nie", "en": "Yes/no sensor" },
+          "motion": { "pl": "Czujnik ruchu", "en": "Motion sensor" },
+          "none": { "pl": "Nie wystawiaj", "en": "Don't expose" }
+        },
+        "label": { "pl": "Wystaw w Home Assistancie jako", "en": "Expose in Home Assistant as" }
+      }
+    }
+  }
+}

@@ -57,6 +57,16 @@
       "requires": { "vclu": ">=1.14.0" }
     },
     {
+      "id": "grenton-ha",
+      "name": "Grenton",
+      "version": "0.1.0",
+      "description": "Obiekty Grenton w Home Assistancie: kreator wykrywa obiekty CLU, wybierasz które, jako co, z jaką nazwą i w którym pomieszczeniu; vCLU wystawia je przez MQTT",
+      "author": "VonXavier",
+      "path": "plugins/grenton-ha",
+      "tags": ["home-assistant", "mqtt", "grenton"],
+      "requires": { "vclu": ">=1.14.0" }
+    },
+    {
       "id": "ifttt",
       "name": "IFTTT",
       "version": "0.2.4",
