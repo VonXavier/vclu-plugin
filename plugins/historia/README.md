@@ -1,4 +1,4 @@
-# Historia (@vonxavier/historia) 0.1.0
+# Historia (@vonxavier/historia) 0.1.1
 
 Wykresy temperatury, zużycia energii i stanów urządzeń **z miesięcy i lat**. vCLU pamięta tylko około doby,
 więc Historia wysyła pomiary do bazy **InfluxDB**, a **Grafana** rysuje z nich wykresy. Wszystko działa na Twoim
@@ -85,4 +85,5 @@ Widzi je każdy w Twojej sieci domowej. **Nie wystawiaj portów 3000 i 8086 do i
 
 ## Zmiany
 
+- 0.1.1: naprawa instalacji w vCLU (komunikat „invalid file name”).
 - 0.1.0: pierwsza wersja: wysyłka do InfluxDB, skrypt instalacyjny, gotowy dashboard Grafany, wariant z Dockerem.
