@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Zabezpieczenie (brak, login i hasło albo samo hasło/PIN) zostaje w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.18.0"
+local VERSION = "0.19.0"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -187,6 +187,7 @@ local SHAPES = { circle = true, badge = true, icon = true, glow = true, zone = t
 local ALERTS = { on = true, off = true, above = true, below = true }
 local SCREENS = { phone = true, wide = true }
 local BADGES = { lights = true, temp = true, covers = true, motion = true }
+local SIDESHOW = { clock = true, greet = true, sum = true, weather = true, cal = true }
 -- "wyłącz za…" tylko tu: wyłączenie zamka albo bramy mogłoby je otworzyć
 local TIMED = { switch = true, light = true, dimmer = true, fan = true }
 local NUMERIC = { temperature = true, humidity = true, sensor = true, illuminance = true, power = true,
@@ -453,6 +454,7 @@ body.menu #burger{font-size:0}body.menu #burger::before{content:'✕';font-size:
 #saver em{display:block;font-style:normal;font-size:7vmin}
 #saver img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #saver.photos{color:#fff;text-shadow:0 0 8px #000,0 0 3px #000}
+.tool.sd{left:50%;top:-10px;margin-left:-13px;background:#7a5af8}
 .tool.mv.m{left:50%;margin-left:-17px;width:34px;background:#2f7d74;touch-action:none;cursor:grab}
 .edit .grid .pin:not(.heading){padding-top:1.1em;padding-bottom:1.5em}
 .pin.dragging{opacity:.6;outline:3px dashed var(--acc)}
@@ -489,6 +491,17 @@ body.glass{--bg:#060d18;--fg:#eaf4ff;--card:#0f2236;--btn:#1d3a57;--line:#36587a
  background:radial-gradient(900px 600px at 10% -10%,#14486a99,transparent),radial-gradient(800px 600px at 100% 0%,#4a2a8a66,transparent),#060d18;background-attachment:fixed}
 .glass .pin{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-color:rgba(255,255,255,.2);color:#eaf4ff;box-shadow:0 6px 24px #0006}
 .glass .pin.glow,.glass .pin.zone,.glass .pin.heading,.glass .pin.text,.glass .pin.tile{backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+#sidebox{position:fixed;left:12px;width:236px;max-height:calc(100vh - 80px);overflow:auto;display:flex;flex-direction:column;gap:8px;z-index:1;padding:4px}
+#sidebox[hidden]{display:none}
+#sidebox>*{flex:none}
+#sidebox .pin.side{position:relative;transform:none;background:none!important;border:0!important;box-shadow:none;align-items:flex-start;text-align:left;cursor:default;min-height:0;max-width:none;padding:.2em .3em;gap:.3em}
+#sidebox .pin.side .clock-t{font-size:3.6em;font-weight:300;line-height:1}
+#sidebox .pin.side .clock-d{font-size:1.05em;opacity:.7;text-transform:capitalize}
+#sidebox .pin.side .greet{font-size:1.4em;font-weight:700;margin-top:.5em}
+#sidebox .pin.side .sum{font-size:1.2em;font-weight:700;line-height:1.3}
+#sidebox .pin.side .dim{opacity:.6}
+body.hasside #stage.grid{padding-left:268px}
+@media (max-width:760px){#sidebox{position:static;width:auto;max-height:none;margin:8px}body.hasside #stage.grid{padding-left:8px}}
 body.matt{--bg:#17181b;--fg:#f2f2f5;--card:#232428;--btn:#34363c;--line:#3f4148;--acc:#ffb347;background:#17181b}
 .matt .pin{border:0!important;border-radius:22px;background:rgba(255,255,255,.07)!important;color:#f2f2f5!important;box-shadow:none;align-items:flex-start;text-align:left;justify-content:space-between;padding:.9em;transition:background .25s,color .25s}
 .matt .pin .ico{font-size:1.5em;margin-bottom:.5em;filter:grayscale(.3)}
@@ -578,6 +591,7 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <div id="alerts" role="alert"></div>
 <div id="hint" class="only-edit"></div>
 <div id="badges"></div>
+<aside id="sidebox" class="grid" hidden></aside>
 <div id="stage" class="empty"><img id="bg" alt="" hidden><div id="welcome" hidden>
 <b>Ten widok jest pusty</b><br>Wybierz, jak zacząć. Wszystko można potem zmienić.
 <button id="w-auto" class="primary">✨ Utwórz automatycznie: karta na każde pomieszczenie</button>
@@ -661,6 +675,7 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <label data-f="all">Kształt <select id="p-shape"><option value="">kafelek</option><option value="circle">koło</option><option value="badge">plakietka</option><option value="icon">sama ikona</option><option value="glow">poświata (lampa na zdjęciu)</option><option value="zone">strefa (pokój na planie, dla karty Pokój)</option></select></label>
 <label data-f="all">Wielkość <select id="p-scale"><option value="0.75">mały</option><option value="">zwykły</option><option value="1.35">duży</option><option value="1.8">bardzo duży</option></select></label>
 <label data-f="act">Wymagaj przytrzymania <input id="p-hold" type="checkbox"></label>
+<label data-f="all" id="p-sidel">W panelu bocznym <input id="p-side" type="checkbox"></label>
 <label data-f="guard">Zabezpieczenie urządzenia <select id="p-guard"><option value="">brak</option><option value="confirm">pytaj o potwierdzenie</option><option value="pin">wymagaj PIN</option></select></label>
 <label data-f="scene">Scena <select id="p-scene"></select></label>
 <label data-f="grid">Szerokość <select id="p-wide"><option value="">zwykła</option><option value="2">podwójna</option><option value="3">cały wiersz</option></select></label>
@@ -683,6 +698,8 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <label>Układ <select id="v-type"><option value="">zdjęcie z obiektami</option><option value="grid">siatka kart</option></select></label>
 <label>Pasek podsumowania u góry <input id="v-badges" type="checkbox"></label>
 <label>Suwaki na kafelkach <input id="v-controls" type="checkbox"></label>
+<label>Panel boczny (siatka kart) <input id="v-side" type="checkbox"></label>
+<details id="v-sidecfg"><summary>Ustawienia panelu bocznego</summary><div id="v-sidelist" class="choices"></div><small>Kartę do panelu przenosisz w trybie edycji przyciskiem ⇥ albo w ⚙ karty.</small></details>
 <label>Kolumny (siatka) <select id="v-cols"><option value="">automatycznie</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <details><summary>Plakietki w pasku</summary><div id="v-badgelist" class="choices"></div></details>
 <div class="choices"><button id="v-dup">⧉ Kopiuj widok</button></div>
@@ -728,7 +745,7 @@ var $=function(i){return document.getElementById(i)};
 var views=[],cur=0,items=[],objs={},photos={},pics={},hist={},extra={},theme='',editing=false,busy=false,picked=null,nodes=new Map(),touched=Date.now(),version='',serverNow=0;
 var editPin="",scenes=[],plans=[],locked=false,rotatedAt=0,audio=null,guard={},timers={},stats={},logs=null,alerting="",saverTimer=0,saverShots=[],saverAt=0,pinDone=null,found=null,undoStack=[],lastSaved='',detail=null,detailHours=24,addTab='obj',addPicked={};
 var CARDS={heading:['Nagłówek sekcji','Duży napis na całą szerokość, np. „Salon”'],list:['Lista urządzeń','Kilka urządzeń w jednej karcie'],room:['Pokój','Temperatura i światła z jednego pokoju'],
- clock:['Zegar i data',''],side:['Panel boczny','Zegar, powitanie i co jest włączone (motyw „panel”)'],weather:['Pogoda','Wymaga pluginu pogody (@vclu/weather)'],calendar:['Kalendarz','Najbliższe wydarzenia z kalendarzy vCLU'],shopping:['Lista zakupów','Wymaga pluginu Lista zakupów'],vclu:['Dashboard vCLU lub pluginu','Cała strona dashboardu w karcie'],
+ clock:['Zegar i data',''],weather:['Pogoda','Wymaga pluginu pogody (@vclu/weather)'],calendar:['Kalendarz','Najbliższe wydarzenia z kalendarzy vCLU'],shopping:['Lista zakupów','Wymaga pluginu Lista zakupów'],vclu:['Dashboard vCLU lub pluginu','Cała strona dashboardu w karcie'],
  multi:['Wykres kilku czujników','Do 4 urządzeń na jednym wykresie'],frequent:['Najczęściej używane','Układa się samo na tym urządzeniu'],log:['Dziennik zmian','Co i kiedy się zmieniło (około doby)'],
  scene:['Scena','Ustawia kilka urządzeń jednym dotknięciem'],
  alloff:['Zgaś światła','Jeden przycisk gasi światła w tym widoku'],offsel:['Zgaś wybrane','Lista świateł i pokoi do zaznaczenia, obok przycisk „Zgaś wybrane”'],link:['Przycisk do widoku','Przechodzi do innego widoku'],text:['Notatka','Dowolny tekst'],image:['Obraz / kamera','Obrazek z adresu http'],web:['Strona WWW','Strona z adresu http w ramce'],grafana:['Wykres Grafany','Panel z Grafany (link z Share)'],influx:['Status Historii','Ile pomiarów poszło do bazy (plugin Historia)']};
@@ -1049,21 +1066,23 @@ function problem(data,missing){
 }
 
 function listPl(parts){return parts.length<2?parts.join(''):parts.slice(0,-1).join(', ')+' i '+parts[parts.length-1]}
-function sideCard(p,it){
+function sideCard(p,it){sideFill(p,null)}
+function sideFill(p,show){
+ function on(k){return !show||show.indexOf(k)>=0}
  var h=new Date().getHours(),hi=h<5?['Dobranoc','🌙']:h<10?['Dzień dobry','☀️']:h<18?['Miłego dnia','🌤']:['Dobry wieczór','🌆'];
- p.appendChild(el('span','clock-t'));p.appendChild(el('small','clock-d'));
- p.appendChild(el('div','greet',hi[1]+' '+hi[0]));
+ if(on('clock')){p.appendChild(el('span','clock-t'));p.appendChild(el('small','clock-d'))}
+ if(on('greet'))p.appendChild(el('div','greet',hi[1]+' '+hi[0]));
  var list=all(),lights=lightsIn(list).filter(isOn),parts=[];
  if(lights.length)parts.push(lights.length+(lights.length===1?' światło':lights.length<5?' światła':' świateł'));
  var fans=list.filter(function(o){return (o.type==='fan'||o.type==='switch')&&isOn(o)&&o.control});
  if(fans.length)parts.push(fans.length+(fans.length===1?' urządzenie':' urządzeń'));
  var op=list.filter(function(o){return o.type==='cover'&&o.value>0});if(op.length)parts.push('rolet otwartych: '+op.length);
  var lk=list.filter(function(o){return o.type==='lock'&&Number(o.value)<=0});if(lk.length)parts.push('niezamknięte: '+lk.length);
- p.appendChild(el('div','sum',parts.length?listPl(parts)+' '+(lights.length+fans.length===1?'jest włączone':'jest włączonych'):'Wszystko wyłączone'));
+ if(on('sum'))p.appendChild(el('div','sum',parts.length?listPl(parts)+' '+(lights.length+fans.length===1?'jest włączone':'jest włączonych'):'Wszystko wyłączone'));
  var w=extra.weather,hh=w&&arr(w.hours)[0];
- if(hh&&typeof hh.temp==='number')p.appendChild(el('div','dim',sky(hh.icon)+' '+Math.round(hh.temp)+' °C'));
+ if(on('weather')&&hh&&typeof hh.temp==='number')p.appendChild(el('div','dim',sky(hh.icon)+' '+Math.round(hh.temp)+' °C'));
  var c=extra.calendar,ev=c&&arr(c.events)[0];
- if(ev)p.appendChild(el('div','dim','📅 '+ev.title+' · '+new Date(ev.at*1000).toLocaleString('pl-PL',ev.allDay?{weekday:'short',day:'numeric',month:'numeric'}:{weekday:'short',hour:'2-digit',minute:'2-digit'})))
+ if(on('cal')&&ev)p.appendChild(el('div','dim','📅 '+ev.title+' · '+new Date(ev.at*1000).toLocaleString('pl-PL',ev.allDay?{weekday:'short',day:'numeric',month:'numeric'}:{weekday:'short',hour:'2-digit',minute:'2-digit'})))
 }
 function buildCard(it,p,hold){
  var k=it.kind,rows,bad,data;
@@ -1240,7 +1259,8 @@ function tool(p,cls,txt,aria,action){
 function tools(p,it){
  tool(p,'rm','×','Usuń',function(){closeSheets();items.splice(items.indexOf(it),1);save();draw();msg('Usunięto. „Cofnij” przywraca')});
  tool(p,'cfg','⚙','Ustawienia',function(){openPanel(it)});
- function move(d){var i=items.indexOf(it),j=i+d;if(j<0||j>=items.length)return;items.splice(i,1);items.splice(j,0,it);save();draw()}
+ function move(d){var i=items.indexOf(it),j=i+d;while(j>=0&&j<items.length&&inSide(items[j])!==inSide(it))j+=d;if(j<0||j>=items.length)return;items.splice(i,1);items.splice(j,0,it);save();draw()}
+ if(isGrid()&&views[cur].side)tool(p,'sd',it.side?'⇤':'⇥',it.side?'Do siatki':'Do panelu bocznego',function(){if(it.side)delete it.side;else it.side=true;save();draw()});
  if(isGrid()){tool(p,'mv l','◀','Wcześniej',function(){move(-1)});tool(p,'mv r','▶','Później',function(){move(1)});sortable(p,it,tool(p,'mv m','✥','Przeciągnij'))}
  else if(editing)drag(p,it)
 }
@@ -1302,7 +1322,7 @@ function fit(p,it){
 }
 // od czego zależy wygląd karty: przebudowuje się tylko po zmianie (ramki i obrazy nie przeładowują się)
 function signature(it){
- var k=it.kind,dep=[it,it.path?objs[it.path]:0,it.vpath?objs[it.vpath]:0,editing,isGrid(),theme,views[cur].controls,guard,visible(it),timers[it.path]?left(it.path):0,it.gf?grafanaBase+histOn:0];
+ var k=it.kind,dep=[it,views[cur].side,it.path?objs[it.path]:0,it.vpath?objs[it.vpath]:0,editing,isGrid(),theme,views[cur].controls,guard,visible(it),timers[it.path]?left(it.path):0,it.gf?grafanaBase+histOn:0];
  if(k==='text')dep.push(noteText(it));
  if(k==='frequent')dep.push(usage(),Object.keys(usage()).map(function(q){return objs[q]}));
  if(k==='log')dep.push(logs);
@@ -1362,6 +1382,18 @@ function night(){
  var dim=pref('dim',''),n=$('night');
  n.hidden=!dim||!inTime(pref('nfrom','22:00'),pref('nto','06:00'))||Date.now()-touched<20000;n.style.opacity=dim||0
 }
+function inSide(it){var v=views[cur];return !!(v&&v.side&&isGrid()&&it.side)}
+// panel boczny: informacje u góry, pod nimi karty oznaczone jako „w panelu”
+function sidePlace(keep){
+ var v=views[cur],sb=$('sidebox'),on=!!(v&&v.side&&isGrid());
+ sb.hidden=!on;document.body.classList.toggle('hasside',on);
+ if(!on)return;
+ sb.style.top=($('stage').offsetTop+6)+'px';
+ var info=$('sideinfo');if(!info){info=el('div','pin side');info.id='sideinfo';sb.insertBefore(info,sb.firstChild)}
+ info.innerHTML='';sideFill(info,v.sideShow||null);
+ var prev=info;
+ items.forEach(function(it){if(!inSide(it))return;var p=keep.get(it).el;if(p.parentNode!==sb||p.previousSibling!==prev)sb.insertBefore(p,prev.nextSibling);prev=p})
+}
 function draw(){
  if(busy||!views[cur])return;
  var s=$('stage'),keep=new Map(),prev=null;
@@ -1375,17 +1407,18 @@ function draw(){
   if(old&&old.el!==p&&old.el.parentNode===s)s.replaceChild(p,old.el);
   keep.set(it,{el:p,sig:typing?old.sig:sig})
  });
- items.forEach(function(it){
+ items.filter(function(it){return !inSide(it)}).forEach(function(it){
   var p=keep.get(it).el,after=prev?prev.nextSibling:$('welcome').nextSibling;
   if(p!==after)s.insertBefore(p,after);
   prev=p
  });
+ sidePlace(keep);
  nodes=keep;
  $('welcome').hidden=items.length>0;
  items.forEach(function(it){fit(nodes.get(it).el,it)});
  badges();tick()
 }
-function clearCards(){nodes=new Map();$('stage').querySelectorAll('.pin').forEach(function(p){p.remove()})}
+function clearCards(){nodes=new Map();$('stage').querySelectorAll('.pin').forEach(function(p){p.remove()});$('sidebox').querySelectorAll('.pin').forEach(function(p){p.remove()})}
 function redraw(){clearCards();draw()}
 function rescale(){
  var s=$('stage'),size=Number(pref('size',1))||1;s.style.setProperty('--size',size);
@@ -1558,7 +1591,7 @@ function openPanel(it){
  ['min','max','vval','hi','lo'].forEach(function(f){$('p-'+f).value=typeof it[f]==='number'?it[f]:''});
  $('p-color').value=it.color||'#ffc440';
  $('p-alpha').value=typeof it.alpha==='number'?it.alpha:15;$('p-shape').value=it.shape||'';$('p-scale').value=it.scale||'';
- $('p-gf').checked=!!it.gf;$('p-tile').checked=!!it.tile;$('p-hold').checked=!!it.hold;$('p-guard').value=guard[it.path]||'';$('p-vis').value=it.vis||'';
+ $('p-gf').checked=!!it.gf;$('p-tile').checked=!!it.tile;$('p-hold').checked=!!it.hold;$('p-side').checked=!!it.side;$('p-sidel').style.display=views[cur].side&&isGrid()?'':'none';$('p-guard').value=guard[it.path]||'';$('p-vis').value=it.vis||'';
  sheet('panel')
 }
 function change(key,value){
@@ -1578,6 +1611,7 @@ $('p-insert').onchange=function(){
  $('p-text').value=t;change('text',t)
 };
 $('p-hold').onchange=function(){change('hold',this.checked)};
+$('p-side').onchange=function(){change('side',this.checked)};
 $('p-gf').onchange=function(){change('gf',this.checked);if(picked)openPanel(picked)};
 $('p-tile').onchange=function(){change('tile',this.checked);if(picked)openPanel(picked)};
 function picSlot(it){
@@ -1823,10 +1857,10 @@ function roomMosaic(){
  var v=freshView('Pomieszczenia');if(!v)return;
  var n=function(a){return areaObjects(a).length};
  rooms.sort(function(a,b){return n(b)-n(a)||a.localeCompare(b,'pl')});
- var made=[theme==='matt'?{kind:'side'}:{kind:'clock',wide:2}];
+ var made=theme==='matt'?[]:[{kind:'clock',wide:2}];
  rooms.slice(0,40).forEach(function(a,i){var it={kind:'room',area:a,tile:true};if(i<2&&theme!=='matt')it.wide=2;made.push(it)});
  made.forEach(function(i){i.x=50;i.y=50});
- v.type='grid';v.badges=true;v.icon=v.icon||'▦';v.items=made;
+ v.type='grid';v.badges=true;if(theme==='matt')v.side=true;v.icon=v.icon||'▦';v.items=made;
  save();closeSheets();show(cur);
  msg('Gotowe! Dotknięcie kafelka przełącza światła. Zdjęcie: Edytuj, ⚙ na kafelku')
 }
@@ -1872,7 +1906,7 @@ var lightQuery=window.matchMedia('(prefers-color-scheme: light)');
 function applyTheme(){var t=theme==='auto'?(lightQuery.matches?'light':''):theme;document.body.classList.remove('light','black','blue','glass','matt');if(t)document.body.classList.add(t)}
 if(lightQuery.addEventListener)lightQuery.addEventListener('change',function(){applyTheme();redraw()});
 function adopt(r){
- views=r.views.map(function(v){return{id:v.id,name:v.name,icon:v.icon,type:v.type,badges:v.badges,controls:v.controls,cols:v.cols,badgeSet:v.badgeSet&&arr(v.badgeSet),badgePaths:v.badgePaths,items:Array.isArray(v.items)?v.items:[]}});
+ views=r.views.map(function(v){return{id:v.id,name:v.name,icon:v.icon,type:v.type,badges:v.badges,controls:v.controls,cols:v.cols,badgeSet:v.badgeSet&&arr(v.badgeSet),side:v.side,sideShow:v.sideShow&&arr(v.sideShow),badgePaths:v.badgePaths,items:Array.isArray(v.items)?v.items:[]}});
  theme=r.theme||'';applyTheme()
 }
 function load(){
@@ -1973,11 +2007,19 @@ $('newview').onclick=function(){
  var free=freeId();if(!free){msg('Najwyżej 6 widoków');return}
  views.push({id:free,name:'Widok '+free,items:[]});photos[free]='';save();show(views.length-1);openView()
 };
-function openView(){var v=views[cur];$('v-name').value=v.name;$('v-icon').value=v.icon||'';$('v-type').value=v.type||'';$('v-badges').checked=!!v.badges;$('v-controls').checked=!!v.controls;$('v-cols').value=v.cols||'';fillBadges();sheet('viewpanel')}
+function openView(){var v=views[cur];$('v-name').value=v.name;$('v-icon').value=v.icon||'';$('v-type').value=v.type||'';$('v-badges').checked=!!v.badges;$('v-controls').checked=!!v.controls;$('v-side').checked=!!v.side;fillSide();$('v-cols').value=v.cols||'';fillBadges();sheet('viewpanel')}
 $('viewcfg').onclick=openView;
 $('v-name').onchange=function(){var n=this.value.trim();if(!n)return;views[cur].name=n;save();tabs();draw()};
 $('v-icon').onchange=function(){var n=this.value.trim();if(n)views[cur].icon=n;else delete views[cur].icon;save();tabs()};
 $('v-badges').onchange=function(){if(this.checked)views[cur].badges=true;else delete views[cur].badges;save()};
+var SIDE_NAMES=[['clock','Zegar i data'],['greet','Powitanie'],['sum','Co jest włączone'],['weather','Pogoda'],['cal','Najbliższe wydarzenie']];
+function fillSide(){
+ var v=views[cur],box=$('v-sidelist');box.innerHTML='';
+ SIDE_NAMES.forEach(function(x){var l=el('label'),c=el('input');c.type='checkbox';c.checked=!v.sideShow||v.sideShow.indexOf(x[0])>=0;
+  c.onchange=function(){var set=(v.sideShow||SIDE_NAMES.map(function(y){return y[0]})).filter(function(y){return y!==x[0]});if(c.checked)set.push(x[0]);v.sideShow=set;save();draw()};
+  l.appendChild(c);l.appendChild(el('span','',x[1]));box.appendChild(l)})
+}
+$('v-side').onchange=function(){if(this.checked)views[cur].side=true;else{delete views[cur].side;arr(views[cur].items).forEach(function(i){delete i.side})}save();show(cur)};
 $('v-controls').onchange=function(){if(this.checked)views[cur].controls=true;else delete views[cur].controls;save();redraw()};
 function fillBadges(){
  var v=views[cur],box=$('v-badgelist');box.innerHTML='';
@@ -2748,7 +2790,7 @@ local function cleanItem(it)
     color = type(it.color) == "string" and it.color:match("^#%x%x%x%x%x%x$") and it.color or nil,
     alpha = num(it.alpha, 0, 100), scale = num(it.scale, 0.5, 4),
     shape = SHAPES[it.shape] and it.shape or nil,
-    hold = it.hold == true or nil, gf = it.gf == true or nil,
+    hold = it.hold == true or nil, gf = it.gf == true or nil, side = it.side == true or nil,
     vis = VIS[it.vis] and it.vis or nil, vval = num(it.vval, -1e9, 1e9), vpath = str(it.vpath, 200),
     min = num(it.min, -1e9, 1e9), max = num(it.max, -1e9, 1e9),
     hi = num(it.hi, -1e9, 1e9), lo = num(it.lo, -1e9, 1e9),
@@ -2783,7 +2825,13 @@ route("/dashboard/api/layout", "GET,POST", function(req)
         local c = #items < MAX_ITEMS and cleanItem(it)
         if c then items[#items + 1] = c end
       end
-      local badgeSet, badgePaths
+      local badgeSet, badgePaths, sideShow
+      if type(v.sideShow) == "table" then
+        sideShow = {}
+        for _, b in ipairs(v.sideShow) do
+          if #sideShow < 5 and SIDESHOW[b] then sideShow[#sideShow + 1] = b end
+        end
+      end
       if type(v.badgeSet) == "table" then
         badgeSet = {}
         for _, b in ipairs(v.badgeSet) do
@@ -2800,6 +2848,7 @@ route("/dashboard/api/layout", "GET,POST", function(req)
       views[#views + 1] = { id = id, cols = num(v.cols, 1, 6), badgeSet = badgeSet, badgePaths = badgePaths, name = str(v.name, 120) or ("Widok " .. id), icon = str(v.icon, 16),
                             type = v.type == "grid" and "grid" or nil, badges = v.badges == true or nil,
                             controls = v.controls == true or nil,
+                            side = v.side == true or nil, sideShow = sideShow,
                             items = items }
     end
   end
