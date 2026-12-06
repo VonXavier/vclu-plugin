@@ -88,6 +88,23 @@ Na starcie obiekt dostaje stan encji.
   zmień je na stronie wtyczek.
 - Home Assistant za HTTPS z własnym certyfikatem lub przez zewnętrzny adres wymaga, żeby vCLU ufało certyfikatowi.
 
+## Bez pętli i duplikatów (0.3.1)
+
+- **Encje nie wracają do Home Assistanta.** Wszystko, co vCLU wystawia, wysyła też przez MQTT do Home Assistanta.
+  Encja pobrana z Home Assistanta wracała więc jako kopia (`light.vclu_ha_…`). Moduł z kreatora wywołuje teraz
+  `homekitOnly()` dla każdej encji: zostaje HomeKit, aplikacja vCLU i dashboardy, a MQTT nie. Gdyby kopia była
+  potrzebna, włącz **Odsyłaj encje z powrotem do Home Assistanta (MQTT)** i zapisz kreator jeszcze raz.
+- **Stare kopie** z wcześniejszych wersji mogą zostać w Home Assistancie, bo ich opis discovery leży na brokerze MQTT
+  (wiadomości zachowane, retained). Usuń je w Home Assistancie albo wyślij pustą wiadomość retained na
+  `homeassistant/<domena>/vclu_ha_<id>/config`.
+- **Wykryj pomija obiekty vCLU.** Encje `*.vclu_*` to obiekty, które vCLU sam wysłał do Home Assistanta
+  (Grenton, Tuya i inne). Wciągnięcie ich z powrotem zamknęłoby pętlę, a przypisanie do tego samego obiektu Grenton
+  zrobiłoby krąg. Obiekty Grenton w Home Assistancie wystawia plugin [Grenton](../grenton-ha/README.md).
+- **Temperatura i wilgotność** z czujnika Home Assistanta są wystawiane jako `temperature` i `humidity`, nie jako
+  liczba: liczą się do temperatury pokoju, kafelków pokoi, Smart Panelu i HomeKit.
+- **Przypisanie do Grentona nie robi pętli:** zmiana idzie tylko przy innej wartości, a `bind()` nie kopiuje z powrotem
+  tego, co sam zapisał (także po zaokrągleniu jasności).
+
 ## Ręcznie, bez kreatora
 
 ```lua
@@ -147,3 +164,9 @@ Akcja `call` pozwala agentowi wywołać każdą usługę (także `lock.unlock`),
 **Kamery w aplikacji vCLU:** w kreatorze wybierz przy kamerze **Kamera (do aplikacji vCLU)**. Moduł zarejestruje ją jako
 `camera_nazwa` (id jest w kodzie modułu), a Home Assistant co jakiś czas zmienia token w adresie obrazu, więc wtyczka
 rejestruje kamerę ponownie przy każdej zmianie. Obraz idzie po sieci domowej, przez chmurę vCLU kamery są domyślnie ukryte.
+
+## Zmiany
+
+- 0.3.1: encje z Home Assistanta nie wracają do niego przez MQTT jako kopie (`homekitOnly()`, ustawienie
+  „Odsyłaj encje z powrotem…”); Wykryj pomija encje `*.vclu_*`; czujniki temperatury i wilgotności jako
+  `temperature`/`humidity`.
