@@ -1,0 +1,19 @@
+{
+  "id": "historia",
+  "name": "Historia",
+  "version": "0.1.0",
+  "description": "Wykresy z miesięcy i lat: wysyła pomiary urządzeń do InfluxDB, a Grafana je rysuje. Skrypt instalacyjny stawia bazę i Grafanę jedną komendą.",
+  "author": "VonXavier",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.13.0"
+  },
+  "permissions": {},
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md", "install.sh", "docker-compose.yml", "grafana/datasource.yaml", "grafana/dashboards.yaml", "grafana/vclu.json"],
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "tags": ["influxdb", "grafana", "history", "charts"],
+  "docs": [
+    { "title": "README", "file": "README.md" }
+  ]
+}

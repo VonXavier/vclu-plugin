@@ -15,10 +15,11 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | [BleBox](plugins/blebox/README.md) | Steruje urządzeniami switchBox, switchBoxD i gateBox po lokalnym HTTP, bez chmury. |
 | [Home Assistant](plugins/home-assistant/README.md) | Wciąga encje Home Assistanta do vCLU jednym kreatorem (światła, przełączniki, czujniki, rolety, termostaty, wentylatory, sceny) i opcjonalnie przypisuje je do obiektów Grenton. |
 | [IFTTT](plugins/ifttt/README.md) | Wysyła zdarzenia do IFTTT i przyjmuje z niego polecenia, bez otwierania portów. |
+| [Historia](plugins/historia/README.md) | Wykresy z miesięcy i lat: wysyła pomiary do InfluxDB, a Grafana je rysuje. Skrypt instalacyjny stawia bazę i Grafanę jedną komendą (jest też wariant z Dockerem). |
 | [InPost Paczki](plugins/inpost/README.md) | Znajduje numery paczek w Gmailu i daje Grentonowi sygnał: nowa, do odbioru, odebrana. |
 | [Shelly](plugins/shelly/README.md) | Łączy Shelly Gen2 i nowsze z Grentonem po HTTP lub MQTT: przekaźnik i pomiar mocy. |
 | [Tuya](plugins/tuya/README.md) | Urządzenia Tuya i Smart Life przez chmurę, z logowaniem kodem QR jak w Home Assistant: przełączniki, światła z jasnością i kolorem, czujniki, termostaty, wentylatory, rolety i sceny. |
-| [www dash](plugins/www-dash/README.md) | Twój panel domu w przeglądarce: automatyczny widok z pokoi, mozaika pomieszczeń ze zdjęciami, dom na planie ze strefami pokoi, karty, historia, zawartość z pluginów, tryb tabletu, eksport do InfluxDB i wykresy Grafany; za loginem i hasłem. |
+| [www dash](plugins/www-dash/README.md) | Twój panel domu w przeglądarce: automatyczny widok z pokoi, mozaika pomieszczeń ze zdjęciami, dom na planie ze strefami pokoi, karty, historia, zawartość z pluginów, tryb tabletu, przeciąganie palcem między widokami, wykresy z pluginu Historia; za loginem i hasłem. |
 | [Xiaomi](plugins/xiaomi/README.md) | Urządzenia Xiaomi Home z logowaniem kodem QR, przez chmurę lub lokalnie: odkurzacze, lampki, czujniki, oczyszczacze, klimatyzacja, rolety i sceny. |
 | [Lista zakupów](plugins/zakupy/README.md) | Kilka list zakupów (np. po sklepach) na dashboardzie, z obsługą głosową i przez agentów, z powiadomieniami o nowych pozycjach w aplikacji vclu. |
 

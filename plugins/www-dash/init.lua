@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Login i hasło zostają w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.11.0"
+local VERSION = "0.12.0"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -48,40 +48,14 @@ local function buildDashboard()
   d:build()
 end
 
--- InfluxDB i Grafana: adresy i token zostają w pluginie, moduł dostaje je na żądanie
-local influx, grafana = nil, nil
+-- Adres Grafany (karty wykresów); eksport pomiarów robi plugin Historia
+local grafana = nil
 
 local function origin(v)
   v = tostring(v or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("/+$", "")
   if v == "" then return nil end
   if not v:match("^https?://") then v = "http://" .. v end
   if #v <= 120 and (v:match("^https?://[%w%.%-]+$") or v:match("^https?://[%w%.%-]+:%d+$")) then return v end
-end
-
-local function urlenc(s)
-  return (tostring(s):gsub("[^%w%-_%.~]", function(c) return string.format("%%%02X", c:byte()) end))
-end
-
-local function readInflux(cfg)
-  influx, grafana = nil, origin(cfg and cfg.grafana)
-  local base = origin(cfg and cfg.influxHost)
-  if not base then return end
-  local token = plugin:secret("influxToken")
-  local org, bucket = tostring(cfg.influxOrg or ""), tostring(cfg.influxBucket or "")
-  if type(token) ~= "string" or token == "" or org == "" or bucket == "" then
-    plugin:log("warn", "InfluxDB: uzupełnij organizację, bucket i token")
-    return
-  end
-  local every = math.floor(tonumber(cfg.influxEvery) or 60)
-  if every < 30 then every = 30 elseif every > 3600 then every = 3600 end
-  influx = { url = base .. "/api/v2/write?org=" .. urlenc(org) .. "&bucket=" .. urlenc(bucket),
-             token = token, every = every, scope = cfg.influxScope == "dashboard" and "dashboard" or "all" }
-end
-
---- Dane do wysyłania pomiarów (url, token, every, scope) albo nil, gdy InfluxDB nie jest ustawiony
-function plugin:influxConfig()
-  if not influx then return nil end
-  return { url = influx.url, token = influx.token, every = influx.every, scope = influx.scope }
 end
 
 --- Adres Grafany (http://IP:3000) albo nil
@@ -98,7 +72,7 @@ end
 plugin:onInit(function(cfg)
   username = tostring((cfg and cfg.username) or "dom")
   address = host(cfg and cfg.address)
-  readInflux(cfg)
+  grafana = origin(cfg and cfg.grafana)
   port = math.floor(tonumber(cfg and cfg.port) or 8081)
   if port < 1024 or port > 65535 then port = 8081 end
   local ok, err = pcall(buildDashboard)
@@ -616,6 +590,7 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <div id="d-state"></div><div id="d-when"></div><div id="d-ctl"></div>
 <div class="seg" id="d-range"><button data-h="1">1 h</button><button data-h="6">6 h</button><button data-h="24" class="active">24 h</button><button data-h="0">wszystko</button></div>
 <div id="d-after" class="btns"></div>
+<div id="d-hist" class="btns"></div>
 <div id="d-sum"></div><div id="d-chart"></div><div id="d-log" class="rows"></div><div id="d-days" class="rows"></div>
 <div class="foot"><button class="close primary">Zamknij</button></div>
 </div>
@@ -628,7 +603,7 @@ var CARDS={heading:['Nagłówek sekcji','Duży napis na całą szerokość, np. 
  clock:['Zegar i data',''],weather:['Pogoda','Wymaga pluginu pogody (@vclu/weather)'],calendar:['Kalendarz','Najbliższe wydarzenia z kalendarzy vCLU'],shopping:['Lista zakupów','Wymaga pluginu Lista zakupów'],vclu:['Dashboard vCLU lub pluginu','Cała strona dashboardu w karcie'],
  multi:['Wykres kilku czujników','Do 4 urządzeń na jednym wykresie'],frequent:['Najczęściej używane','Układa się samo na tym urządzeniu'],log:['Dziennik zmian','Co i kiedy się zmieniło (około doby)'],
  scene:['Scena','Ustawia kilka urządzeń jednym dotknięciem'],
- alloff:['Zgaś światła','Jeden przycisk gasi światła w tym widoku'],link:['Przycisk do widoku','Przechodzi do innego widoku'],text:['Notatka','Dowolny tekst'],image:['Obraz / kamera','Obrazek z adresu http'],web:['Strona WWW','Strona z adresu http w ramce'],grafana:['Wykres Grafany','Panel z Grafany (link z Share)'],influx:['Status InfluxDB','Ile pomiarów poszło do bazy']};
+ alloff:['Zgaś światła','Jeden przycisk gasi światła w tym widoku'],link:['Przycisk do widoku','Przechodzi do innego widoku'],text:['Notatka','Dowolny tekst'],image:['Obraz / kamera','Obrazek z adresu http'],web:['Strona WWW','Strona z adresu http w ramce'],grafana:['Wykres Grafany','Panel z Grafany (link z Share)'],influx:['Status Historii','Ile pomiarów poszło do bazy (plugin Historia)']};
 var ICONS={light:'💡',dimmer:'💡',switch:'⏻',fan:'🌀',lock:'🔒',garage_door:'🚗',temperature:'🌡',climate:'🌡',humidity:'💧',cover:'▤',scene:'▶',button:'🔘',motion:'🚶',occupancy:'🚶',power:'⚡',energy:'⚡',voltage:'⚡',current:'⚡',illuminance:'☀',number:'🔢',text:'📝',sensor:'📟',binary_sensor:'📟',link:'➜',alloff:'🌙',room:'🏠',list:'📋',calendar:'📅',shopping:'🛒',weather:'⛅',multi:'📈',frequent:'⭐',log:'📜',scene:'🎬',grafana:'📊',influx:'🗄'};
 var TYPES={light:'światło',dimmer:'ściemniacz',switch:'przełącznik',fan:'wentylator',lock:'zamek',garage_door:'brama',temperature:'temperatura',climate:'termostat',humidity:'wilgotność',cover:'roleta',scene:'scena',button:'przycisk',motion:'ruch',occupancy:'obecność',power:'moc',energy:'energia',voltage:'napięcie',current:'prąd',illuminance:'jasność',number:'liczba',text:'tekst',sensor:'czujnik',binary_sensor:'czujnik'};
 function pref(k,d){try{var v=localStorage.getItem('wwwdash_'+k);return v===null?d:v}catch(e){return d}}
@@ -929,8 +904,8 @@ function buildCard(it,p,hold){
   else{var gf=el('iframe');gf.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');gf.referrerPolicy='no-referrer';gf.src=gs;p.appendChild(gf)}
  }
  else if(k==='influx'){
-  p.appendChild(el('span','name',it.label||'InfluxDB'));
-  p.appendChild(el('b','',!influxSt?'wyłączony':influxSt.lastError?'błąd':influxSt.sent+' pomiarów'));
+  p.appendChild(el('span','name',it.label||'Historia'));
+  p.appendChild(el('b','',!influxSt?(histOn?'czeka na dane':'brak pluginu'):influxSt.lastError?'błąd':influxSt.sent+' pomiarów'));
   if(influxSt&&influxSt.lastError)p.appendChild(el('i','',String(influxSt.lastError).slice(0,60)));
   else if(influxSt&&influxSt.lastFlush)p.appendChild(el('i','','ostatnio '+new Date(influxSt.lastFlush*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})))
  }
@@ -1274,6 +1249,7 @@ var detailSig='';
 function drawDetails(force){
  var o=detail&&objs[detail];if(!o||busy)return;
  drawAfter(o);
+ drawHist(o);
  var sig=JSON.stringify(o);if(!force&&sig===detailSig){$('d-when').textContent=ago(o.changed);return}
  detailSig=sig;
  $('d-name').textContent=(ICONS[o.type]||'')+' '+nice(o)+(o.area?' · '+o.area:'');
@@ -1298,6 +1274,13 @@ function onFor(q,min,pin){
  if(guard[q]==='pin'&&!pin){askPin('PIN',function(p){onFor(q,min,p)});return}
  if(guard[q]==='confirm'&&!confirm('Włączyć na '+min+' min?'))return;
  api('set',JSON.stringify({path:q,on:true,pin:pin})).then(function(){after(q,min,pin)}).catch(function(e){msg(e.message)})
+}
+function drawHist(o){
+ var box=$('d-hist');box.innerHTML='';
+ if(!histOn||!grafanaBase||typeof o.value!=='number'||['scene','button','text'].indexOf(o.type)>=0)return;
+ var a=el('button','','📊 Historia (Grafana)');
+ a.onclick=function(){window.open(grafanaBase+'/d/vclu-historia/vclu?orgId=1&viewPanel=1&var-path='+encodeURIComponent(o.path),'_blank','noopener')};
+ box.appendChild(a)
 }
 function drawAfter(o){
  var box=$('d-after');box.innerHTML='';
@@ -1506,7 +1489,7 @@ function fillSearch(){
 $('searchbtn').onclick=function(){if(editing)return;$('q').value='';sheet('search');fillSearch()};
 $('q').oninput=fillSearch;
 // ---- Grafana ----
-var influxSt=null,grafanaBase='';
+var influxSt=null,grafanaBase='',histOn=false;
 // Link z Share (…/d/UID/nazwa?viewPanel=2) zamieniamy na wersję do osadzenia (…/d-solo/…?panelId=2)
 function grafanaSrc(it){
  var u;try{u=new URL(it.url)}catch(e){return ''}
@@ -1694,7 +1677,7 @@ function load(){
 }
 function refresh(){
  return api('state').then(function(r){
-  guard=r.guard||{};timers=r.timers||{};scenes=arr(r.scenes);plans=arr(r.plans);influxSt=r.influx||null;grafanaBase=r.grafana||'';locked=!!r.lock;objs={};(Array.isArray(r.objects)?r.objects:[]).forEach(function(o){objs[o.path]=o});version=r.module;serverNow=r.now;draw();drawDetails();alerts();
+  guard=r.guard||{};timers=r.timers||{};scenes=arr(r.scenes);plans=arr(r.plans);influxSt=r.influx||null;grafanaBase=r.grafana||'';histOn=!!r.historia;locked=!!r.lock;objs={};(Array.isArray(r.objects)?r.objects:[]).forEach(function(o){objs[o.path]=o});version=r.module;serverNow=r.now;draw();drawDetails();alerts();
   if($('search').style.display==='block'&&!busy)fillSearch();
   var w=$('stale');w.hidden=!r.stale;
   if(r.stale)w.textContent='Plugin ma wersję '+r.stale+', a ta strona '+r.module+'. W vCLU: Plugins → www dash → Konfiguruj → Dalej → „Zapisz do modułu i przeładuj”.'
@@ -1811,7 +1794,7 @@ $('screencfg').onclick=function(){
   c.onchange=function(){var set=hiddenViews().filter(function(i){return i!==v.id});if(!c.checked)set.push(v.id);
    if(views.every(function(x){return set.indexOf(x.id)>=0})){c.checked=true;msg('Jeden widok musi zostać');return}setPref('hidden',JSON.stringify(set))};
   l.appendChild(c);l.appendChild(el('span','',v.name));hide.appendChild(l)});
- $('s-influx').textContent=influxSt?'InfluxDB: wysłano '+influxSt.sent+', błędów '+influxSt.failed+(influxSt.lastError?' ('+influxSt.lastError+')':''):'InfluxDB: wyłączony (ustaw w ⚙ pluginu)';
+ $('s-influx').textContent=influxSt?'Historia: wysłano '+influxSt.sent+', błędów '+influxSt.failed+(influxSt.lastError?' ('+influxSt.lastError+')':''):histOn?'Historia: czeka na dane (sprawdź ustawienia pluginu)':'Historia: nie zainstalowana (wykresy na lata)';
  $('s-version').textContent='www dash, wersja strony: '+version;sheet('screenpanel')
 };
 $('s-theme').onchange=function(){theme=this.value;applyTheme();save();redraw()};
@@ -1926,72 +1909,23 @@ HTTPServer:start(PORT)   -- jeśli serwer już działa, zostaje
 
 route("/dashboard/www", "GET", function() return reply(200, "text/html; charset=utf-8", PAGE) end)
 
--- Eksport pomiarów do InfluxDB przez plugin "InfluxDB Metrics"; token zostaje w pluginie www dash
-local exporter = { configured = false }
-local EXPORT_MAX = 300
-
-local function ownPlugin() return Plugin.getPlugin("@vonxavier/www-dash") end
+-- Historia (plugin @vonxavier/historia): stan wysyłki do InfluxDB i adres Grafany
+local function historia() return Plugin.getPlugin("@vonxavier/historia") end
 
 local function exportStatus()
-  if not exporter.configured then return nil end
-  local s = exporter.collector and exporter.collector:stats() or {}
-  return { sent = s.sent or 0, failed = s.failed or 0, buffered = s.buffered or 0,
-           lastFlush = s.lastFlush, lastError = exporter.error or s.lastError }
+  local h = historia()
+  if not h or type(h.getStatus) ~= "function" then return nil end
+  local ok, s = pcall(h.getStatus, h)
+  return ok and s or nil
 end
 
 local function grafanaBase()
-  local p = ownPlugin()
-  if not p or type(p.grafanaUrl) ~= "function" then return nil end
-  local ok, url = pcall(p.grafanaUrl, p)
-  return ok and url or nil
-end
-
-local function exportNow(scope)
-  local wanted
-  if scope == "dashboard" then
-    wanted = {}
-    for _, v in ipairs(layout.views or {}) do
-      for _, it in ipairs(v.items or {}) do
-        if it.path then wanted[it.path] = true end
-        for _, q in ipairs(it.paths or {}) do wanted[q] = true end
-      end
+  for _, p in ipairs({ Plugin.getPlugin("@vonxavier/www-dash"), historia() }) do
+    if p and type(p.grafanaUrl) == "function" then
+      local ok, url = pcall(p.grafanaUrl, p)
+      if ok and url then return url end
     end
   end
-  local n = 0
-  for path, h in pairs(ExposedObjects:list()) do
-    if n >= EXPORT_MAX then break end
-    if not wanted or wanted[path] then
-      local ok, d = pcall(describe, path, h)
-      if ok and d and type(d.value) == "number" and not RUNNABLE[d.type] then
-        local fields = { value = d.value }
-        if type(d.level) == "number" then fields.level = d.level end
-        exporter.collector:fields("vclu", fields, { path = path, type = d.type, name = d.name, area = d.area })
-        n = n + 1
-      end
-    end
-  end
-end
-
-local function startExport()
-  local p = ownPlugin()
-  if not p or type(p.influxConfig) ~= "function" then return end
-  local ok, cfg = pcall(p.influxConfig, p)
-  if not ok or not cfg then return end
-  exporter.configured = true
-  local metrics = Plugin.getPlugin("@vclu/influx-metrics")
-  if not metrics then
-    exporter.error = "zainstaluj plugin InfluxDB Metrics"
-    return
-  end
-  if metrics:get("www-dash") then metrics:remove("www-dash") end
-  exporter.collector = metrics:create({ url = cfg.url, token = cfg.token, interval = cfg.every, batchSize = 500,
-    maxBuffer = 5000, tags = { host = "vclu", source = "www-dash" } }, "www-dash")
-  if not exporter.collector then
-    exporter.error = "plugin InfluxDB Metrics nie wystartował"
-    return
-  end
-  setInterval(function() pcall(exportNow, cfg.scope) end, cfg.every * 1000)
-  setTimeout(function() pcall(exportNow, cfg.scope) end, 15000)
 end
 
 route("/dashboard/api/state", "GET", function()
@@ -2004,7 +1938,7 @@ route("/dashboard/api/state", "GET", function()
   local p = Plugin.getPlugin("@vonxavier/www-dash")
   local latest = p and p:getVersion()
   return json({ objects = list, module = VERSION, now = os.time(), stale = latest ~= VERSION and latest or nil,
-                influx = exportStatus(), grafana = grafanaBase(),
+                influx = exportStatus(), grafana = grafanaBase(), historia = historia() ~= nil or nil,
                 guard = layout.guard or {}, timers = layout.timers or {},
                 scenes = layout.scenes or {}, plans = layout.plans or {}, lock = layout.lock or nil })
 end)
@@ -2718,11 +2652,6 @@ local own = Plugin.getPlugin("@vonxavier/www-dash")
 if own then
   local ok, err = pcall(function() own:setAddress(__vclu_ip) end)
   if not ok then Logger:getShared():warn("[WWW] adres dla listy Dashboardów: " .. tostring(err)) end
-end
-
-do
-  local ok, err = pcall(startExport)
-  if not ok then Logger:getShared():warn("[WWW] eksport do InfluxDB: " .. tostring(err)) end
 end
 
 Logger:getShared():info("[WWW] Dashboard " .. VERSION .. ": port " .. PORT .. " /dashboard/www")

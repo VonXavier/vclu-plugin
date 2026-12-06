@@ -1,0 +1,14 @@
+apiVersion: 1
+datasources:
+  - name: vclu
+    uid: vclu-influx
+    type: influxdb
+    access: proxy
+    url: $__env{INFLUX_URL}
+    isDefault: true
+    jsonData:
+      version: Flux
+      organization: $__env{INFLUX_ORG}
+      defaultBucket: $__env{INFLUX_BUCKET}
+    secureJsonData:
+      token: $__env{INFLUX_TOKEN}

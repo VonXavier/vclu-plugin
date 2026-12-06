@@ -37,6 +37,16 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "historia",
+      "name": "Historia",
+      "version": "0.1.0",
+      "description": "Wykresy z miesięcy i lat: wysyła pomiary do InfluxDB, a Grafana je rysuje; skrypt instalacyjny stawia bazę i Grafanę jedną komendą",
+      "author": "VonXavier",
+      "path": "plugins/historia",
+      "tags": ["influxdb", "grafana", "history", "charts"],
+      "requires": { "vclu": ">=1.13.0" }
+    },
+    {
       "id": "home-assistant",
       "name": "Home Assistant",
       "version": "0.1.0",
@@ -89,8 +99,8 @@
     {
       "id": "www-dash",
       "name": "www dash",
-      "version": "0.11.0",
-      "description": "Twój panel domu w przeglądarce: automatyczny widok z pokoi, mozaika pomieszczeń ze zdjęciami, dom na planie ze strefami pokoi, karty, historia, zawartość z pluginów, tryb tabletu, eksport do InfluxDB i wykresy Grafany; za loginem i hasłem",
+      "version": "0.12.0",
+      "description": "Twój panel domu w przeglądarce: automatyczny widok z pokoi, mozaika pomieszczeń ze zdjęciami, dom na planie ze strefami pokoi, karty, historia, zawartość z pluginów, tryb tabletu, przeciąganie palcem między widokami, wykresy z pluginu Historia; za loginem i hasłem",
       "author": "VonXavier",
       "path": "plugins/www-dash",
       "tags": ["dashboard", "www", "tablet"],
