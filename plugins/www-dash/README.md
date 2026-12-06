@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.15.0
+# www dash (@vonxavier/www-dash) 0.16.0
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -179,6 +179,7 @@ Gdy zdjęcie planu nie mieści się na ekranie, zmniejsz **Ekran → Rozmiar kar
 | Pokój | temperatura i wilgotność pokoju, przyciski **Zapal** i **Zgaś**; może być kafelkiem ze zdjęciem albo strefą na planie (niżej) |
 | Zegar i data | zegar |
 | Zgaś światła | gasi światła, które są w tym widoku |
+| Zgaś wybrane | lista świateł pogrupowana w pokoje: zaznaczasz cały pokój lub pojedyncze światła, obok przycisk **Zgaś wybrane (liczba)**. „Zaznacz włączone” zaznacza świecące, „Wyczyść” odznacza. W **⚙** karty możesz ograniczyć listę do wybranych świateł |
 | Przycisk do widoku | przejście do innej zakładki |
 | Notatka | własny tekst |
 | Obraz / kamera, Strona WWW | z podanego adresu `http://...` |
@@ -396,6 +397,7 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
+- 0.16.0: nowa karta „Zgaś wybrane”: wybierasz pokoje i/lub pojedyncze światła z listy i gasisz je jednym przyciskiem.
 - 0.15.0: w ustawieniach pluginu wybór zabezpieczenia strony: bez hasła (domyślnie), login i hasło albo samo hasło/PIN. Po 20 błędnych próbach w minucie strona zamyka się na minutę. Instalacje sprzed 0.15.0 z ustawionym hasłem zostają przy loginie i haśle, dopóki nie zapiszesz ustawień od nowa (w ⚙ wybór pokaże się wtedy domyślnie jako „Bez hasła”, więc przy zapisie wybierz właściwy).
 - 0.14.1: opcje automatyczne (karta na pomieszczenie, osobne kafelki, mozaika, dom na planie) przeniesione z ustawień widoku do osobnej pozycji w menu ☰: „✨ Widoki automatyczne”.
 - 0.14.0: nowe menu: pionowa lista pod ☰ (tylko edycja i ustawienia), widoki zawsze na wierzchu; ustawienia panelu, edycja widoku, sceny i harmonogram w osobnych oknach; osobna strona Historia; wykresy z Grafany w szczegółach jako opcja panelu (zniknęły dwa przyciski z okna szczegółów).

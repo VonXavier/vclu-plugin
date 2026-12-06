@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Zabezpieczenie (brak, login i hasło albo samo hasło/PIN) zostaje w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.15.0"
+local VERSION = "0.16.0"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -179,7 +179,7 @@ local SENSITIVE = { "BRAMA", "GARA", "ALARM", "ZAMEK", "DRZWI", "FURT", "GATE", 
 local KINDS = { gauge = true, graph = true, slider = true, steps = true, colors = true, dial = true, energy = true }
 local GUARDS = { confirm = true, pin = true }
 -- karty, które nie potrzebują obiektu
-local CARDS = { clock = true, text = true, heading = true, link = true, web = true, image = true, alloff = true,
+local CARDS = { clock = true, text = true, heading = true, link = true, web = true, image = true, alloff = true, offsel = true,
                 list = true, room = true, weather = true, calendar = true, shopping = true, vclu = true, multi = true,
                 frequent = true, log = true, scene = true, grafana = true, influx = true }
 local RANGES = { ["1h"] = true, ["6h"] = true, ["24h"] = true, ["7d"] = true, ["30d"] = true, ["1y"] = true }
@@ -385,8 +385,14 @@ body.menu #burger{font-size:0}body.menu #burger::before{content:'✕';font-size:
 .pin.icon .name,.pin.icon i{display:none}
 .pin.heading{background:none;border-color:transparent;font-size:calc(17px * var(--s,1));font-weight:700}
 .grid .pin.heading{grid-column:1/-1;min-height:0;align-items:flex-start;text-align:left;padding:.5em .2em 0}
-.pin.list,.pin.shopping,.pin.calendar,.pin.weather{max-width:22em;min-width:14em;cursor:default}
-.grid .pin.list,.grid .pin.shopping,.grid .pin.calendar,.grid .pin.weather{max-width:none;min-width:0;grid-column:span 2;justify-content:flex-start}
+.pin.offsel .offlist{max-height:16em;overflow:auto;text-align:left;width:100%;margin:6px 0}
+.pin.offsel .offroom{font-weight:700;margin-top:6px}
+.pin.offsel label{display:flex;gap:8px;align-items:center;padding:3px 0;font-weight:400}
+.pin.offsel .offroom{font-weight:700}
+.pin.offsel input[type=checkbox]{width:20px;height:20px}
+.pin.offsel .offbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between;width:100%}
+.pin.list,.pin.offsel,.pin.shopping,.pin.calendar,.pin.weather{max-width:22em;min-width:14em;cursor:default}
+.grid .pin.list,.grid .pin.offsel,.grid .pin.shopping,.grid .pin.calendar,.grid .pin.weather{max-width:none;min-width:0;grid-column:span 2;justify-content:flex-start}
 .rows{align-self:stretch;text-align:left;margin-top:.3em}
 .row{display:flex;gap:.5em;justify-content:space-between;align-items:center;padding:.45em .2em;border-top:1px solid #8885;cursor:pointer}
 .row b{white-space:nowrap}.row.on b{color:#ffb000}
@@ -684,7 +690,7 @@ var CARDS={heading:['Nagłówek sekcji','Duży napis na całą szerokość, np. 
  clock:['Zegar i data',''],weather:['Pogoda','Wymaga pluginu pogody (@vclu/weather)'],calendar:['Kalendarz','Najbliższe wydarzenia z kalendarzy vCLU'],shopping:['Lista zakupów','Wymaga pluginu Lista zakupów'],vclu:['Dashboard vCLU lub pluginu','Cała strona dashboardu w karcie'],
  multi:['Wykres kilku czujników','Do 4 urządzeń na jednym wykresie'],frequent:['Najczęściej używane','Układa się samo na tym urządzeniu'],log:['Dziennik zmian','Co i kiedy się zmieniło (około doby)'],
  scene:['Scena','Ustawia kilka urządzeń jednym dotknięciem'],
- alloff:['Zgaś światła','Jeden przycisk gasi światła w tym widoku'],link:['Przycisk do widoku','Przechodzi do innego widoku'],text:['Notatka','Dowolny tekst'],image:['Obraz / kamera','Obrazek z adresu http'],web:['Strona WWW','Strona z adresu http w ramce'],grafana:['Wykres Grafany','Panel z Grafany (link z Share)'],influx:['Status Historii','Ile pomiarów poszło do bazy (plugin Historia)']};
+ alloff:['Zgaś światła','Jeden przycisk gasi światła w tym widoku'],offsel:['Zgaś wybrane','Lista świateł i pokoi do zaznaczenia, obok przycisk „Zgaś wybrane”'],link:['Przycisk do widoku','Przechodzi do innego widoku'],text:['Notatka','Dowolny tekst'],image:['Obraz / kamera','Obrazek z adresu http'],web:['Strona WWW','Strona z adresu http w ramce'],grafana:['Wykres Grafany','Panel z Grafany (link z Share)'],influx:['Status Historii','Ile pomiarów poszło do bazy (plugin Historia)']};
 var ICONS={light:'💡',dimmer:'💡',switch:'⏻',fan:'🌀',lock:'🔒',garage_door:'🚗',temperature:'🌡',climate:'🌡',humidity:'💧',cover:'▤',scene:'▶',button:'🔘',motion:'🚶',occupancy:'🚶',power:'⚡',energy:'⚡',voltage:'⚡',current:'⚡',illuminance:'☀',number:'🔢',text:'📝',sensor:'📟',binary_sensor:'📟',link:'➜',alloff:'🌙',room:'🏠',list:'📋',calendar:'📅',shopping:'🛒',weather:'⛅',multi:'📈',frequent:'⭐',log:'📜',scene:'🎬',grafana:'📊',influx:'🗄'};
 var TYPES={light:'światło',dimmer:'ściemniacz',switch:'przełącznik',fan:'wentylator',lock:'zamek',garage_door:'brama',temperature:'temperatura',climate:'termostat',humidity:'wilgotność',cover:'roleta',scene:'scena',button:'przycisk',motion:'ruch',occupancy:'obecność',power:'moc',energy:'energia',voltage:'napięcie',current:'prąd',illuminance:'jasność',number:'liczba',text:'tekst',sensor:'czujnik',binary_sensor:'czujnik'};
 function pref(k,d){try{var v=localStorage.getItem('wwwdash_'+k);return v===null?d:v}catch(e){return d}}
@@ -946,6 +952,40 @@ function swatches(o){
 }
 function lightsIn(list){return list.filter(function(o){return o&&isLight(o)&&o.control&&!o.hold&&!guard[o.path]})}
 function lightsHere(){return lightsIn(items.map(function(i){return objs[i.path]})).filter(isOn)}
+var offSel={};
+// karta „Zgaś wybrane”: zaznaczasz pokoje i/lub poszczególne światła, jeden przycisk gasi zaznaczone
+function offselCard(it,p,hold){
+ var pool=it.paths&&it.paths.length?it.paths.map(function(q){return objs[q]}):all(),lights=lightsIn(pool);
+ var groups={},order=[];
+ lights.forEach(function(o){var a=o.area||'';if(!groups[a]){groups[a]=[];order.push(a)}groups[a].push(o)});
+ order.sort(function(a,b){return !a-!b||a.localeCompare(b,'pl')});
+ p.appendChild(el('span','name',it.label||'Zgaś wybrane'));
+ var bar=el('div','offbar'),btn=el('button','primary','Zgaś wybrane (0)'),
+  on=el('button','','Zaznacz włączone'),none=el('button','','Wyczyść');
+ var boxes=[],rooms=[];
+ function chosen(){return lights.filter(function(o){return offSel[o.path]})}
+ function upd(){
+  var n=chosen().length;btn.textContent='Zgaś wybrane ('+n+')';btn.disabled=!n;
+  boxes.forEach(function(b){b.c.checked=!!offSel[b.path]});
+  rooms.forEach(function(r){r.c.checked=r.list.every(function(o){return offSel[o.path]})})
+ }
+ press(btn,hold,function(){var l=chosen();if(!l.length)return;l.forEach(function(o){send({path:o.path,on:false});delete offSel[o.path]});msg('Gaszę: '+l.length);upd()});
+ on.onclick=function(e){e.stopPropagation();lights.forEach(function(o){if(isOn(o))offSel[o.path]=true});upd()};
+ none.onclick=function(e){e.stopPropagation();lights.forEach(function(o){delete offSel[o.path]});upd()};
+ bar.appendChild(btn);bar.appendChild(on);bar.appendChild(none);p.appendChild(bar);
+ var box=el('div','offlist');
+ if(!lights.length)box.appendChild(el('small','','Brak świateł do wyboru'));
+ order.forEach(function(a){
+  var list=groups[a],rl=el('label','offroom'),rc=el('input');rc.type='checkbox';
+  rc.onchange=function(){list.forEach(function(o){if(rc.checked)offSel[o.path]=true;else delete offSel[o.path]});upd()};
+  rl.appendChild(rc);rl.appendChild(el('span','',(a||'Pozostałe')+' ('+list.filter(isOn).length+'/'+list.length+' wł.)'));box.appendChild(rl);rooms.push({c:rc,list:list});
+  list.forEach(function(o){
+   var l=el('label'),c=el('input');c.type='checkbox';c.onchange=function(){if(c.checked)offSel[o.path]=true;else delete offSel[o.path];upd()};
+   l.appendChild(c);l.appendChild(el('span','',nice(o)+(isOn(o)?' 💡':'')));box.appendChild(l);boxes.push({c:c,path:o.path})
+  })
+ });
+ p.appendChild(box);upd()
+}
 function areaObjects(a){return all().filter(function(o){return o.area===a})}
 // dashboard z panelu vCLU: ten sam adres, inny port
 function dashUrl(it){return location.protocol+'//'+location.hostname+':'+(it.port||8080)+'/d/'+encodeURIComponent(it.dash)}
@@ -976,6 +1016,7 @@ function buildCard(it,p,hold){
   if(!editing)press(p,hold,function(){var n=views.indexOf(to);if(n>=0)show(n)})}
  else if(k==='alloff'){p.appendChild(el('span','name',it.label||'Zgaś światła'));var on=lightsHere().length;p.appendChild(el('i','',on?on+' wł.':'wszystko zgaszone'));
   if(!editing)press(p,hold,function(){lightsHere().forEach(function(l){send({path:l.path,on:false})})})}
+ else if(k==='offsel'){offselCard(it,p,hold)}
  else if(k==='scene'){var sc=sceneById(it.scene);p.appendChild(el('span','name',it.label||(sc?sc.name:'Wybierz scenę (⚙)')));
   if(sc)p.appendChild(el('i','',sc.items.length+' urządz.'));if(sc&&!editing)press(p,hold,function(){runScene(sc)})}
  else if(k==='grafana'){
@@ -1209,6 +1250,7 @@ function signature(it){
  if(k==='energy')dep.push((stats[it.path]||{}).at);
  if(k==='graph'&&!it.gf)dep.push((hist[it.path]||{}).at);
  if(k==='alloff')dep.push(lightsHere().length);
+ if(k==='offsel')dep.push(lightsIn(all()).map(function(o){return o.path+isOn(o)}).join());
  if(k==='scene')dep.push(sceneById(it.scene));
  if(k==='influx')dep.push(influxSt);
  if(k==='link')dep.push(views.map(function(v){return v.id+v.name}));
@@ -1434,14 +1476,14 @@ function openPanel(it){
  options($('p-vpath'),[['','to urządzenie']].concat(all().map(function(x){return[x.path,(x.area?x.area+' · ':'')+nice(x)]})),it.vpath||'');
  options($('p-moveto'),[['','— zostaw tutaj —']].concat(views.filter(function(v){return v!==views[cur]}).map(function(v){return[v.id,v.name]})),'');
  var box=$('p-paths');box.innerHTML='';
- if(k==='list'||k==='multi')all().filter(function(x){return k==='list'||typeof x.value==='number'}).forEach(function(x){
+ if(k==='list'||k==='multi'||k==='offsel')all().filter(function(x){return k==='offsel'?lightsIn([x]).length>0:k==='list'||typeof x.value==='number'}).forEach(function(x){
   var l=el('label'),c=el('input');c.type='checkbox';c.checked=(it.paths||[]).indexOf(x.path)>=0;c.dataset.path=x.path;
-  c.onchange=function(){var set=(it.paths||[]).filter(function(q){return q!==x.path});if(c.checked)set.push(x.path);if(set.length)it.paths=set.slice(0,k==='multi'?4:30);else delete it.paths;if(k==='multi'&&set.length>4){c.checked=false;msg('Najwyżej 4 na wykresie')}loadHistory();draw();save()};
+  c.onchange=function(){var set=(it.paths||[]).filter(function(q){return q!==x.path});if(c.checked)set.push(x.path);if(set.length)it.paths=set.slice(0,k==='multi'?4:k==='offsel'?100:30);else delete it.paths;if(k==='multi'&&set.length>4){c.checked=false;msg('Najwyżej 4 na wykresie')}loadHistory();draw();save()};
   l.appendChild(c);l.appendChild(el('span','',(x.area?x.area+' · ':'')+nice(x)));box.appendChild(l)
  });
  var numeric=!!o&&typeof o.value==='number'&&!switchy(o)&&!binary(o)&&o.type!=='cover';
- var show={all:true,pic:k==='room'&&!!it.tile,text:k==='text',url:k==='web'||k==='image'||k==='grafana',grange:k==='grafana'||(!!it.gf&&!!o&&gfOk(o)),gf:!!o&&gfOk(o),link:k==='link',room:k==='room',shop:k==='shopping',vclu:k==='vclu',list:k==='list'||k==='multi',grid:isGrid(),aval:it.alert==='above'||it.alert==='below',
-  obj:!!it.path,range:k==='gauge',num:numeric,scene:k==='scene',act:k==='scene'||k==='link'||k==='alloff'||k==='room'||!!(o&&o.control),
+ var show={all:true,pic:k==='room'&&!!it.tile,text:k==='text',url:k==='web'||k==='image'||k==='grafana',grange:k==='grafana'||(!!it.gf&&!!o&&gfOk(o)),gf:!!o&&gfOk(o),link:k==='link',room:k==='room',shop:k==='shopping',vclu:k==='vclu',list:k==='list'||k==='multi'||k==='offsel',grid:isGrid(),aval:it.alert==='above'||it.alert==='below',
+  obj:!!it.path,range:k==='gauge',num:numeric,scene:k==='scene',act:k==='scene'||k==='link'||k==='alloff'||k==='offsel'||k==='room'||!!(o&&o.control),
   vis:!!it.vis,vval:it.vis==='above'||it.vis==='below',guard:!!(it.path&&o&&o.control)};
  $('panel').querySelectorAll('[data-f]').forEach(function(e){e.style.display=show[e.dataset.f]?'':'none'});
  options($('p-insert'),[['','— wybierz urządzenie —']].concat(all().map(function(x){return[x.path,(x.area?x.area+' · ':'')+nice(x)]})),'');
@@ -2626,7 +2668,7 @@ local function cleanItem(it)
   if type(it.paths) == "table" then
     paths = {}
     for _, p in ipairs(it.paths) do
-      if #paths < 30 and str(p, 200) then paths[#paths + 1] = p end
+      if #paths < 100 and str(p, 200) then paths[#paths + 1] = p end
     end
     if #paths == 0 then paths = nil end
   end
