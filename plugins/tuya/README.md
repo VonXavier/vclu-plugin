@@ -22,6 +22,8 @@ vCLU do internetu.
 | Nawilżacze | przełącznik, liczba z wilgotnością zadaną i tekst z trybem |
 | Rolety, zasłony, żaluzje (kod `control`, z pozycją `percent_control`) | roleta: otwórz, zamknij, stop i pozycja 0-100% (0 zamknięta, 100 otwarta) |
 | Czujniki temperatury i wilgotności, bateria, pomiar mocy, napięcia, prądu i energii | liczba tylko do odczytu |
+| Ustawienia włącz/wyłącz: blokada dziecięca, blokada, wyciszenie, jonizator, UV, sterylizacja, podświetlenie, alarm, dźwięk przycisków, tryb nocny | przełącznik |
+| Liczniki energii pobranej i oddanej (liczniki z sieci), alarm SOS | liczba tylko do odczytu, czujnik tak/nie |
 | Czujniki jakości powietrza (PM2.5, PM10, CO2, CO, lotne związki organiczne, formaldehyd) i natężenia światła | liczba tylko do odczytu |
 | Stan połączenia urządzenia z chmurą Tuya | czujnik tak/nie, domyślnie nie wystawiany (wybierz w kreatorze) |
 | Sceny Tuya ("tap-to-run") | scena, czyli przycisk uruchamiający scenę z aplikacji |

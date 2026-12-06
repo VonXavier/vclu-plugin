@@ -52,6 +52,20 @@ local AIR_CATEGORIES = { fs = true, fsd = true, kj = true, jsq = true }
 local ACTIVE_WORDS = { alarm = true, pir = true, presence = true, ["1"] = true, ["true"] = true, on = true }
 
 -- Binary status codes: the vclu type, the Home Assistant class and a label for the name
+-- Settings of a device that are on or off: a switch each, with a name
+local SETTING_SWITCHES = {
+    child_lock = "blokada dziecięca",
+    lock = "blokada",
+    mute = "wyciszenie",
+    anion = "jonizator",
+    uv = "UV",
+    sterilization = "sterylizacja",
+    backlight = "podświetlenie",
+    alarm_switch = "alarm",
+    fan_beep = "dźwięk przycisków",
+    sleep = "tryb nocny",
+}
+
 local BINARY = {
     pir = { expose = "motion", label = "ruch" },
     presence_state = { expose = "occupancy", label = "obecność" },
@@ -65,6 +79,7 @@ local BINARY = {
     co_status = { expose = "binary_sensor", class = "carbon_monoxide", label = "czad" },
     tamper_alarm = { expose = "binary_sensor", class = "tamper", label = "sabotaż" },
     temper_alarm = { expose = "binary_sensor", class = "tamper", label = "sabotaż" },
+    sos_state = { expose = "binary_sensor", class = "safety", label = "SOS" },
 }
 
 -- Status codes read as numbers: unit and device_class for expose, a label for the name
@@ -79,6 +94,8 @@ local SENSORS = {
     cur_voltage = { unit = "V", class = "voltage", label = "napięcie" },
     cur_current = { unit = "mA", class = "current", label = "prąd" },
     add_ele = { unit = "kWh", class = "energy", label = "energia" },
+    forward_energy_total = { unit = "kWh", class = "energy", label = "energia pobrana" },
+    reverse_energy_total = { unit = "kWh", class = "energy", label = "energia oddana" },
     -- air quality and light
     pm25_value = { unit = "µg/m³", class = "pm25", label = "PM2.5" },
     pm10 = { unit = "µg/m³", class = "pm10", label = "PM10" },
@@ -1174,7 +1191,7 @@ function plugin:entity(devId, code, opts)
         local kind = opts.kind
         if kind == nil then
             if BINARY[code] then kind = "binary"
-            elseif code:match("^switch") and not SENSORS[code] then kind = "switch"
+            elseif (code:match("^switch") or SETTING_SWITCHES[code]) and not SENSORS[code] then kind = "switch"
             else kind = "number" end
         end
         if kind == "setpoint" then kind, opts.writable = "number", true end
@@ -1311,7 +1328,8 @@ end)
 local function isSwitchCode(code)
     return code == "switch" or code == "switch_led" or code:match("^switch_%d+$") ~= nil
         or code:match("^switch_led_%d+$") ~= nil or code:match("^switch_usb%d+$") ~= nil
-        or code == "light"
+        or code == "light" or SETTING_SWITCHES[code] ~= nil
+        or code:match("^switch_%a+$") ~= nil
 end
 
 -- code -> { type, values } of a device: the functions (what can be set) first, then the status
@@ -1445,7 +1463,10 @@ local function rowsOf(dev, spec, used)
     table.sort(switches)
     local lightLike = LIGHT_CATEGORIES[category] == true
     for _, code in ipairs(switches) do
-        add(code, #switches > 1 and code or nil, { expose = lightLike and "light" or "switch" })
+        local setting = SETTING_SWITCHES[code]
+        local label = setting or (#switches > 1 and code or nil)
+        -- a setting is a switch, also on a lamp (a lamp's own switch is the light)
+        add(code, label, { expose = (lightLike and not setting) and "light" or "switch" })
     end
 
     -- a humidifier's target humidity
