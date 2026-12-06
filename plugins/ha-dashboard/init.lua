@@ -150,9 +150,12 @@ local function openSession(base, token, done)
             end
         end
     end)
-    conn:onClose(function()
+    conn:onClose(function(code, reason)
         s:close()
-        opening(false, "connection closed")
+        local detail = ""
+        if code ~= nil and tostring(code) ~= "" then detail = " (" .. tostring(code) .. (reason and (": " .. tostring(reason)) or "") .. ")" end
+        opening(false, "the WebSocket was closed before sign-in" .. detail
+            .. ": the address answers over HTTP, so check that vclu may open WebSockets to it and that no proxy blocks /api/websocket")
     end)
 end
 
@@ -887,6 +890,26 @@ end
 -- Running
 --------------------------------------------------------------------------------
 
+--- Asks Home Assistant's REST API first: it tells apart a wrong address, a refused token and a closed WebSocket.
+local function checkHttp(base, token, cb)
+    plugin:httpRequest({
+        url = base .. "/api/", method = "GET", timeout = 10000,
+        headers = { Authorization = plugin:bearerAuth(token) },
+    }, function(resp)
+        local status = tonumber(resp.status) or 0
+        if resp.err then
+            cb(false, "Home Assistant does not answer at " .. base .. " (" .. tostring(resp.err)
+                .. "). Check the address and port; use the IP instead of homeassistant.local, which often does not resolve in vclu")
+        elseif status == 401 or status == 403 then
+            cb(false, "Home Assistant refused the token (HTTP " .. status .. "): create a new long-lived token and save the settings")
+        elseif status < 200 or status >= 300 then
+            cb(false, "Home Assistant answered HTTP " .. status .. " at " .. base .. "/api/: is this the address of Home Assistant itself?")
+        else
+            cb(true)
+        end
+    end)
+end
+
 local function run(force, done)
     if running then
         if done then done(false, "already running") end
@@ -913,7 +936,9 @@ local function run(force, done)
         finish(false, "Home Assistant did not answer in time")
     end)
 
-    openSession(base, token, function(s, err)
+    checkHttp(base, token, function(ok, why)
+      if not ok then finish(false, why) return end
+      openSession(base, token, function(s, err)
         if not s then finish(false, "Home Assistant: " .. tostring(err)) return end
         sess = s
         local data = {}
@@ -978,6 +1003,7 @@ local function run(force, done)
             end)
         end
         step(1)
+      end)
     end)
 end
 
