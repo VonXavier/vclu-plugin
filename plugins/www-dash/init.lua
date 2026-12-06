@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Login i hasło zostają w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.13.1"
+local VERSION = "0.14.0"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -271,15 +271,23 @@ body.blue{--bg:#0b1633;--fg:#eaf0ff;--card:#14224a;--btn:#24366b;--line:#41579b;
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif}
-header{display:none;gap:8px;align-items:center;padding:8px 56px 8px 8px;flex-wrap:wrap}
-body.menu header,body.edit header{display:flex}
+header{display:flex;gap:8px;align-items:center;padding:8px 56px 8px 8px;flex-wrap:wrap}
+body.single:not(.edit) header,body.kiosk:not(.edit) header{display:none}
 button,select,input,textarea,.btn{background:var(--btn);color:inherit;border:0;border-radius:10px;padding:10px 12px;font:inherit;max-width:100%;cursor:pointer}
 button.primary{background:var(--acc);color:var(--bg);font-weight:700}
 #tabs{display:flex;gap:6px;flex-wrap:wrap;margin-right:auto}
 #tabs button.active{background:var(--acc);color:var(--bg);font-weight:700}
 .only-edit{display:none}.edit .only-edit{display:inline-block}
 .edit div.only-edit{display:block}
-body:not(.kiosk):not(.edit):not(.menu){padding-top:46px}
+body.single:not(.kiosk):not(.edit){padding-top:46px}
+#dmenu{display:none;position:fixed;right:8px;top:54px;z-index:6;flex-direction:column;gap:2px;min-width:240px;max-width:calc(100vw - 16px);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 6px 24px #000a}
+body.menu #dmenu{display:flex}body.edit #dmenu{display:none!important}
+#dmenu button{background:none;text-align:left;width:100%;padding:12px 14px}
+#dmenu button:hover,#dmenu button:active{background:var(--btn)}
+#dmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
+#histpage{position:fixed;inset:0;z-index:9;background:var(--bg);display:flex;flex-direction:column}
+#histpage .hbar{display:flex;justify-content:space-between;align-items:center;padding:8px 12px}
+#histframe{flex:1;border:0;width:100%}
 #stale{background:#8a5a00;color:#fff;padding:8px 12px;text-align:center}
 #hint{padding:0 12px 8px;opacity:.8;font-size:13px}
 #burger{display:flex;align-items:center;justify-content:center;position:fixed;right:8px;top:8px;width:38px;height:38px;padding:0;border-radius:50%;font-size:19px;line-height:1;opacity:.75;z-index:6;box-shadow:0 2px 8px #0006}
@@ -443,15 +451,24 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 </style></head><body>
 <header><div id="tabs"></div>
 <button id="addbtn" class="only-edit primary">+ Dodaj</button>
-<button id="newview" class="only-edit">+ Widok</button>
-<button id="viewcfg" class="only-edit">Widok</button>
-<button id="screencfg" class="only-edit">Ekran</button>
-<button id="plansbtn" class="only-edit">⏱ Sceny i plany</button>
+<button id="viewcfg2" class="only-edit">⚙ Widok</button>
 <button id="undo" class="only-edit">↶ Cofnij</button>
 <label class="btn only-edit" id="photobtn">Zdjęcie<input id="file" type="file" accept="image/*" hidden></label>
-<button id="searchbtn" aria-label="Szukaj">🔍</button>
-<button id="edit">✏️ Edytuj</button></header>
+<button id="doneedit" class="only-edit primary">✔ Gotowe</button></header>
 <button id="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<nav id="dmenu">
+<button id="searchbtn">🔍 Szukaj urządzenia</button>
+<button id="histbtn" hidden>📊 Historia (wykresy)</button>
+<button id="scenesbtn">🎬 Sceny</button>
+<button id="plansbtn">⏱ Harmonogram</button>
+<hr>
+<button id="edit">✏️ Edytuj ten widok</button>
+<button id="viewcfg">⚙ Ustawienia widoku</button>
+<button id="newview">＋ Nowy widok</button>
+<hr>
+<button id="screencfg">🖥 Ustawienia panelu</button>
+</nav>
+<div id="histpage" hidden><div class="hbar"><b>📊 Historia</b><button id="histclose" class="primary">✕ Zamknij</button></div><iframe id="histframe" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer" title="Historia"></iframe></div>
 <div id="stale" role="alert" hidden></div>
 <div id="alerts" role="alert"></div>
 <div id="hint" class="only-edit"></div>
@@ -484,7 +501,7 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <div class="foot"><button class="close primary">Zamknij</button></div>
 </div>
 
-<div id="planpanel" class="sheet">
+<div id="scenepanel" class="sheet">
 <h3>Sceny</h3>
 <div id="sc-list" class="rows"></div>
 <details><summary>+ Nowa scena</summary>
@@ -493,6 +510,10 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <div id="sc-devices" class="choices"></div>
 <div class="choices"><button id="sc-save" class="primary">Zapisz obecny stan jako scenę</button></div>
 </details>
+<div class="foot"><button class="close primary">Zamknij</button></div>
+</div>
+
+<div id="planpanel" class="sheet">
 <h3>Harmonogram</h3>
 <small id="pl-clock"></small>
 <div id="pl-list" class="rows"></div>
@@ -582,6 +603,7 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <label>Zmieniaj widoki co (to urządzenie) <select id="s-rotate"><option value="0">nigdy</option><option value="15">15 s</option><option value="30">30 s</option><option value="60">1 min</option></select></label>
 <label>Dźwięk i wibracja alarmu (to urządzenie) <input id="s-beep" type="checkbox"></label>
 <label>Komunikat o nowej wersji pluginu (to urządzenie) <input id="s-stale" type="checkbox"></label>
+<label id="s-gfdrow">Wykresy w szczegółach z Grafany zamiast z vCLU (to urządzenie) <input id="s-gfd" type="checkbox"></label>
 <details><summary>Widoki na tym urządzeniu</summary><div id="s-views" class="choices"></div></details>
 <label>Blokada edycji PIN-em (wszystkie urządzenia) <input id="s-lock" type="checkbox"></label>
 <small id="s-influx"></small>
@@ -594,7 +616,6 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <div id="d-state"></div><div id="d-when"></div><div id="d-ctl"></div>
 <div class="seg" id="d-range"><button data-h="1">1 h</button><button data-h="6">6 h</button><button data-h="24" class="active">24 h</button><button data-h="0">wszystko</button></div>
 <div id="d-after" class="btns"></div>
-<div id="d-hist" class="btns"></div>
 <div id="d-sum"></div><div id="d-chart"></div><div id="d-log" class="rows"></div><div id="d-days" class="rows"></div>
 <div class="foot"><button class="close primary">Zamknij</button></div>
 </div>
@@ -1241,12 +1262,15 @@ function tick(){
 }
 
 var sheetAt=0;
-function sheet(id){sheetAt=Date.now();['planpanel','search','addpanel','panel','viewpanel','screenpanel','details'].forEach(function(s){$(s).style.display=s===id?'block':'none'})}
+function sheet(id){sheetAt=Date.now();['planpanel','scenepanel','search','addpanel','panel','viewpanel','screenpanel','details'].forEach(function(s){$(s).style.display=s===id?'block':'none'})}
+function closeMenu(){document.body.classList.remove('menu');$('burger').setAttribute('aria-expanded','false')}
 function closeSheets(){picked=null;detail=null;sheet('')}
 document.querySelectorAll('.close').forEach(function(b){b.onclick=closeSheets});
 // kliknięcie poza panelem zamyka go; zmiany zapisują się na bieżąco, a pole w trakcie edycji dostaje blur
 document.addEventListener('click',function(ev){
- var open=['planpanel','search','panel','viewpanel','screenpanel','details'].some(function(s){return $(s).style.display==='block'});
+var _t=ev.target;
+ if(document.body.classList.contains('menu')&&_t&&_t.closest&&!_t.closest('#dmenu,#burger')){ev.stopPropagation();ev.preventDefault();closeMenu();return}
+ var open=['planpanel','scenepanel','search','panel','viewpanel','screenpanel','details'].some(function(s){return $(s).style.display==='block'});
  if(!open||Date.now()-sheetAt<500)return;
  var t=ev.target;if(!t||!t.closest||t.closest('.sheet,#addpanel,#pinbox,#msg,#saver,[data-keepsheet]'))return;
  ev.stopPropagation();ev.preventDefault();
@@ -1264,7 +1288,6 @@ var detailSig='';
 function drawDetails(force){
  var o=detail&&objs[detail];if(!o||busy)return;
  drawAfter(o);
- drawHist(o);
  var sig=JSON.stringify(o);if(!force&&sig===detailSig){$('d-when').textContent=ago(o.changed);return}
  detailSig=sig;
  $('d-name').textContent=(ICONS[o.type]||'')+' '+nice(o)+(o.area?' · '+o.area:'');
@@ -1289,16 +1312,6 @@ function onFor(q,min,pin){
  if(guard[q]==='pin'&&!pin){askPin('PIN',function(p){onFor(q,min,p)});return}
  if(guard[q]==='confirm'&&!confirm('Włączyć na '+min+' min?'))return;
  api('set',JSON.stringify({path:q,on:true,pin:pin})).then(function(){after(q,min,pin)}).catch(function(e){msg(e.message)})
-}
-function drawHist(o){
- var box=$('d-hist');box.innerHTML='';
- if(!gfOk(o))return;
- var t=el('button',detailGf?'active':'',detailGf?'📈 Wykres z Grafany: włączony':'📈 Wykres z Grafany tutaj');
- t.onclick=function(){detailGf=!detailGf;try{localStorage.setItem('wd_gf',detailGf?'1':'0')}catch(e){}drawHist(o);drawHistory()};
- box.appendChild(t);
- var a=el('button','','📊 Historia (Grafana)');
- a.onclick=function(){window.open(grafanaBase+'/d/vclu-historia/vclu?orgId=1&viewPanel=1&var-path='+encodeURIComponent(o.path),'_blank','noopener')};
- box.appendChild(a)
 }
 function drawAfter(o){
  var box=$('d-after');box.innerHTML='';
@@ -1326,7 +1339,7 @@ function drawHistory(){
  var pts=every.filter(function(p){return p[0]>=from}),before=every.filter(function(p){return p[0]<from}).pop();
  if(before&&from)pts.unshift([from,before[1]]);
  var box=$('d-chart'),log=$('d-log');
- if(detailGf&&gfOk(o)){
+ if(detailGfOn()&&gfOk(o)){
   var r=detailHours===1?'1h':detailHours===6?'6h':detailHours===0?'30d':'24h',cur=box.firstChild;
   if(cur&&cur.tagName==='IFRAME'&&cur.dataset.path===o.path&&cur.dataset.r===r)return;
   box.innerHTML='';log.innerHTML='';$('d-sum').textContent='';$('d-range').hidden=false;
@@ -1537,7 +1550,7 @@ function gfFrame(path,range){
  f.src=grafanaBase+'/d-solo/vclu-historia/vclu?orgId=1&panelId=1&var-path='+encodeURIComponent(path)+'&theme='+(document.body.classList.contains('light')?'light':'dark')+'&from=now-'+(range||'24h')+'&to=now&refresh=1m';
  return f
 }
-var detailGf=false;try{detailGf=localStorage.getItem('wd_gf')==='1'}catch(e){}
+function detailGfOn(){return pref('gfdetail','')==='1'}
 // ---- sceny i harmonogram ----
 var DAYS=['Pn','Wt','Śr','Cz','Pt','So','Nd'];
 function sceneById(id){return scenes.filter(function(s){return s.id===id})[0]}
@@ -1574,14 +1587,16 @@ function fillPlans(){
  options($('pl-target'),scenes.map(function(s){return['s:'+s.id,'🎬 '+s.name]}).concat(all().filter(plannable).map(function(o){return['d:'+o.path,full(o)]})),target);
  $('pl-onrow').style.display=$('pl-target').value.indexOf('s:')===0?'none':''
 }
-$('plansbtn').onclick=function(){
+function prepPlans(){
  var box=$('sc-devices');box.innerHTML='';
  all().filter(plannable).forEach(function(o){var l=el('label'),c=el('input');c.type='checkbox';c.value=o.path;l.appendChild(c);l.appendChild(el('span','',full(o)));box.appendChild(l)});
  var days=$('pl-days');days.innerHTML='';
  DAYS.forEach(function(name,n){var b=el('button','active',name);b.dataset.day=n+1;b.onclick=function(){b.classList.toggle('active')};days.appendChild(b)});
- sheet('planpanel');fillPlans();$('pl-clock').textContent='';
+ fillPlans();$('pl-clock').textContent='';
  api('clock','{}').then(function(r){$('pl-clock').textContent='Godzina w vCLU: '+r.time}).catch(function(){})
-};
+}
+$('scenesbtn').onclick=function(){prepPlans();sheet('scenepanel')};
+$('plansbtn').onclick=function(){prepPlans();sheet('planpanel')};
 $('sc-save').onclick=function(){
  var paths=Array.prototype.map.call($('sc-devices').querySelectorAll('input:checked'),function(c){return c.value}),name=$('sc-name').value.trim();
  var old=scenes.filter(function(s){return s.name===name})[0];
@@ -1683,7 +1698,8 @@ function hiddenViews(){try{return JSON.parse(pref('hidden','[]'))||[]}catch(e){r
 function shown(v){return hiddenViews().indexOf(v.id)<0}
 function tabs(){
  var t=$('tabs');t.innerHTML='';
- views.forEach(function(v,n){if(!editing&&!shown(v)&&n!==cur)return;var b=el('button',n===cur?'active':'',(v.icon?v.icon+' ':'')+v.name);b.onclick=function(){show(n)};t.appendChild(b)})
+ views.forEach(function(v,n){if(!editing&&!shown(v)&&n!==cur)return;var b=el('button',n===cur?'active':'',(v.icon?v.icon+' ':'')+v.name);b.onclick=function(){show(n)};t.appendChild(b)});
+ document.body.classList.toggle('single',t.children.length<2)
 }
 function show(n){
  closeSheets();document.body.classList.remove('menu');
@@ -1711,7 +1727,7 @@ function load(){
 }
 function refresh(){
  return api('state').then(function(r){
-  guard=r.guard||{};timers=r.timers||{};scenes=arr(r.scenes);plans=arr(r.plans);influxSt=r.influx||null;grafanaBase=r.grafana||'';histOn=!!r.historia;locked=!!r.lock;objs={};(Array.isArray(r.objects)?r.objects:[]).forEach(function(o){objs[o.path]=o});version=r.module;serverNow=r.now;draw();drawDetails();alerts();
+  guard=r.guard||{};timers=r.timers||{};scenes=arr(r.scenes);plans=arr(r.plans);influxSt=r.influx||null;grafanaBase=r.grafana||'';histOn=!!r.historia;$('histbtn').hidden=!(histOn&&grafanaBase);if(!histOn)$('histpage').hidden=true;locked=!!r.lock;objs={};(Array.isArray(r.objects)?r.objects:[]).forEach(function(o){objs[o.path]=o});version=r.module;serverNow=r.now;draw();drawDetails();alerts();
   if($('search').style.display==='block'&&!busy)fillSearch();
   var w=$('stale');w.hidden=!r.stale||pref('nostale','')==='1';
   if(r.stale)w.textContent='Plugin ma wersję '+r.stale+', a ta strona '+r.module+'. W vCLU: Plugins → www dash → Konfiguruj → Dalej → „Zapisz do modułu i przeładuj”.'
@@ -1742,7 +1758,7 @@ function loadExtra(){
  api('extra',JSON.stringify(want)).then(function(r){Object.keys(r).forEach(function(k){extra[k]=r[k]});draw()}).catch(function(){})
 }
 
-function setEditing(on){closeSheets();editing=on;tabs();document.body.classList.toggle('edit',on);document.body.classList.remove('menu');$('edit').textContent=on?'✔ Gotowe':'✏️ Edytuj';redraw()}
+function setEditing(on){closeSheets();editing=on;tabs();document.body.classList.toggle('edit',on);document.body.classList.remove('menu');redraw()}
 // przed edycją pobierz aktualny układ (mógł go zmienić inny ekran)
 $('edit').onclick=function(){
  if(editing){setEditing(false);editPin='';return}
@@ -1751,12 +1767,23 @@ $('edit').onclick=function(){
   askPin('PIN, aby edytować',function(pin){api('unlock',JSON.stringify({pin:pin})).then(function(){editPin=pin;setEditing(true)}).catch(function(e){msg(e.message)})})
  })
 };
+$('doneedit').onclick=function(){setEditing(false);editPin=''};
+$('viewcfg2').onclick=function(){$('viewcfg').onclick()};
 $('undo').onclick=function(){
  if(!undoStack.length){msg('Nie ma czego cofnąć');return}
  var id=views[cur].id;lastSaved=undoStack.pop();adopt(JSON.parse(lastSaved));post(lastSaved);
  var n=0;views.forEach(function(v,i){if(v.id===id)n=i});show(n);msg('Cofnięto')
 };
 $('burger').onclick=function(){var on=document.body.classList.toggle('menu');this.setAttribute('aria-expanded',on?'true':'false')};
+document.querySelectorAll('#dmenu button').forEach(function(b){b.addEventListener('click',closeMenu)});
+// Historia: osobna część portalu (dashboard Grafany na całym ekranie)
+$('histbtn').onclick=function(){
+ if(!histOn||!grafanaBase)return;
+ var f=$('histframe'),src=grafanaBase+'/d/vclu-historia/vclu?orgId=1&theme='+(document.body.classList.contains('light')?'light':'dark')+'&from=now-24h&to=now';
+ if(f.getAttribute('src')!==src)f.src=src;
+ $('histpage').hidden=false
+};
+$('histclose').onclick=function(){$('histpage').hidden=true};
 // przeciągnięcie palcem w bok zmienia widok
 function stepView(d){
  for(var n=cur+d;n>=0&&n<views.length;n+=d){
@@ -1822,7 +1849,7 @@ $('screencfg').onclick=function(){
  $('s-theme').value=theme;$('s-size').value=String(Number(pref('size',1)));$('s-kiosk').checked=pref('kiosk','')==='1';
  $('s-saver').value=pref('saver','0');$('s-saverwhat').value=pref('saverwhat','');$('s-home').value=pref('home','0');options($('s-start'),[['','ostatnio oglądany']].concat(views.map(function(v){return[v.id,v.name]})),pref('start',''));
  $('s-dim').value=pref('dim','');$('s-nfrom').value=pref('nfrom','22:00');$('s-nto').value=pref('nto','06:00');
- $('s-rotate').value=pref('rotate','0');$('s-beep').checked=pref('beep','')==='1';$('s-stale').checked=pref('nostale','')!=='1';$('s-lock').checked=locked;
+ $('s-rotate').value=pref('rotate','0');$('s-beep').checked=pref('beep','')==='1';$('s-stale').checked=pref('nostale','')!=='1';$('s-gfd').checked=pref('gfdetail','')==='1';$('s-gfdrow').hidden=!histOn;$('s-lock').checked=locked;
  var hide=$('s-views');hide.innerHTML='';
  views.forEach(function(v){var l=el('label'),c=el('input');c.type='checkbox';c.checked=shown(v);c.dataset.view=v.id;
   c.onchange=function(){var set=hiddenViews().filter(function(i){return i!==v.id});if(!c.checked)set.push(v.id);
@@ -1851,6 +1878,7 @@ $('s-clear').onclick=function(){
 };
 $('s-home').onchange=function(){setPref('home',this.value)};
 $('s-rotate').onchange=function(){setPref('rotate',this.value)};
+$('s-gfd').onchange=function(){setPref('gfdetail',this.checked?'1':'')};
 $('s-stale').onchange=function(){setPref('nostale',this.checked?'':'1');if(this.checked)refresh();else $('stale').hidden=true};
 $('s-beep').onchange=function(){setPref('beep',this.checked?'1':'');if(this.checked)beep()};
 $('s-lock').onchange=function(){
