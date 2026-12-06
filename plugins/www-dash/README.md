@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.14.0
+# www dash (@vonxavier/www-dash) 0.14.1
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -390,6 +390,7 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
+- 0.14.1: opcje automatyczne (karta na pomieszczenie, osobne kafelki, mozaika, dom na planie) przeniesione z ustawień widoku do osobnej pozycji w menu ☰: „✨ Widoki automatyczne”.
 - 0.14.0: nowe menu: pionowa lista pod ☰ (tylko edycja i ustawienia), widoki zawsze na wierzchu; ustawienia panelu, edycja widoku, sceny i harmonogram w osobnych oknach; osobna strona Historia; wykresy z Grafany w szczegółach jako opcja panelu (zniknęły dwa przyciski z okna szczegółów).
 - 0.13.1: w ustawieniach ekranu (✏️ Edytuj → Ekran) można wyłączyć komunikat o nowej wersji pluginu; ustawienie dotyczy tylko tego urządzenia.
 - 0.13.0: wykres z Grafany przy dowolnym obiekcie liczbowym: w ustawieniach karty (⚙) zaznacz „Wykres z Historii (Grafana) na karcie” (wymaga pluginu Historia), a w szczegółach urządzenia przycisk „📈 Wykres z Grafany tutaj” podmienia wbudowany wykres. Kliknięcie poza otwartym panelem ustawień zamyka go, a zmiany zostają zapisane.

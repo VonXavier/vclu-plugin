@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Login i hasło zostają w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.14.0"
+local VERSION = "0.14.1"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -284,6 +284,7 @@ body.single:not(.kiosk):not(.edit){padding-top:46px}
 body.menu #dmenu{display:flex}body.edit #dmenu{display:none!important}
 #dmenu button{background:none;text-align:left;width:100%;padding:12px 14px}
 #dmenu button:hover,#dmenu button:active{background:var(--btn)}
+#dmenu summary{padding:12px 14px;cursor:pointer;border-radius:10px;list-style:none}#dmenu summary:hover{background:var(--btn)}#dmenu details button{padding-left:30px}
 #dmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
 #histpage{position:fixed;inset:0;z-index:9;background:var(--bg);display:flex;flex-direction:column}
 #histpage .hbar{display:flex;justify-content:space-between;align-items:center;padding:8px 12px}
@@ -461,6 +462,12 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <button id="histbtn" hidden>📊 Historia (wykresy)</button>
 <button id="scenesbtn">🎬 Sceny</button>
 <button id="plansbtn">⏱ Harmonogram</button>
+<details id="mauto"><summary>✨ Widoki automatyczne</summary>
+<button id="v-auto">Karta na każde pomieszczenie</button>
+<button id="v-flat">Osobne kafelki urządzeń</button>
+<button id="v-rooms">Mozaika pomieszczeń</button>
+<button id="v-zones">Dom na planie (strefy pokoi)</button>
+</details>
 <hr>
 <button id="edit">✏️ Edytuj ten widok</button>
 <button id="viewcfg">⚙ Ustawienia widoku</button>
@@ -580,8 +587,6 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <label>Suwaki na kafelkach <input id="v-controls" type="checkbox"></label>
 <label>Kolumny (siatka) <select id="v-cols"><option value="">automatycznie</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <details><summary>Plakietki w pasku</summary><div id="v-badgelist" class="choices"></div></details>
-<div class="choices"><button id="v-auto">✨ Utwórz automatycznie: karta na każde pomieszczenie</button><button id="v-flat">▤ Automatycznie: osobne kafelki urządzeń</button></div>
-<div class="choices"><button id="v-rooms">▦ Mozaika pomieszczeń (kafelki ze zdjęciami)</button><button id="v-zones">🏡 Dom na planie: strefy pokoi</button></div>
 <div class="choices"><button id="v-dup">⧉ Kopiuj widok</button></div>
 <div class="foot"><button id="v-left">◀ Przesuń</button><button id="v-right">Przesuń ▶</button><button id="v-del">Usuń widok</button><button class="close primary">Gotowe</button></div>
 </div>
@@ -1263,7 +1268,7 @@ function tick(){
 
 var sheetAt=0;
 function sheet(id){sheetAt=Date.now();['planpanel','scenepanel','search','addpanel','panel','viewpanel','screenpanel','details'].forEach(function(s){$(s).style.display=s===id?'block':'none'})}
-function closeMenu(){document.body.classList.remove('menu');$('burger').setAttribute('aria-expanded','false')}
+function closeMenu(){document.body.classList.remove('menu');$('mauto').open=false;$('burger').setAttribute('aria-expanded','false')}
 function closeSheets(){picked=null;detail=null;sheet('')}
 document.querySelectorAll('.close').forEach(function(b){b.onclick=closeSheets});
 // kliknięcie poza panelem zamyka go; zmiany zapisują się na bieżąco, a pole w trakcie edycji dostaje blur
