@@ -19,7 +19,7 @@
     {
       "id": "auto-edit-dashboard",
       "name": "Auto & Edit Dashboard",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "description": "Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność",
       "author": "VonXavier",
       "path": "plugins/auto-edit-dashboard",

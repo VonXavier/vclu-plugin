@@ -1,4 +1,4 @@
-# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.3.0
+# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.4.0
 
 Automatyczny dashboard z edycją w aplikacji vclu. Dashboardy (zakładki u góry):
 
@@ -25,7 +25,7 @@ Zakładka **Układ**: motyw, zdjęcie domu, tapeta, pogoda, kamery, rozmiar i ik
 
 ## Strony (od 0.3.0)
 W edytorze, sekcja **Strony**: dodaj stronę (do 6), potem wybierz obiekt i ustaw „Strona wybranego obiektu”
-albo przenieś od razu całą jego sekcję. Każda strona to osobna zakładka u góry; pusta lub usunięta znika
+albo wybierz sekcję i przenieś ją na dowolną stronę (też z powrotem na główną). Kolejność stron zmieniasz przyciskami „w lewo / w prawo” przy wybranej stronie. Każda strona to osobna zakładka u góry; pusta lub usunięta znika
 z paska, a jej obiekty wracają na główną. Kolejność i ukrywanie działają jak wcześniej.
 
 ## Lista zakupów (od 0.3.0)
@@ -48,6 +48,7 @@ sekcja na głównej (jak pogoda) albo wyłączona. Powiadomienia o nowych pozycj
 - Ukrycie obiektu to porządek na ekranie, nie zabezpieczenie.
 
 ## Zmiany
+- 0.4.0: przenoszenie sekcji między stronami, zmiana kolejności stron. Niesprawdzona na żywym vCLU.
 - 0.3.0: własne strony (podział obiektów na zakładki), lista zakupów jako zakładka lub sekcja. Niesprawdzona na żywym vCLU.
 - 0.2.0: motywy, zdjęcie domu, tapeta, pogoda, kamery, rozmiary i ikony kafli, zakładki widok/układ.
 - 0.1.1: edytor i widok domyślnie za logowaniem, wrażliwe przełączniki z przytrzymaniem, ostrzeżenie o złym PIN-ie.

@@ -4,7 +4,7 @@
 
 local plugin = Plugin:new("auto-edit-dashboard", {
   name = "Auto & Edit Dashboard",
-  version = "0.3.0"
+  version = "0.4.0"
 })
 
 local TEMPLATE = [==[
@@ -89,6 +89,7 @@ local function shopPlugin()
 end
 local function shopMode() return st.look.shop or "tab" end -- "tab", "section" albo "off"
 
+local selSec -- nazwa sekcji do przeniesienia na inną stronę
 local selPage -- numer strony (tekst) edytowanej w edytorze
 local selected -- ścieżka edytowanego obiektu (wspólna dla wszystkich, nie zapisywana)
 
@@ -455,6 +456,19 @@ Dashboard.dynamic("autoedit_cfg", function(b)
     st.page[path] = (v and v > 0 and st.pages[v]) and v or nil
   end
 
+  -- Kolejność zakładek to kolejność miejsc 1-6: zamiana miejsc strony i jej sąsiada, z obiektami
+  local function swapPages(dir)
+    local i = tonumber(selPage)
+    local j = i and i + dir
+    if not i or not st.pages[i] or j < 1 or j > MAXP then return end
+    st.pages[i], st.pages[j] = st.pages[j], st.pages[i]
+    for path, n in pairs(st.page) do
+      if n == i then st.page[path] = j elseif n == j then st.page[path] = i end
+    end
+    selPage = tostring(j)
+    st:save()
+  end
+
   local pg = b:section("Strony", "files")
   pg:input("page_add", "Nowa strona (nazwa)", "plus-circle", function(text)
     text = trim(text)
@@ -471,14 +485,14 @@ Dashboard.dynamic("autoedit_cfg", function(b)
       toPage(selected, v)
       st:save()
     end)
-  pg:select("sec_page", "Przenieś całą sekcję wybranego obiektu na stronę", "folder-symlink", pageOpts,
+  pg:select("sec_sel", "Sekcja do przeniesienia", "folder", sections,
+    function() return selSec end, function(v) selSec = v end)
+  pg:select("sec_page", "Przenieś tę sekcję na stronę", "folder-symlink", pageOpts,
     function() return nil end,
     function(v)
-      local it = current()
-      if not it then return end
-      local name = groupName(it)
+      if not selSec then return end
       for _, x in ipairs((scan())) do
-        if groupName(x) == name then toPage(x.path, v) end
+        if groupName(x) == selSec then toPage(x.path, v) end
       end
       st:save()
     end)
@@ -493,6 +507,8 @@ Dashboard.dynamic("autoedit_cfg", function(b)
       st.pages[i].name = text
       st:save()
     end, { maxLength = 30 })
+    pg:button("page_left", "Strona wcześniej (w lewo)", "arrow-left", function() swapPages(-1) end)
+    pg:button("page_right", "Strona później (w prawo)", "arrow-right", function() swapPages(1) end)
     pg:button("page_del", "Usuń tę stronę (obiekty wracają na główną)", "trash", function()
       local i = tonumber(selPage)
       if not i or not st.pages[i] then return end
