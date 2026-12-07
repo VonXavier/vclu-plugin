@@ -4,7 +4,7 @@
 
 local plugin = Plugin:new("auto-edit-dashboard", {
   name = "Auto & Edit Dashboard",
-  version = "0.2.0"
+  version = "0.3.0"
 })
 
 local TEMPLATE = [==[
@@ -44,6 +44,18 @@ if not st.look or not st.size then
   st:save()
 end
 
+-- Strony (od 0.3.0): do MAXP własnych zakładek; st.page[ścieżka] = numer strony, brak = główna
+local MAXP = 6
+if not st.pages or not st.page then
+  st.pages = st.pages or {}
+  st.page = st.page or {}
+  st:save()
+end
+local function pageOf(path)
+  local p = st.page[path]
+  if p and st.pages[p] then return p end
+end
+
 local THEMES = {
   { id = "morski", label = "Morski nocny", accent = "#7FD1C1", background = "#0E1A20", cardBg = "rgba(38,66,74,0.72)", text = "#EEF5F4" },
   { id = "grafit", label = "Grafit",       accent = "#8AB4F8", background = "#15171B", cardBg = "rgba(44,48,56,0.76)", text = "#F1F3F4" },
@@ -67,6 +79,17 @@ local function weatherPlugin()
   if ok and p and p.getForecast then return p end
 end
 
+-- Lista zakupów: plugin w przestrzeni użytkownika albo oficjalny
+local function shopPlugin()
+  if not Plugin or not Plugin.getPlugin then return nil end
+  for _, id in ipairs({ "@vonxavier/zakupy", "@vclu/zakupy" }) do
+    local ok, p = pcall(Plugin.getPlugin, id)
+    if ok and p and p.lists and p.items then return p end
+  end
+end
+local function shopMode() return st.look.shop or "tab" end -- "tab", "section" albo "off"
+
+local selPage -- numer strony (tekst) edytowanej w edytorze
 local selected -- ścieżka edytowanego obiektu (wspólna dla wszystkich, nie zapisywana)
 
 local function slug(s) return (tostring(s):gsub("[^%w]", "_")) end
@@ -259,6 +282,55 @@ local function access(b, pin, roles, login)
   end
 end
 
+-- Sekcje z obiektami jednej strony (idx = nil: główna)
+local function addSections(b, idx)
+  local groups, order = layout()
+  for _, g in ipairs(order) do
+    local visible = {}
+    for _, w in ipairs(groups[g]) do
+      if not st.hidden[w.path] and pageOf(w.path) == idx then visible[#visible + 1] = w end
+    end
+    if #visible > 0 then
+      local s = b:section(g, st.sicons[g] or "grid")
+      for _, w in ipairs(visible) do
+        local ok, err = pcall(addWidget, s, w)
+        if not ok then Logger:getShared():warn("auto-edit-dashboard: " .. w.path .. ": " .. tostring(err)) end
+      end
+    end
+  end
+end
+
+-- Każda lista zakupów jako sekcja z odhaczaniem, usuwaniem i dopisywaniem
+local function addShop(b, zk)
+  for _, l in ipairs(zk:lists() or {}) do
+    local listId = l.id
+    local s = b:section(l.name .. (l.count > 0 and (" (" .. l.count .. ")") or ""), "cart", { columns = 1 })
+    s:list("shop_" .. slug(listId), l.name, function()
+      local out = {}
+      for _, it in ipairs(zk:items(listId) or {}) do
+        out[#out + 1] = { id = it.id, label = it.qty > 1 and (it.label .. " ×" .. it.qty) or it.label, done = it.done }
+      end
+      return out
+    end, {
+      onToggle = function(id, done) zk:setDone(id, done) end,
+      onDelete = function(id) zk:removeId(id) end,
+      onAdd = function(text)
+        local r, err = zk:add(text, listId)
+        if not r then return false, err end
+        return r.text
+      end,
+      placeholder = "Dodaj produkt", icon = "cart",
+    })
+  end
+end
+
+-- Zakładka niewidoczna w pasku: pusta, nieudostępniana przez chmurę
+local function unused(b, what)
+  b:name(what):icon("grid"):columns(1):poll(10):auth("session")
+  local s = b:section(what, "info-circle")
+  s:status("unused", "Nieużywana", "info-circle", function() return "-" end, "")
+end
+
 Dashboard.dynamic("autoedit", function(b)
   b:name(CFG.title):icon("house"):columns(CFG.columns):poll(2)
   access(b, CFG.pin, CFG.roles, CFG.login)
@@ -273,21 +345,10 @@ Dashboard.dynamic("autoedit", function(b)
     local s = b:section("Pogoda", "cloud-sun", { columns = 1 })
     s:forecast("forecast", "Pogoda", weather, { days = 4, hours = 12 })
   end
+  local zk = shopMode() == "section" and shopPlugin()
+  if zk then addShop(b, zk) end
 
-  local groups, order = layout()
-  for _, g in ipairs(order) do
-    local visible = {}
-    for _, w in ipairs(groups[g]) do
-      if not st.hidden[w.path] then visible[#visible + 1] = w end
-    end
-    if #visible > 0 then
-      local s = b:section(g, st.sicons[g] or "grid")
-      for _, w in ipairs(visible) do
-        local ok, err = pcall(addWidget, s, w)
-        if not ok then Logger:getShared():warn("auto-edit-dashboard: " .. w.path .. ": " .. tostring(err)) end
-      end
-    end
-  end
+  addSections(b, nil)
 
   if #st.cams > 0 and Camera then
     local s = b:section("Kamery", "camera-video", { columns = 2 })
@@ -297,6 +358,28 @@ Dashboard.dynamic("autoedit", function(b)
       s:image("cam_" .. c.id, c.name, Camera.snapshotUrl(c.id), opts)
     end
   end
+end)
+
+-- Własne strony: autoedit_p1 ... autoedit_p6; nieużywane nie wchodzą do paska zakładek
+for i = 1, MAXP do
+  Dashboard.dynamic("autoedit_p" .. i, function(b)
+    local page = st.pages[i]
+    if not page then return unused(b, "Strona " .. i) end
+    b:name(page.name):icon(page.icon or "grid"):columns(CFG.columns):poll(2)
+    access(b, CFG.pin, CFG.roles, CFG.login)
+    b:theme(theme()):tabGroup("autoedit"):width("full")
+    addSections(b, i)
+  end)
+end
+
+-- Zakładka Zakupy (domyślnie, gdy jest plugin Lista zakupów)
+Dashboard.dynamic("autoedit_shop", function(b)
+  local zk = shopMode() == "tab" and shopPlugin()
+  if not zk then return unused(b, "Zakupy") end
+  b:name("Zakupy"):icon("cart"):columns(1):poll(3)
+  access(b, CFG.pin, CFG.roles, CFG.login)
+  b:theme(theme()):tabGroup("autoedit"):width("full")
+  addShop(b, zk)
 end)
 
 Dashboard.dynamic("autoedit_cfg", function(b)
@@ -311,7 +394,8 @@ Dashboard.dynamic("autoedit_cfg", function(b)
     sections[#sections + 1] = { value = g, label = g }
     for _, it in ipairs(groups[g]) do
       objects[#objects + 1] = { value = it.path,
-        label = g .. " / " .. label(it) .. (st.hidden[it.path] and " (ukryty)" or "") }
+        label = g .. " / " .. label(it) .. (st.hidden[it.path] and " (ukryty)" or "")
+          .. (pageOf(it.path) and (" → " .. st.pages[pageOf(it.path)].name) or "") }
     end
   end
 
@@ -356,6 +440,68 @@ Dashboard.dynamic("autoedit_cfg", function(b)
     function(v) setGroup(v) end)
   g:input("new_group", "Przenieś do nowej sekcji", "folder-plus", needText(setGroup))
   g:input("ren_group", "Zmień nazwę całej sekcji", "pencil", needText(renameSection))
+
+  -- Strony: wybór strony do zmiany nazwy / usunięcia oraz opcje przenoszenia (0 = główna)
+  local pageOpts = { { value = "0", label = "Główna" } }
+  local pageList = {}
+  for i = 1, MAXP do
+    if st.pages[i] then
+      pageOpts[#pageOpts + 1] = { value = tostring(i), label = st.pages[i].name }
+      pageList[#pageList + 1] = { value = tostring(i), label = st.pages[i].name }
+    end
+  end
+  local function toPage(path, v)
+    v = tonumber(v)
+    st.page[path] = (v and v > 0 and st.pages[v]) and v or nil
+  end
+
+  local pg = b:section("Strony", "files")
+  pg:input("page_add", "Nowa strona (nazwa)", "plus-circle", function(text)
+    text = trim(text)
+    if text == "" then return false, "Wpisz nazwę strony" end
+    for i = 1, MAXP do
+      if not st.pages[i] then st.pages[i] = { name = text }; st:save(); return "Dodano stronę „" .. text .. "”" end
+    end
+    return false, "Najwyżej " .. MAXP .. " stron"
+  end, { maxLength = 30 })
+  pg:select("obj_page", "Strona wybranego obiektu", "box-arrow-right", pageOpts,
+    function() return selected and tostring(pageOf(selected) or 0) end,
+    function(v)
+      if not current() then return end
+      toPage(selected, v)
+      st:save()
+    end)
+  pg:select("sec_page", "Przenieś całą sekcję wybranego obiektu na stronę", "folder-symlink", pageOpts,
+    function() return nil end,
+    function(v)
+      local it = current()
+      if not it then return end
+      local name = groupName(it)
+      for _, x in ipairs((scan())) do
+        if groupName(x) == name then toPage(x.path, v) end
+      end
+      st:save()
+    end)
+  if #pageList > 0 then
+    pg:select("page_sel", "Edytowana strona", "pencil-square", pageList,
+      function() return selPage end, function(v) selPage = v end)
+    pg:input("page_ren", "Zmień nazwę tej strony", "pencil", function(text)
+      local i = tonumber(selPage)
+      if not i or not st.pages[i] then return false, "Najpierw wybierz stronę" end
+      text = trim(text)
+      if text == "" then return false, "Wpisz nazwę" end
+      st.pages[i].name = text
+      st:save()
+    end, { maxLength = 30 })
+    pg:button("page_del", "Usuń tę stronę (obiekty wracają na główną)", "trash", function()
+      local i = tonumber(selPage)
+      if not i or not st.pages[i] then return end
+      st.pages[i] = nil
+      for path, n in pairs(st.page) do if n == i then st.page[path] = nil end end
+      selPage = nil
+      st:save()
+    end, { confirm = "Usunąć stronę? Jej obiekty wrócą na główną." })
+  end
 
   local icons, themes, cams = {}, {}, {}
   for _, i in ipairs(ICONS) do icons[#icons + 1] = { value = i, label = i } end
@@ -407,6 +553,12 @@ Dashboard.dynamic("autoedit_cfg", function(b)
     function(v) st.look.theme = v; st:save() end)
   a:input("photo", "Zdjęcie domu na górze (adres URL, - usuwa)", "image", urlInput("photo"), { maxLength = 500 })
   a:input("wallpaper", "Tapeta w tle (adres URL, - usuwa)", "card-image", urlInput("wallpaper"), { maxLength = 500 })
+  a:select("shop", "Lista zakupów (plugin Zakupy)", "cart", {
+      { value = "tab", label = "Zakładka na górze" },
+      { value = "section", label = "Sekcja na głównej" },
+      { value = "off", label = "Wyłączona" } },
+    function() return shopMode() end,
+    function(v) st.look.shop = v; st:save() end)
   a:toggle("weather", "Pogoda (plugin @vclu/weather)", "cloud-sun",
     function() return not st.look.noWeather end,
     function(on) st.look.noWeather = (not on) or nil; st:save() end)
@@ -443,10 +595,11 @@ Dashboard.dynamic("autoedit_cfg", function(b)
     if not current() then return end
     st.names[selected], st.hidden[selected] = nil, nil
     st.size[selected], st.icons[selected] = nil, nil
+    st.page[selected] = nil
     setGroup(nil)
   end, { confirm = "Przywrócić ustawienia automatyczne tego obiektu?" })
   r:button("reset_all", "Przywróć wszystko", "trash", function()
-    for _, key in ipairs({ "names", "groups", "alias", "hidden", "order", "sorder", "size", "icons", "sicons", "look" }) do st[key] = {} end
+    for _, key in ipairs({ "names", "groups", "alias", "hidden", "order", "sorder", "size", "icons", "sicons", "look", "pages", "page" }) do st[key] = {} end
   end, { confirm = "Usunąć WSZYSTKIE poprawki?" })
 end)
 ]==]
