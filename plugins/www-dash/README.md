@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.20.0
+# www dash (@vonxavier/www-dash) 0.20.1
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -397,6 +397,7 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Zmiany
 
+- 0.20.1: poprawiony panel boczny. Informacje (zegar, powitanie, podsumowanie, pogoda) układają się w jednej kolumnie zamiast w wąskim rzędzie z pionowym zegarem. Panel zaczyna się pod paskiem zakładek i przewija się razem ze stroną, a nie zakrywa nagłówka. W motywie „panel” kafelki pokoi ze zdjęciem nie mają już rozmytego cienia tekstu ani zdjęcia w tle, więc napisy są czytelne.
 - 0.20.0: wyższe limity. Widoków do 12 (było 6), kart w widoku do 250 (było 100), zdjęć kafelków do 40 (było 12), zdjęć wygaszacza do 10 (było 5), scen do 40, planów do 60, urządzeń w scenie do 60, kafelków pokoi w mozaice do 80. Zdjęcia są zmniejszane łagodniej: widok i wygaszacz do 1920 px i ok. 430 kB, kafelek do 960 px i ok. 230 kB. Układ może ważyć do 600 kB. Jeśli vCLU zacznie odrzucać zapis (mało pamięci pluginu), zmniejsz liczbę zdjęć.
 - 0.19.0: **panel boczny jest teraz ustawieniem widoku**, działa w każdym motywie i w widokach typu siatka. ⚙ Widok → „Panel boczny” włącza go, a „Ustawienia panelu bocznego” wybierają, co pokazuje (zegar i data, powitanie, co jest włączone, pogoda, najbliższe wydarzenie). Dowolną kartę przenosisz do panelu w trybie edycji przyciskiem ⇥ (⇤ zwraca ją do siatki) albo w ⚙ karty (pole „W panelu bocznym”). Karta „Panel boczny” z 0.17.0 zniknęła z listy dodawania; już dodane nadal działają. „Mozaika pomieszczeń” w motywie „panel” włącza panel boczny w widoku.
 - 0.18.0: w motywie „panel” okno szczegółów (przytrzymanie kafelka) jest wyśrodkowanym, rozmytym oknem w dwóch kolumnach: po lewej duży stan, pasek poziomu (jasność, pozycja, wartość), przyciski i suwak, po prawej wykres i historia. Na wąskim ekranie wysuwa się z dołu.
