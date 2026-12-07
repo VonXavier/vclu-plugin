@@ -1,9 +1,11 @@
-# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.2.0
+# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.3.0
 
-Automatyczny dashboard z edycją w aplikacji vclu. Dwa dashboardy:
+Automatyczny dashboard z edycją w aplikacji vclu. Dashboardy (zakładki u góry):
 
-- `autoedit`: widok (`/d/autoedit`)
-- `autoedit_cfg`: edycja nazw, sekcji, widoczności i kolejności (`/d/autoedit_cfg`)
+- `autoedit`: strona główna (`/d/autoedit`)
+- `autoedit_p1` … `autoedit_p6`: własne strony (od 0.3.0)
+- `autoedit_shop`: zakładka Zakupy (od 0.3.0)
+- `autoedit_cfg`: edycja (`/d/autoedit_cfg`)
 
 ## Instalacja
 1. Dodaj repozytorium w **Plugins → Repositories**.
@@ -21,6 +23,16 @@ Zakładka **Układ**: motyw, zdjęcie domu, tapeta, pogoda, kamery, rozmiar i ik
 - Po zmianie motywu lub tapety odśwież dashboard.
 - Po aktualizacji pluginu kliknij **Konfiguruj** i zapisz moduł od nowa.
 
+## Strony (od 0.3.0)
+W edytorze, sekcja **Strony**: dodaj stronę (do 6), potem wybierz obiekt i ustaw „Strona wybranego obiektu”
+albo przenieś od razu całą jego sekcję. Każda strona to osobna zakładka u góry; pusta lub usunięta znika
+z paska, a jej obiekty wracają na główną. Kolejność i ukrywanie działają jak wcześniej.
+
+## Lista zakupów (od 0.3.0)
+Gdy zainstalowany jest plugin **Lista zakupów** (`zakupy`), każda jego lista pojawia się z odhaczaniem,
+usuwaniem i dopisywaniem. W **Wygląd → Lista zakupów** wybierasz: zakładka na górze (domyślnie),
+sekcja na głównej (jak pogoda) albo wyłączona. Powiadomienia o nowych pozycjach obsługuje sam plugin zakupów.
+
 ## Dostęp
 - Edytor nigdy nie jest publiczny: PIN edytora albo logowanie do vCLU.
 - Widok: PIN widoku, a bez niego logowanie do vCLU (opcja „wymagaj logowania”; wyłączona = widok otwarty w sieci domowej).
@@ -29,12 +41,14 @@ Zakładka **Układ**: motyw, zdjęcie domu, tapeta, pogoda, kamery, rozmiar i ik
 
 ## Ograniczenia
 - Przetestowana w sandboxie vCLU; kreator i aplikacja na żywym vCLU jeszcze nie.
+- Strony są stałą pulą 6 dashboardów; nieużywane są ukryte tylko w pasku zakładek.
 - Wybrany obiekt w edytorze jest wspólny dla wszystkich.
 - Listy wyboru mogą się odświeżyć dopiero po ponownym otwarciu dashboardu.
 - Bez PIN-u i roli edytować może każdy zalogowany domownik.
 - Ukrycie obiektu to porządek na ekranie, nie zabezpieczenie.
 
 ## Zmiany
+- 0.3.0: własne strony (podział obiektów na zakładki), lista zakupów jako zakładka lub sekcja. Niesprawdzona na żywym vCLU.
 - 0.2.0: motywy, zdjęcie domu, tapeta, pogoda, kamery, rozmiary i ikony kafli, zakładki widok/układ.
 - 0.1.1: edytor i widok domyślnie za logowaniem, wrażliwe przełączniki z przytrzymaniem, ostrzeżenie o złym PIN-ie.
 - 0.1.0: pierwsza wersja.
