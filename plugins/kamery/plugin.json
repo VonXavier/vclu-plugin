@@ -1,0 +1,67 @@
+{
+  "id": "kamery",
+  "name": "Kamery Pro",
+  "version": "0.1.0",
+  "api": 2,
+  "requires": { "vclu": ">=1.14.0" },
+  "permissions": {
+    "lan": {
+      "why": {
+        "pl": "Zdjęcia, zdarzenia, PTZ i szukanie kamer IP w sieci domowej. Kamery ONVIF bywają na różnych portach (80, 8000, 8080, 2020)",
+        "en": "Snapshots, events, PTZ and finding IP cameras on the home network. ONVIF cameras use various ports (80, 8000, 8080, 2020)"
+      }
+    },
+    "tcp": {
+      "ports": [80, 8000, 8080],
+      "why": {
+        "pl": "Strumień zdarzeń Hikvision (alertStream) i Dahua (eventManager): długie połączenie HTTP, którego zwykłe zapytanie nie utrzyma",
+        "en": "The Hikvision (alertStream) and Dahua (eventManager) event streams: a long HTTP connection a plain request cannot hold"
+      }
+    },
+    "udp": {
+      "ports": [3702],
+      "broadcast": [3702],
+      "why": {
+        "pl": "Szukanie kamer ONVIF w sieci (WS-Discovery)",
+        "en": "Finding ONVIF cameras on the network (WS-Discovery)"
+      }
+    }
+  },
+  "description": "Kamery IP jako czujniki: zdarzenia na żywo (ruch, osoba, pojazd, linia, strefa, sabotaż) z Hikvision, Dahua, Reolink i ONVIF, kreator z wykrywaniem kamer, obiekty dla Grentona, watchdog, galeria klatek, PTZ, tryb prywatności i opcjonalne powiadomienia w aplikacji vclu",
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "tags": ["kamery", "camera", "onvif", "hikvision", "dahua", "reolink", "grenton"],
+  "docs": [
+    { "title": "README", "file": "README.md" }
+  ],
+  "actions": [
+    {
+      "name": "preset",
+      "description": {
+        "pl": "Obróć kamerę PTZ do zapisanego presetu, np. kamera brama, preset 2.",
+        "en": "Turn a PTZ camera to a saved preset, e.g. camera brama, preset 2."
+      },
+      "params": {
+        "camera": {
+          "type": "string",
+          "required": true,
+          "description": { "pl": "Id kamery z kreatora, np. brama", "en": "The camera id from the wizard, e.g. brama" }
+        },
+        "preset": {
+          "type": "string",
+          "required": true,
+          "description": { "pl": "Numer presetu (token ONVIF dla innych marek), np. 2", "en": "The preset number (ONVIF token for other brands), e.g. 2" }
+        }
+      }
+    },
+    {
+      "name": "status",
+      "description": {
+        "pl": "Stan kamer (online, czas odpowiedzi, zdarzenia, prywatność) i 10 ostatnich zdarzeń.",
+        "en": "Camera state (online, response time, events, privacy) and the last 10 events."
+      }
+    }
+  ]
+}

@@ -1,0 +1,239 @@
+{
+  "code": true,
+  "settings": {
+    "username": {
+      "type": "string", "required": true,
+      "label": { "pl": "Użytkownik kamer", "en": "Camera user" },
+      "description": { "pl": "Osobny użytkownik tylko do podglądu, jak w tutorialu, ten sam na wszystkich kamerach. Do PTZ potrzebne prawo sterowania PTZ. Zapisz, potem Wykryj", "en": "A separate view-only user, as in the tutorial, the same on every camera. PTZ needs the PTZ control right. Save, then Discover" }
+    },
+    "password": {
+      "type": "secret", "required": true,
+      "label": { "pl": "Hasło kamer", "en": "Camera password" },
+      "description": { "pl": "Nie trafia do kodu modułu ani do przeglądarki", "en": "Never goes into the module code or the browser" }
+    },
+    "subnet": {
+      "type": "string", "default": "192.168.1",
+      "label": { "pl": "Podsieć do skanu", "en": "Subnet to scan" },
+      "description": { "pl": "Trzy pierwsze liczby adresu, np. 192.168.1. Puste = tylko WS-Discovery i dodatkowe adresy", "en": "The first three numbers, e.g. 192.168.1. Empty = only WS-Discovery and extra addresses" }
+    },
+    "extraHosts": {
+      "type": "string",
+      "label": { "pl": "Dodatkowe adresy kamer", "en": "Extra camera addresses" },
+      "description": { "pl": "Oddzielone przecinkami, z portem gdy inny niż 80, np. 10.0.5.20, 192.168.1.30:8000", "en": "Comma separated, with the port when not 80, e.g. 10.0.5.20, 192.168.1.30:8000" }
+    },
+
+    "notify": {
+      "type": "boolean", "default": false,
+      "label": { "pl": "Powiadomienia w aplikacji vclu", "en": "Notifications in the vclu app" },
+      "description": { "pl": "Wyłączone, dopóki ich nie włączysz. Przez chmurę vclu, bez Telegrama. Wymaga sparowania vCLU z chmurą", "en": "Off until you switch them on. Through the vclu cloud, no Telegram. Needs vCLU paired with the cloud" }
+    },
+    "notifyTypes": {
+      "type": "enum", "default": "any", "showIf": { "notify": true },
+      "options": ["any", "smart", "person"],
+      "optionLabels": {
+        "any": { "pl": "Każde zdarzenie (też zwykły ruch)", "en": "Every event (plain motion too)" },
+        "smart": { "pl": "Osoba, pojazd, linia, strefa, sabotaż (bez zwykłego ruchu)", "en": "Person, vehicle, line, zone, tamper (no plain motion)" },
+        "person": { "pl": "Tylko osoba", "en": "Person only" }
+      },
+      "label": { "pl": "O czym powiadamiać", "en": "Notify about" },
+      "description": { "pl": "Osoba i pojazd tylko z kamer z detekcją AI (Hikvision AcuSense, Dahua SMD, Reolink AI)", "en": "Person and vehicle only from cameras with AI detection (Hikvision AcuSense, Dahua SMD, Reolink AI)" }
+    },
+    "armMode": {
+      "type": "enum", "default": "always", "showIf": { "notify": true },
+      "options": ["always", "away", "grenton", "manual"],
+      "optionLabels": {
+        "always": { "pl": "Zawsze", "en": "Always" },
+        "away": { "pl": "Gdy nikogo nie ma w domu (obecność z aplikacji vclu)", "en": "When nobody is home (presence from the vclu app)" },
+        "grenton": { "pl": "Gdy obiekt Grenton = 1 (np. alarm uzbrojony)", "en": "When a Grenton object = 1 (e.g. alarm armed)" },
+        "manual": { "pl": "Przycisk Uzbrój/Rozbrój na dashboardzie", "en": "Arm/Disarm button on the dashboard" }
+      },
+      "label": { "pl": "Kiedy powiadamiać", "en": "When to notify" }
+    },
+    "armObject": {
+      "type": "object", "showIf": { "armMode": "grenton" },
+      "label": { "pl": "Obiekt uzbrojenia", "en": "Arming object" },
+      "description": { "pl": "Ścieżka z Debug → Registry, np. CLU221010939.DOU0010 albo cecha alarmu. Wartość różna od 0 = uzbrojone", "en": "Path from Debug → Registry, e.g. CLU221010939.DOU0010 or an alarm feature. Non-zero = armed" }
+    },
+    "cooldown": {
+      "type": "number", "default": 120, "min": 10, "max": 86400, "unit": "s", "showIf": { "notify": true },
+      "label": { "pl": "Przerwa między powiadomieniami z jednej kamery", "en": "Gap between notifications from one camera" },
+      "description": { "pl": "Chmura przyjmuje 5 powiadomień na minutę i 30 na godzinę na dom; plugin zostawia zapas dla reszty kodu", "en": "The cloud takes 5 notifications a minute and 30 an hour per home; the plugin leaves room for your other code" }
+    },
+    "notifyOffline": {
+      "type": "boolean", "default": true, "showIf": { "notify": true },
+      "label": { "pl": "Powiadamiaj, gdy kamera przestanie odpowiadać", "en": "Notify when a camera stops answering" }
+    },
+    "notifyAdmins": {
+      "type": "boolean", "default": false, "showIf": { "notify": true },
+      "label": { "pl": "Tylko do administratorów", "en": "Admins only" },
+      "description": { "pl": "Wyłączone = do wszystkich domowników", "en": "Off = to every household member" }
+    },
+
+    "privacy": {
+      "type": "boolean", "default": false,
+      "label": { "pl": "Tryb prywatności kamer wewnętrznych", "en": "Privacy mode for indoor cameras" },
+      "description": { "pl": "Gdy ktoś jest w domu (obecność z aplikacji vclu), kamery oznaczone jako wewnętrzne nie dają zdarzeń, klatek ani podglądu na dashboardzie", "en": "When someone is home (presence from the vclu app), cameras marked indoor give no events, frames or dashboard view" }
+    },
+    "holdSeconds": {
+      "type": "number", "default": 10, "min": 2, "max": 600, "unit": "s",
+      "label": { "pl": "Jak długo trzymać 1 po zdarzeniu", "en": "How long to hold 1 after an event" },
+      "description": { "pl": "Hikvision i ONVIF podają tylko „jest ruch”, bez końca; tyle sekund po ostatnim zgłoszeniu obiekt wraca do 0", "en": "Hikvision and ONVIF only say \"motion\", with no end; this many seconds after the last report the object goes back to 0" }
+    },
+    "watchdogMinutes": {
+      "type": "number", "default": 3, "min": 1, "max": 120, "unit": "min",
+      "label": { "pl": "Offline po", "en": "Offline after" },
+      "description": { "pl": "Plugin pobiera zdjęcie z każdej kamery co minutę; tyle minut bez odpowiedzi to offline", "en": "The plugin fetches a snapshot from each camera every minute; this many minutes without an answer is offline" }
+    },
+    "gallerySize": {
+      "type": "number", "default": 6, "min": 0, "max": 20,
+      "label": { "pl": "Klatek w galerii na kamerę", "en": "Gallery frames per camera" },
+      "description": { "pl": "Zdjęcia z ostatnich zdarzeń, w pamięci (po restarcie vCLU galeria jest pusta, dziennik zdarzeń zostaje). 0 = bez galerii", "en": "Snapshots of the last events, in memory (empty after a vCLU restart, the event log stays). 0 = no gallery" }
+    },
+    "captureFrames": {
+      "type": "number", "default": 1, "min": 1, "max": 3,
+      "label": { "pl": "Zdjęć na zdarzenie", "en": "Snapshots per event" },
+      "description": { "pl": "Co 1,5 s", "en": "Every 1.5 s" }
+    },
+    "galleryPort": {
+      "type": "number", "default": 8095, "min": 1024, "max": 65535,
+      "label": { "pl": "Port serwera galerii", "en": "Gallery server port" },
+      "description": { "pl": "Lokalny HTTPServer vCLU, z którego vCLU bierze klatki (z hasłem). Jeśli inny moduł już uruchomił HTTPServer, wpisz jego port", "en": "The local vCLU HTTPServer vCLU takes frames from (with a password). If another module already started HTTPServer, enter its port" }
+    },
+    "pollSeconds": {
+      "type": "number", "default": 2, "min": 1, "max": 30, "unit": "s",
+      "label": { "pl": "Odpytywanie Reolink", "en": "Reolink polling" },
+      "description": { "pl": "Reolink nie ma strumienia zdarzeń przez HTTP, plugin pyta o ruch i AI co tyle sekund", "en": "Reolink has no HTTP event stream, the plugin asks for motion and AI every this many seconds" }
+    },
+    "rules": {
+      "type": "string",
+      "label": { "pl": "Reguły Grenton → kamera", "en": "Grenton → camera rules" },
+      "description": { "pl": "Oddzielone średnikiem. CLU.DIN0001 -> brama:2 obraca do presetu 2 przy włączeniu, brama:2@60 wraca po 60 s do pierwszego presetu, brama:zdjecie zapisuje klatkę i powiadamia (np. dzwonek)", "en": "Separated by semicolons. CLU.DIN0001 -> brama:2 turns to preset 2 on switch-on, brama:2@60 goes back to the first preset after 60 s, brama:zdjecie saves a frame and notifies (e.g. a doorbell)" }
+    },
+
+    "dashboard": {
+      "type": "boolean", "default": true,
+      "label": { "pl": "Dashboard Kamery", "en": "Cameras dashboard" },
+      "description": { "pl": "Podgląd, stan, przyciski PTZ, galeria zdarzeń, wstrzymanie powiadomień", "en": "Live view, state, PTZ buttons, event gallery, notification pause" }
+    },
+    "dashboardRemote": {
+      "type": "boolean", "default": false, "showIf": { "dashboard": true },
+      "label": { "pl": "Dashboard w aplikacji vclu poza domem (przez chmurę)", "en": "Dashboard in the vclu app away from home (via cloud)" }
+    },
+    "dashboardPin": {
+      "type": "string", "showIf": { "dashboard": true },
+      "label": { "pl": "PIN dashboardu (opcjonalnie)", "en": "Dashboard PIN (optional)" },
+      "description": { "pl": "4-8 cyfr. Puste = logowanie do vCLU", "en": "4-8 digits. Empty = vCLU login" }
+    },
+    "tileRefresh": {
+      "type": "number", "default": 5, "min": 2, "max": 60, "unit": "s", "showIf": { "dashboard": true },
+      "label": { "pl": "Odświeżanie podglądu", "en": "Live view refresh" }
+    }
+  },
+  "devices": {
+    "discover": true,
+    "max": 32,
+    "fields": {
+      "enabled": {
+        "type": "boolean", "default": true,
+        "label": { "pl": "Włączona", "en": "Enabled" }
+      },
+      "id": {
+        "type": "string", "required": true,
+        "label": { "pl": "Id", "en": "Id" },
+        "description": { "pl": "Małe litery, cyfry i _ (do Camera.register i ścieżek kamery.<id>_ruch)", "en": "Lowercase letters, digits and _ (for Camera.register and kamery.<id>_ruch paths)" }
+      },
+      "name": {
+        "type": "string", "required": true,
+        "label": { "pl": "Nazwa", "en": "Name" }
+      },
+      "area": {
+        "type": "string",
+        "label": { "pl": "Pomieszczenie", "en": "Room" }
+      },
+      "brand": {
+        "type": "enum", "required": true, "default": "onvif",
+        "options": ["hikvision", "dahua", "reolink", "onvif"],
+        "optionLabels": {
+          "hikvision": { "pl": "Hikvision / HiWatch", "en": "Hikvision / HiWatch" },
+          "dahua": { "pl": "Dahua / Imou / Amcrest", "en": "Dahua / Imou / Amcrest" },
+          "reolink": { "pl": "Reolink", "en": "Reolink" },
+          "onvif": { "pl": "Inna (ONVIF)", "en": "Other (ONVIF)" }
+        },
+        "label": { "pl": "Marka", "en": "Brand" }
+      },
+      "host": {
+        "type": "string", "required": true,
+        "label": { "pl": "Adres IP", "en": "IP address" },
+        "description": { "pl": "Stały adres (ustawiony w kamerze albo zarezerwowany w routerze)", "en": "A static address (set in the camera or reserved in the router)" }
+      },
+      "model": {
+        "type": "string", "readonly": true,
+        "label": { "pl": "Model", "en": "Model" }
+      },
+      "status": {
+        "type": "string", "readonly": true,
+        "label": { "pl": "Wynik wykrywania", "en": "Discovery result" }
+      },
+      "events": {
+        "type": "enum", "default": "auto",
+        "options": ["auto", "onvif", "off"],
+        "optionLabels": {
+          "auto": { "pl": "Natywne API marki (najszybsze)", "en": "The brand's own API (fastest)" },
+          "onvif": { "pl": "ONVIF PullPoint", "en": "ONVIF PullPoint" },
+          "off": { "pl": "Bez zdarzeń (tylko podgląd)", "en": "No events (view only)" }
+        },
+        "label": { "pl": "Zdarzenia", "en": "Events" }
+      },
+      "expose": {
+        "type": "enum", "default": "basic",
+        "options": ["basic", "all", "none"],
+        "optionLabels": {
+          "basic": { "pl": "Ruch i online", "en": "Motion and online" },
+          "all": { "pl": "Wszystko: ruch, osoba, pojazd, linia, strefa, sabotaż, online", "en": "All: motion, person, vehicle, line, zone, tamper, online" },
+          "none": { "pl": "Nie wystawiaj", "en": "Don't expose" }
+        },
+        "label": { "pl": "Wystaw do Home Assistanta / Apple Home", "en": "Expose to Home Assistant / Apple Home" }
+      },
+      "indoor": {
+        "type": "boolean", "default": false,
+        "label": { "pl": "Wewnętrzna (tryb prywatności)", "en": "Indoor (privacy mode)" }
+      },
+      "notify": {
+        "type": "boolean", "default": true,
+        "label": { "pl": "Powiadomienia z tej kamery", "en": "Notifications from this camera" },
+        "description": { "pl": "Działa, gdy powiadomienia są włączone w ustawieniach pluginu", "en": "Works when notifications are on in the plugin settings" }
+      },
+      "gMotion": {
+        "type": "object",
+        "label": { "pl": "Grenton: ruch", "en": "Grenton: motion" },
+        "description": { "pl": "Obiekt CLU dostaje 1 przy zdarzeniu i 0 po czasie podtrzymania, np. CLU221010939.DOU0020 albo cecha", "en": "The CLU object gets 1 on an event and 0 after the hold time, e.g. CLU221010939.DOU0020 or a feature" }
+      },
+      "gPerson": {
+        "type": "object",
+        "label": { "pl": "Grenton: osoba", "en": "Grenton: person" }
+      },
+      "gVehicle": {
+        "type": "object",
+        "label": { "pl": "Grenton: pojazd", "en": "Grenton: vehicle" }
+      },
+      "gLine": {
+        "type": "object",
+        "label": { "pl": "Grenton: przekroczenie linii", "en": "Grenton: line crossing" }
+      },
+      "gOnline": {
+        "type": "object",
+        "label": { "pl": "Grenton: kamera online", "en": "Grenton: camera online" }
+      },
+      "presets": {
+        "type": "string",
+        "label": { "pl": "Presety PTZ", "en": "PTZ presets" },
+        "description": { "pl": "Numer=nazwa, przecinkami, np. 1=Brama, 2=Podjazd. Przyciski na dashboardzie; pierwszy to pozycja powrotu", "en": "Number=name, comma separated, e.g. 1=Brama, 2=Podjazd. Dashboard buttons; the first is the return position" }
+      },
+      "extra": {
+        "type": "string", "readonly": true,
+        "label": { "pl": "Adresy (wykryte)", "en": "Addresses (discovered)" },
+        "description": { "pl": "Port, zdjęcie, RTSP: wypełnia się samo", "en": "Port, snapshot, RTSP: filled in by itself" }
+      }
+    }
+  }
+}
