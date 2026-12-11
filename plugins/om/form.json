@@ -1,0 +1,209 @@
+{
+  "settings": {
+    "host": {
+      "type": "host",
+      "required": true,
+      "label": {
+        "pl": "Adres IP tego serwera vCLU",
+        "en": "This vCLU server's IP"
+      },
+      "description": {
+        "pl": "Adres IP serwera, na którym działa vCLU, tak jak widzą go CLU (np. 192.168.1.9). Trafia do ramek zapytań i do restartu CLU",
+        "en": "The IP of the server vCLU runs on as the CLUs see it. It goes into the request frames and the CLU restart"
+      }
+    },
+    "key": {
+      "type": "secret",
+      "required": true,
+      "label": {
+        "pl": "Klucz projektu Grenton",
+        "en": "Grenton project key"
+      },
+      "description": {
+        "pl": "Klucz AES-128 Twojego projektu (16 bajtów: base64 albo 32 znaki hex). Ten sam, który wpisałeś w vCLU dla prawdziwego CLU. Plugin go nie zawiera",
+        "en": "The AES-128 key of your project (16 bytes: base64 or 32 hex characters). The same one you gave vCLU for a real CLU. The plugin does not ship it"
+      }
+    },
+    "iv": {
+      "type": "secret",
+      "required": true,
+      "label": {
+        "pl": "IV projektu Grenton",
+        "en": "Grenton project IV"
+      },
+      "description": {
+        "pl": "Wektor IV projektu (16 bajtów: base64 albo 32 znaki hex)",
+        "en": "The project IV (16 bytes: base64 or 32 hex characters)"
+      }
+    },
+    "bcastKey": {
+      "type": "secret",
+      "label": {
+        "pl": "Klucz rozgłoszeniowy (opcjonalnie)",
+        "en": "Broadcast key (optional)"
+      },
+      "description": {
+        "pl": "Tylko do wykrywania CLU w sieci (dscvr). Bez niego dodajesz CLU ręcznie, po adresie IP",
+        "en": "Only for finding CLUs on the network (dscvr). Without it you add CLUs by hand, by IP"
+      }
+    },
+    "bcastIv": {
+      "type": "secret",
+      "label": {
+        "pl": "IV rozgłoszeniowy (opcjonalnie)",
+        "en": "Broadcast IV (optional)"
+      },
+      "description": {
+        "pl": "Do pary z kluczem rozgłoszeniowym",
+        "en": "Pairs with the broadcast key"
+      }
+    },
+    "writeEnabled": {
+      "type": "boolean",
+      "default": false,
+      "label": {
+        "pl": "Zezwól na zapis do CLU",
+        "en": "Allow writing to CLUs"
+      },
+      "description": {
+        "pl": "Domyślnie wyłączone: plugin tylko czyta. Po włączeniu działają: przywracanie plików, restart, ustawianie zmiennych i własne skrypty. Przed każdym zapisem plików powstaje kopia bezpieczeństwa",
+        "en": "Off by default: the plugin only reads. When on: restoring files, restart, setting variables and custom scripts work. A safety backup is made before every file write"
+      }
+    },
+    "files": {
+      "type": "string",
+      "default": "MAIN.LUA,OM.LUA,USER.LUA,CONFIG.JSON,config.txt",
+      "label": {
+        "pl": "Pliki do kopii",
+        "en": "Files to back up"
+      },
+      "description": {
+        "pl": "Po przecinku. TFTP nie umie wylistować katalogu, więc podajesz nazwy. Brakujący na CLU plik jest pomijany",
+        "en": "Comma separated. TFTP cannot list a directory, so you name the files. A file missing on the CLU is skipped"
+      }
+    },
+    "drive": {
+      "type": "string",
+      "default": "a:\\",
+      "label": {
+        "pl": "Przedrostek ścieżki TFTP",
+        "en": "TFTP path prefix"
+      },
+      "description": {
+        "pl": "Dysk CLU, z którego czytasz pliki: domyślnie a:\\ jak w Object Managerze. Gdy CLU go nie przyjmuje, plugin próbuje też samej nazwy pliku",
+        "en": "The CLU drive the files are read from: a:\\ by default as in Object Manager. When the CLU does not take it, the plugin also tries the bare file name"
+      }
+    },
+    "timeoutSeconds": {
+      "type": "number",
+      "default": 4,
+      "min": 1,
+      "max": 30,
+      "unit": "s",
+      "label": {
+        "pl": "Czas na odpowiedź CLU",
+        "en": "CLU response time"
+      },
+      "description": {
+        "pl": "Na jedną próbę; zapytania są ponawiane raz. Przy CLU na WiFi lub VPN daj więcej",
+        "en": "Per attempt; requests are repeated once. Give more for a CLU over WiFi or VPN"
+      }
+    },
+    "keepBackups": {
+      "type": "number",
+      "default": 10,
+      "min": 1,
+      "max": 100,
+      "label": {
+        "pl": "Ile kopii trzymać na CLU",
+        "en": "Backups kept per CLU"
+      }
+    },
+    "maxBackupMB": {
+      "type": "number",
+      "default": 16,
+      "min": 1,
+      "max": 200,
+      "unit": "MB",
+      "label": {
+        "pl": "Limit pamięci na kopie",
+        "en": "Backup storage limit"
+      },
+      "description": {
+        "pl": "Łącznie dla wszystkich CLU, kopie trzyma magazyn pluginu. Przy przekroczeniu znikają najstarsze (najnowsza kopia każdego CLU zostaje)",
+        "en": "In total for all CLUs, kept in the plugin's store. When exceeded the oldest go (each CLU's latest stays)"
+      }
+    },
+    "autoBackupHours": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 720,
+      "unit": "h",
+      "label": {
+        "pl": "Kopia automatyczna co (godzin)",
+        "en": "Automatic backup every (hours)"
+      },
+      "description": {
+        "pl": "0 = wyłączona. Plugin sprawdza CLU i zapisuje nową kopię tylko wtedy, gdy ktoś zmienił pliki (np. wysłał projekt z Object Managera)",
+        "en": "0 = off. The plugin checks the CLUs and stores a new backup only when someone changed the files (e.g. sent a project from Object Manager)"
+      }
+    }
+  },
+  "devices": {
+    "max": 50,
+    "discover": true,
+    "fields": {
+      "name": {
+        "type": "string",
+        "required": true,
+        "label": {
+          "pl": "Nazwa",
+          "en": "Name"
+        },
+        "description": {
+          "pl": "Np. Parter. Pojawia się na dashboardzie i w akcjach",
+          "en": "E.g. Ground floor. Shown on the dashboard and in the actions"
+        }
+      },
+      "host": {
+        "type": "host",
+        "required": true,
+        "label": {
+          "pl": "Adres IP CLU",
+          "en": "CLU IP"
+        }
+      },
+      "id": {
+        "type": "string",
+        "label": {
+          "pl": "Id CLU z Object Managera",
+          "en": "CLU id from Object Manager"
+        },
+        "description": {
+          "pl": "Np. CLU221000290. Potrzebne tylko do zapytań o firmware, zmienne i skrypty; kopie plików działają bez niego",
+          "en": "E.g. CLU221000290. Only needed for firmware, variable and script requests; file backups work without it"
+        }
+      },
+      "enabled": {
+        "type": "boolean",
+        "default": true,
+        "label": {
+          "pl": "Włączony",
+          "en": "Enabled"
+        }
+      },
+      "files": {
+        "type": "string",
+        "label": {
+          "pl": "Własna lista plików",
+          "en": "Own file list"
+        },
+        "description": {
+          "pl": "Po przecinku; puste = lista z ustawień",
+          "en": "Comma separated; empty = the list from the settings"
+        }
+      }
+    }
+  }
+}

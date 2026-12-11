@@ -1,0 +1,152 @@
+{
+  "id": "om",
+  "name": "OM: odczyt i zapis CLU",
+  "version": "0.1.0",
+  "api": 2,
+  "requires": { "vclu": ">=1.14.0" },
+  "permissions": {
+    "clu": {
+      "why": {
+        "pl": "Rozmowa z Twoimi CLU na poziomie ramek (UDP 1234, szyfrowanie kluczem projektu, który podasz w ustawieniach): odczyt informacji, uruchamianie TFTP i restart CLU. Wykrywanie CLU w sieci wymaga zgody na broadcast w panelu",
+        "en": "Frame-level talk to your CLUs (UDP 1234, encrypted with the project key you enter in the settings): reading info, starting TFTP and restarting a CLU. Finding CLUs on the network needs the broadcast consent in the panel"
+      }
+    },
+    "tftp": {
+      "why": {
+        "pl": "Odczyt plików konfiguracji z CLU (kopia zapasowa, porównanie) i zapis plików z powrotem (przywracanie). TFTP nie ma uwierzytelniania, więc zgoda jest osobna",
+        "en": "Reading configuration files from a CLU (backup, comparison) and writing them back (restore). TFTP has no authentication, so the consent is separate"
+      }
+    }
+  },
+  "description": "Odczyt i zapis konfiguracji CLU z vCLU, jak Object Manager: kopie zapasowe plików z CLU przez TFTP, wykrywanie zmian projektu, różnice między wersjami, przywracanie ze sprawdzeniem i restartem, zmienne użytkownika i skrypty CLU",
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "tags": ["grenton", "om", "object-manager", "tftp", "backup", "clu"],
+  "docs": [
+    { "title": "README", "file": "README.md" }
+  ],
+  "dashboards": [
+    {
+      "id": "om",
+      "name": { "pl": "OM: CLU", "en": "OM: CLUs" },
+      "description": { "pl": "Kopie konfiguracji CLU, zmiany projektu i przywracanie", "en": "CLU configuration backups, project changes and restore" }
+    }
+  ],
+  "actions": [
+    {
+      "name": "status",
+      "description": { "pl": "Stan wtyczki: lista CLU, ostatnie kopie, wykryte zmiany projektu, zapis włączony lub nie, kolejka zadań.", "en": "Plugin state: the CLUs, latest backups, detected project changes, whether writing is enabled, the job queue." }
+    },
+    {
+      "name": "job",
+      "description": { "pl": "Wynik zadania (kopia, przywracanie, informacja...) po jego numerze. Bez numeru: ostatnie zadania. Zadania sieciowe działają w tle.", "en": "The result of a job (backup, restore, info...) by its number. Without a number: the latest jobs. Network jobs run in the background." },
+      "params": {
+        "id": { "type": "number", "description": { "pl": "Numer zadania z odpowiedzi innej akcji", "en": "The job number from another action's answer" } }
+      }
+    },
+    {
+      "name": "discover",
+      "description": { "pl": "Szuka CLU w sieci (broadcast dscvr). Wymaga klucza i IV rozgłoszeniowego w ustawieniach oraz zgody na wykrywanie w panelu.", "en": "Finds CLUs on the network (dscvr broadcast). Needs the broadcast key and IV in the settings and the discovery consent in the panel." }
+    },
+    {
+      "name": "info",
+      "description": { "pl": "Pyta CLU o wersję firmware (get 17) i czas odpowiedzi. Potrzebuje id CLU w konfiguracji, np. CLU221000290.", "en": "Asks a CLU for its firmware (get 17) and the response time. Needs the CLU id in the configuration, e.g. CLU221000290." },
+      "params": {
+        "clu": { "type": "string", "required": true, "description": { "pl": "Nazwa lub id CLU z konfiguracji", "en": "The CLU name or id from the configuration" } }
+      }
+    },
+    {
+      "name": "backup",
+      "description": { "pl": "Czyta pliki konfiguracji z CLU przez TFTP i zapisuje nową kopię, jeśli coś się zmieniło od poprzedniej. Bez clu: wszystkie włączone CLU po kolei.", "en": "Reads the configuration files from a CLU over TFTP and stores a new backup when something changed since the last one. Without clu: every enabled CLU in turn." },
+      "params": {
+        "clu": { "type": "string", "description": { "pl": "Nazwa lub id CLU, pomiń dla wszystkich", "en": "The CLU name or id, leave out for all" } },
+        "force": { "type": "boolean", "description": { "pl": "Zapisz kopię nawet bez zmian", "en": "Store a backup even without changes" } },
+        "label": { "type": "string", "description": { "pl": "Opis kopii, np. przed zmianą alarmu", "en": "A label for the backup, e.g. before the alarm change" } }
+      }
+    },
+    {
+      "name": "snapshots",
+      "description": { "pl": "Lista kopii konfiguracji CLU (numer, data, opis, pliki, rozmiar).", "en": "The list of a CLU's configuration backups (id, date, label, files, size)." },
+      "params": {
+        "clu": { "type": "string", "required": true, "description": { "pl": "Nazwa lub id CLU", "en": "The CLU name or id" } }
+      }
+    },
+    {
+      "name": "show",
+      "description": { "pl": "Pokazuje zawartość pliku z kopii (tekst, obcięty do kilku tysięcy znaków) albo rozmiar i sumę kontrolną pliku binarnego.", "en": "Shows a file's content from a backup (text, cut to a few thousand characters) or the size and checksum of a binary file." },
+      "params": {
+        "clu": { "type": "string", "required": true, "description": { "pl": "Nazwa lub id CLU", "en": "The CLU name or id" } },
+        "file": { "type": "string", "required": true, "description": { "pl": "Nazwa pliku, np. OM.LUA", "en": "The file name, e.g. OM.LUA" } },
+        "snapshot": { "type": "string", "description": { "pl": "Numer kopii, domyślnie najnowsza", "en": "The backup id, the latest by default" } },
+        "from": { "type": "number", "description": { "pl": "Od której linii pokazać, domyślnie 1", "en": "The line to start from, 1 by default" } }
+      }
+    },
+    {
+      "name": "diff",
+      "description": { "pl": "Różnice w pliku między dwiema kopiami albo między kopią a tym, co jest teraz na CLU (live). Domyślnie: najnowsza kopia kontra live.", "en": "The differences in a file between two backups, or between a backup and what is on the CLU now (live). By default: the latest backup against live." },
+      "params": {
+        "clu": { "type": "string", "required": true, "description": { "pl": "Nazwa lub id CLU", "en": "The CLU name or id" } },
+        "file": { "type": "string", "description": { "pl": "Nazwa pliku, domyślnie OM.LUA", "en": "The file name, OM.LUA by default" } },
+        "from": { "type": "string", "description": { "pl": "Numer starszej kopii, domyślnie najnowsza", "en": "The older backup's id, the latest by default" } },
+        "to": { "type": "string", "description": { "pl": "Numer nowszej kopii albo live, domyślnie live", "en": "The newer backup's id or live, live by default" } }
+      }
+    },
+    {
+      "name": "restore",
+      "description": { "pl": "Wgrywa pliki z kopii z powrotem na CLU przez TFTP: najpierw bezpieczna kopia obecnego stanu, potem zapis, sprawdzenie odczytem i opcjonalnie restart. Wymaga włączonego zapisu w ustawieniach.", "en": "Writes the files of a backup back to the CLU over TFTP: first a safety backup of the present state, then the write, a read-back check and optionally a restart. Needs writing enabled in the settings." },
+      "confirm": true,
+      "params": {
+        "clu": { "type": "string", "required": true, "description": { "pl": "Nazwa lub id CLU", "en": "The CLU name or id" } },
+        "snapshot": { "type": "string", "description": { "pl": "Numer kopii, domyślnie najnowsza", "en": "The backup id, the latest by default" } },
+        "files": { "type": "string", "description": { "pl": "Pliki po przecinku, np. OM.LUA,USER.LUA; domyślnie wszystkie z kopii", "en": "Files separated by commas, e.g. OM.LUA,USER.LUA; all of the backup by default" } },
+        "reset": { "type": "boolean", "description": { "pl": "Zrestartuj CLU po zapisie, żeby wczytało pliki", "en": "Restart the CLU after the write so it loads the files" } }
+      }
+    },
+    {
+      "name": "reset",
+      "description": { "pl": "Restartuje CLU (req_reset), tak jak Object Manager po wysłaniu projektu. Wymaga włączonego zapisu w ustawieniach.", "en": "Restarts a CLU (req_reset), as Object Manager does after sending a project. Needs writing enabled in the settings." },
+      "confirm": true,
+      "params": {
+        "clu": { "type": "string", "required": true, "description": { "pl": "Nazwa lub id CLU", "en": "The CLU name or id" } }
+      }
+    },
+    {
+      "name": "var_get",
+      "description": { "pl": "Czyta zmienną użytkownika CLU (getVar) zdefiniowaną w Object Managerze.", "en": "Reads a CLU user variable (getVar) defined in Object Manager." },
+      "params": {
+        "clu": { "type": "string", "required": true, "description": { "pl": "Nazwa lub id CLU", "en": "The CLU name or id" } },
+        "name": { "type": "string", "required": true, "description": { "pl": "Nazwa zmiennej", "en": "The variable name" } }
+      }
+    },
+    {
+      "name": "var_set",
+      "description": { "pl": "Ustawia zmienną użytkownika CLU (setVar). Wymaga włączonego zapisu w ustawieniach.", "en": "Sets a CLU user variable (setVar). Needs writing enabled in the settings." },
+      "confirm": true,
+      "params": {
+        "clu": { "type": "string", "required": true, "description": { "pl": "Nazwa lub id CLU", "en": "The CLU name or id" } },
+        "name": { "type": "string", "required": true, "description": { "pl": "Nazwa zmiennej", "en": "The variable name" } },
+        "value": { "type": "string", "required": true, "description": { "pl": "Wartość: liczba, true/false albo tekst", "en": "The value: a number, true/false or text" } }
+      }
+    },
+    {
+      "name": "run",
+      "description": { "pl": "Wykonuje wyrażenie Lua na CLU i zwraca wynik. CLU samo dokleja return, więc pisz samo wyrażenie. Wymaga włączonego zapisu w ustawieniach.", "en": "Runs a Lua expression on a CLU and returns the result. The CLU adds return itself, so write the expression only. Needs writing enabled in the settings." },
+      "confirm": true,
+      "params": {
+        "clu": { "type": "string", "required": true, "description": { "pl": "Nazwa lub id CLU", "en": "The CLU name or id" } },
+        "script": { "type": "string", "required": true, "description": { "pl": "Wyrażenie, np. CLU221000290:get(17)", "en": "The expression, e.g. CLU221000290:get(17)" } }
+      }
+    },
+    {
+      "name": "prune",
+      "description": { "pl": "Usuwa najstarsze kopie CLU, zostawia podaną liczbę najnowszych.", "en": "Deletes a CLU's oldest backups, keeping the given number of the newest." },
+      "confirm": true,
+      "params": {
+        "clu": { "type": "string", "required": true, "description": { "pl": "Nazwa lub id CLU", "en": "The CLU name or id" } },
+        "keep": { "type": "number", "required": true, "description": { "pl": "Ile najnowszych kopii zostawić", "en": "How many of the newest backups to keep" } }
+      }
+    }
+  ]
+}
