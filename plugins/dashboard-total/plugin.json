@@ -1,7 +1,7 @@
 {
   "id": "dashboard-total",
   "name": "Dashboard Total",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Natywny dashboard vCLU ze wszystkim w jednym: kafle z rejestru, edycja w aplikacji, pokoje, sceny, plany, energia, wykresy, plan domu. Kreator generuje moduł.",
   "author": "VonXavier",
   "api": 2,

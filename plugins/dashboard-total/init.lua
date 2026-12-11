@@ -5,7 +5,7 @@
 
 local plugin = Plugin:new("dashboard-total", {
   name = "Dashboard Total",
-  version = "0.1.0"
+  version = "0.1.1"
 })
 
 local TEMPLATE = [==[
@@ -20,6 +20,7 @@ local CFG = {
   roles     = @@ROLES@@,
   editPin   = @@EDITPIN@@,
   editRoles = @@EDITROLES@@,
+  securePin = @@SECUREPIN@@,  -- osobna strona Wrażliwe, tylko w domu (nil = brak strony)
   sensors   = @@SENSORS@@,
   camRemote = @@CAMREMOTE@@,  -- kamery także przez chmurę
   sensitive = @@SENSITIVE@@,
@@ -308,13 +309,23 @@ local function access(b, pin, roles, login)
   end
 end
 
--- Sekcje z obiektami jednej strony (idx = nil: główna)
+-- Strona Wrażliwe istnieje, gdy jest jej PIN i jakieś słowa wrażliwe
+local function secureOn() return CFG.securePin ~= nil and #CFG.sensitive > 0 end
+local function isSensitive(w)
+  return hasMatch(CFG.sensitive, w.path .. " " .. w.name .. " " .. label(w), true)
+end
+
+-- Sekcje z obiektami jednej strony (idx = nil: główna; idx = "secure": tylko wrażliwe)
 local function addSections(b, idx)
   local groups, order = layout()
+  local secure = idx == "secure"
   for _, g in ipairs(order) do
     local visible = {}
     for _, w in ipairs(groups[g]) do
-      if not st.hidden[w.path] and pageOf(w.path) == idx then visible[#visible + 1] = w end
+      local sens = secureOn() and isSensitive(w)
+      local here
+      if secure then here = sens else here = (not sens) and pageOf(w.path) == idx end
+      if not st.hidden[w.path] and here then visible[#visible + 1] = w end
     end
     if #visible > 0 then
       local s = b:section(g, st.sicons[g] or "grid")
@@ -965,6 +976,15 @@ Dashboard.dynamic("dashtotal_shop", function(b)
   addShop(b, zk)
 end)
 
+-- Strona Wrażliwe: brama, zamki, alarm. Własny PIN, nigdy przez chmurę
+Dashboard.dynamic("dashtotal_secure", function(b)
+  if not secureOn() then return unused(b, "Wrażliwe") end
+  b:name("Wrażliwe"):icon("shield-lock"):columns(CFG.columns):poll(2)
+  b:auth("pin"):pin(CFG.securePin)
+  b:theme(theme()):tabGroup("dashtotal"):width("full")
+  addSections(b, "secure")
+end)
+
 Dashboard.dynamic("dashtotal_cfg", function(b)
   b:name("Układ"):icon("pencil"):columns(1):poll(2)
   -- edytor nigdy nie jest publiczny: PIN edytora albo logowanie do vCLU
@@ -1236,7 +1256,7 @@ plugin:moduleCode(function(cfg, devices)
       and list(cfg.sensitiveWords or "BRAMA,GARAZ,ALARM,ZAMEK,DRZWI") or "{}"
   -- PIN, który nie ma 4 cyfr, jest pomijany: moduł mówi o tym w logu przy każdym starcie
   local warn = {}
-  for key, what in pairs({ pin = "widoku", editPin = "edytora" }) do
+  for key, what in pairs({ pin = "widoku", editPin = "edytora", securePin = "strony Wrażliwe" }) do
     local v = tostring(cfg[key] or "")
     if v ~= "" and pinValue(v) == "nil" then
       warn[#warn + 1] = 'Logger:getShared():warn(' .. q("dashboard-total: PIN " .. what
@@ -1255,6 +1275,7 @@ plugin:moduleCode(function(cfg, devices)
     ROLES     = textValue(cfg.roles),
     EDITPIN   = pinValue(cfg.editPin),
     EDITROLES = textValue(cfg.editRoles),
+    SECUREPIN = pinValue(cfg.securePin),
     SENSORS   = tostring(bool(cfg.showSensors, true)),
     CAMREMOTE = tostring(bool(cfg.camerasRemote, false)),
     SENSITIVE = sensitive,

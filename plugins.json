@@ -29,7 +29,7 @@
     {
       "id": "dashboard-total",
       "name": "Dashboard Total",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Natywny dashboard vCLU: edycja w aplikacji, pokoje, sceny, plany, energia, wykresy, plan domu",
       "author": "VonXavier",
       "path": "plugins/dashboard-total",
