@@ -19,6 +19,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | [Historia](plugins/historia/README.md) | Wykresy z miesięcy i lat: wysyła pomiary do InfluxDB 1.x lub 2.x, a Grafana je rysuje. Skrypt instalacyjny stawia Grafanę (i bazę, jeśli jej nie masz) jedną komendą. |
 | [InPost Paczki](plugins/inpost/README.md) | Znajduje numery paczek w Gmailu i daje Grentonowi sygnał: nowa, do odbioru, odebrana. |
 | [Kamery Pro](plugins/kamery/README.md) | Kamery IP jako czujniki: kreator sam znajduje Hikvision, Dahua, Reolink i ONVIF, zdarzenia na żywo (ruch, osoba, pojazd, linia, strefa, sabotaż) dla Grentona, watchdog, galeria klatek, PTZ, tryb prywatności i opcjonalne powiadomienia w aplikacji vclu. |
+| [OM: odczyt i zapis CLU](plugins/om/README.md) | Odczyt i zapis konfiguracji CLU jak w Object Managerze: kopie plików przez TFTP, wykrywanie zmian projektu, diff, przywracanie ze sprawdzeniem i restartem, zmienne i skrypty CLU. Wymaga zgód raw i TFTP. |
 | [Obecność domowników](plugins/obecnosc/README.md) | Pokazuje, kto jest w domu, z aplikacji vclu: czujnik dla każdego domownika, „ktoś w domu” i sygnały dla Grentona. |
 | [Shelly](plugins/shelly/README.md) | Łączy Shelly Gen2 i nowsze z Grentonem po HTTP lub MQTT: przekaźnik i pomiar mocy. |
 | [Tuya](plugins/tuya/README.md) | Urządzenia Tuya i Smart Life przez chmurę, z logowaniem kodem QR jak w Home Assistant: przełączniki, światła z jasnością i kolorem, czujniki, termostaty, wentylatory, rolety i sceny. |

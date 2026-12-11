@@ -97,6 +97,16 @@
       "requires": { "vclu": ">=1.14.0" }
     },
     {
+      "id": "om",
+      "name": "OM: odczyt i zapis CLU",
+      "version": "0.1.0",
+      "description": "Odczyt i zapis konfiguracji CLU jak w Object Managerze: kopie plików przez TFTP, wykrywanie zmian projektu, diff, przywracanie ze sprawdzeniem, zmienne i skrypty CLU",
+      "author": "VonXavier",
+      "path": "plugins/om",
+      "tags": ["grenton", "om", "object-manager", "tftp", "backup", "clu"],
+      "requires": { "vclu": ">=1.14.0" }
+    },
+    {
       "id": "obecnosc",
       "name": "Obecność domowników",
       "version": "0.1.0",
