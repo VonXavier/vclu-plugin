@@ -11,6 +11,11 @@
       "label": { "pl": "Hasło kamer", "en": "Camera password" },
       "description": { "pl": "Nie trafia do kodu modułu ani do przeglądarki", "en": "Never goes into the module code or the browser" }
     },
+    "cameraLogins": {
+      "type": "secret",
+      "label": { "pl": "Dane logowania wybranych kamer", "en": "Logins of selected cameras" },
+      "description": { "pl": "Tylko dla kamer, których login lub hasło różnią się od ogólnych. Format: klucz=login:hasło, wpisy rozdzielone średnikiem, np. brama=admin:Tajne1; 192.168.1.226=viewer:abc. Kluczem jest id kamery albo jej adres IP (adres działa też przy Wykryj). Średnik w haśle wpisz jako ;;. Nie trafia do kodu modułu ani do przeglądarki", "en": "Only for cameras whose login or password differ from the general ones. Format: key=login:password, entries separated by a semicolon, e.g. gate=admin:Secret1; 192.168.1.226=viewer:abc. The key is the camera id or its IP address (an address also works for Discover). Write a semicolon in a password as ;;. Never goes into the module code or the browser" }
+    },
     "subnet": {
       "type": "string", "default": "192.168.1",
       "label": { "pl": "Podsieć do skanu", "en": "Subnet to scan" },
@@ -104,8 +109,13 @@
       "label": { "pl": "Odpytywanie Reolink", "en": "Reolink polling" },
       "description": { "pl": "Reolink nie ma strumienia zdarzeń przez HTTP, plugin pyta o ruch i AI co tyle sekund", "en": "Reolink has no HTTP event stream, the plugin asks for motion and AI every this many seconds" }
     },
+    "grentonShare": {
+      "type": "boolean", "default": false,
+      "label": { "pl": "Udostępniaj do Grentona", "en": "Share with Grenton" },
+      "description": { "pl": "Włącz, jeśli kamery mają współpracować z Grentonem: pola „Grenton: …” przy kamerach (obiekt CLU dostaje 1 przy zdarzeniu), reguły Grenton → kamera i uzbrojenie z obiektu Grenton. Wyłączone: plugin w ogóle nie dotyka obiektów Grentona, a wypełnione pola Grenton w kreatorze są pomijane (krok „Kod” mówi, ile pominięto)", "en": "Turn on to let the cameras work with Grenton: the “Grenton: …” fields on each camera (the CLU object gets 1 on an event), Grenton → camera rules and arming from a Grenton object. Off: the plugin never touches Grenton objects, and filled-in Grenton fields in the wizard are ignored (the Code step says how many)" }
+    },
     "rules": {
-      "type": "string",
+      "type": "string", "showIf": { "grentonShare": true },
       "label": { "pl": "Reguły Grenton → kamera", "en": "Grenton → camera rules" },
       "description": { "pl": "Oddzielone średnikiem. CLU.DIN0001 -> brama:2 obraca do presetu 2 przy włączeniu, brama:2@60 wraca po 60 s do pierwszego presetu, brama:zdjecie zapisuje klatkę i powiadamia (np. dzwonek)", "en": "Separated by semicolons. CLU.DIN0001 -> brama:2 turns to preset 2 on switch-on, brama:2@60 goes back to the first preset after 60 s, brama:zdjecie saves a frame and notifies (e.g. a doorbell)" }
     },

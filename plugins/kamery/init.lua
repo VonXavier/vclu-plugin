@@ -29,7 +29,7 @@
         brama:gotoPreset("2")
 ]]
 
-local VERSION = "0.1.1"
+local VERSION = "0.2.0"
 
 local plugin = Plugin:new("kamery", {
     name = "Kamery Pro",
@@ -140,8 +140,45 @@ local function xmlUnesc(s)
     return (tostring(s or ""):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&quot;", '"'):gsub("&apos;", "'"):gsub("&amp;", "&"))
 end
 
-local function password() return plugin:secret("password") or "" end
-local function user() return settings.user end
+-- Dane logowania kamer, które różnią się od ogólnych: pole tajne "cameraLogins",
+-- wpisy "klucz=login:hasło" rozdzielone średnikiem (średnik w haśle: ;;).
+-- Kluczem jest id kamery albo jej adres IP (IP działa też przy wykrywaniu).
+local credsRaw, credsMap = nil, {}
+local function credList()
+    local raw = tostring(plugin:secret("cameraLogins") or "")
+    if raw ~= credsRaw then
+        credsRaw, credsMap = raw, {}
+        for entry in raw:gsub(";;", "\1"):gmatch("[^;]+") do
+            entry = entry:gsub("\1", ";")
+            local key, rest = entry:match("^%s*([^=]-)%s*=(.*)$")
+            if key and key ~= "" then
+                local login, pw = rest:match("^%s*([^:]*):(.*)$")
+                if login and trim(login) ~= "" then credsMap[key:lower()] = { user = trim(login), password = trim(pw) } end
+            end
+        end
+    end
+    return credsMap
+end
+
+local function credFor(cam)
+    if type(cam) ~= "table" then return nil end
+    local m = credList()
+    return m[tostring(cam.id or ""):lower()] or m[tostring(cam.host or ""):lower()]
+end
+
+local function hasCredOverrides() return next(credList()) ~= nil end
+
+-- cam = nil: ogólne ustawienia pluginu; kamera z wpisem w cameraLogins ma własne dane
+local function password(cam)
+    local c = credFor(cam)
+    if c then return c.password end
+    return plugin:secret("password") or ""
+end
+local function user(cam)
+    local c = credFor(cam)
+    if c then return c.user end
+    return settings.user
+end
 
 local function warnOnce(cam, key, text)
     cam.warned = cam.warned or {}
@@ -398,7 +435,7 @@ local function snapUrl(cam)
     if not cam.snap or cam.snap == "" then return nil end
     local url = cam.snap:match("^https?://") and cam.snap or (baseUrl(cam) .. cam.snap)
     if cam.brand == "reolink" then
-        url = url .. (url:find("?", 1, true) and "&" or "?") .. "user=" .. urlEncode(user()) .. "&password=" .. urlEncode(password())
+        url = url .. (url:find("?", 1, true) and "&" or "?") .. "user=" .. urlEncode(user(cam)) .. "&password=" .. urlEncode(password(cam))
     end
     return url
 end
@@ -428,9 +465,9 @@ local function httpCam(cam, req, cb)
     req.log = { redact = true }
     if cam.auth == "basic" then
         req.headers = req.headers or {}
-        req.headers.Authorization = plugin:basicAuth(user(), password())
+        req.headers.Authorization = plugin:basicAuth(user(cam), password(cam))
     elseif cam.auth ~= "none" then
-        req.digest = { user = user(), password = password() }
+        req.digest = { user = user(cam), password = password(cam) }
     end
     plugin:httpRequest(req, cb)
 end
@@ -742,9 +779,9 @@ local function streamStart(cam, path, makeParser)
             if st.challenge then
                 sentAuth = true
                 if st.challenge.basic then
-                    req = req .. "Authorization: " .. plugin:basicAuth(user(), password()) .. "\r\n"
+                    req = req .. "Authorization: " .. plugin:basicAuth(user(cam), password(cam)) .. "\r\n"
                 else
-                    req = req .. "Authorization: " .. digestHeader(st.challenge, user(), password(), "GET", path) .. "\r\n"
+                    req = req .. "Authorization: " .. digestHeader(st.challenge, user(cam), password(cam), "GET", path) .. "\r\n"
                 end
             end
             conn:send(req .. "\r\n")
@@ -850,9 +887,9 @@ local A_UNSUB = "http://docs.oasis-open.org/wsn/bw-2/SubscriptionManager/Unsubsc
 local function wsse(cam)
     local nonce = Crypto.random(16)
     local created = os.date("!%Y-%m-%dT%H:%M:%SZ", os.time() + (cam.clockOffset or 0))
-    local digest = Crypto.toBase64(Crypto.sha1(nonce .. created .. password()))
+    local digest = Crypto.toBase64(Crypto.sha1(nonce .. created .. password(cam)))
     return '<Security s:mustUnderstand="1" xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd">'
-        .. "<UsernameToken><Username>" .. xmlEsc(user()) .. "</Username>"
+        .. "<UsernameToken><Username>" .. xmlEsc(user(cam)) .. "</Username>"
         .. '<Password Type="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordDigest">'
         .. digest .. "</Password>"
         .. '<Nonce EncodingType="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-soap-message-security-1.0#Base64Binary">'
@@ -885,7 +922,7 @@ local function soap(cam, url, action, body, opts, cb)
         headers = { ["Content-Type"] = 'application/soap+xml; charset=utf-8; action="' .. action .. '"' },
         timeout = opts.timeout or HTTP_TIMEOUT, parseJson = "never", log = { redact = true },
     }
-    if not opts.noAuth then req.digest = { user = user(), password = password() } end
+    if not opts.noAuth then req.digest = { user = user(cam), password = password(cam) } end
     plugin:httpRequest(req, function(resp)
         local status = tonumber(resp.status) or 0
         local text = type(resp.body) == "string" and resp.body or ""
@@ -1072,7 +1109,7 @@ local function reolinkCall(cam, cmds, cb, retried)
     if cam.rl.token and os.time() < cam.rl.expires then call() return end
     plugin:httpRequest({
         url = baseUrl(cam) .. "/api.cgi?cmd=Login", method = "POST", timeout = HTTP_TIMEOUT, parseJson = "always",
-        json = { { cmd = "Login", param = { User = { Version = "0", userName = user(), password = password() } } } },
+        json = { { cmd = "Login", param = { User = { Version = "0", userName = user(cam), password = password(cam) } } } },
         log = { redact = true },
     }, function(resp)
         local list = type(resp.json) == "table" and resp.json or decode(resp.body)
@@ -1254,7 +1291,7 @@ local function handleOf(cam)
     --- Tabela dla Camera.register(id, ...) (hasło tylko w pamięci, nie w kodzie modułu)
     function h:registration()
         local r = { url = snapUrl(cam), auth = cam.auth == "basic" and "basic" or "digest",
-            username = user(), password = password() }
+            username = user(cam), password = password(cam) }
         if cam.main or cam.sub then r.streams = { main = cam.main, sub = cam.sub } end
         return r
     end
@@ -1371,7 +1408,7 @@ function plugin:camera(id, opts)
     cam.handle = handleOf(cam)
     cams[id] = cam
 
-    if user() == "" then
+    if user(cam) == "" then
         warnOnce(cam, "user", "brak użytkownika kamer w ustawieniach pluginu")
     end
     startEvents(cam)
@@ -1508,13 +1545,14 @@ end
 local function getText(url, opts, cb)
     local req = { url = url, method = opts.method or "GET", timeout = opts.timeout or HTTP_TIMEOUT,
         parseJson = opts.json and "always" or "never", log = { redact = true }, json = opts.body }
-    if opts.digest then req.digest = { user = user(), password = password() } end
+    if opts.digest then req.digest = { user = user(opts.cam), password = password(opts.cam) } end
     plugin:httpRequest(req, cb)
 end
 
 -- Rozpoznaje urządzenie pod ip:port; cb(info albo nil)
 local function probe(t, cb)
     local base = "http://" .. t.ip .. ((t.port ~= 80) and (":" .. t.port) or "")
+    local pc = { id = "_probe", host = t.ip }   -- wpis "adres IP=login:hasło" z cameraLogins
     local finished = false
     local function done(info)
         if finished then return end
@@ -1541,7 +1579,7 @@ local function probe(t, cb)
 
     local function tryReolink()
         getText(base .. "/api.cgi?cmd=Login", { method = "POST", json = true, timeout = 3000,
-            body = { { cmd = "Login", param = { User = { Version = "0", userName = user(), password = password() } } } } }, function(resp)
+            body = { { cmd = "Login", param = { User = { Version = "0", userName = user(pc), password = password(pc) } } } } }, function(resp)
             local list = type(resp.json) == "table" and resp.json or decode(resp.body)
             local item = type(list) == "table" and list[1]
             if type(item) ~= "table" or item.cmd ~= "Login" then tryOnvif() return end
@@ -1560,7 +1598,7 @@ local function probe(t, cb)
     end
 
     local function tryDahua()
-        getText(base .. "/cgi-bin/magicBox.cgi?action=getDeviceType", { digest = true, timeout = 3000 }, function(resp)
+        getText(base .. "/cgi-bin/magicBox.cgi?action=getDeviceType", { digest = true, cam = pc, timeout = 3000 }, function(resp)
             local status = tonumber(resp.status) or 0
             local body = type(resp.body) == "string" and resp.body or ""
             -- Dahua odpowiada gołym tekstem "type=IPC-xxx"; strona HTML z type="hidden" to nie Dahua
@@ -1576,7 +1614,7 @@ local function probe(t, cb)
     end
 
     local function tryHik()
-        getText(base .. "/ISAPI/System/deviceInfo", { digest = true, timeout = 3000 }, function(resp)
+        getText(base .. "/ISAPI/System/deviceInfo", { digest = true, cam = pc, timeout = 3000 }, function(resp)
             local status = tonumber(resp.status) or 0
             local body = type(resp.body) == "string" and resp.body or ""
             if status == 200 and body:find("<DeviceInfo", 1, true) then
@@ -1600,7 +1638,7 @@ local function probe(t, cb)
 end
 
 local function scanKey()
-    return table.concat({ user(), Crypto.toHex(Crypto.md5(password())), settings.subnet, table.concat(settings.hosts, ",") }, "|")
+    return table.concat({ user(), Crypto.toHex(Crypto.md5(password() .. "\1" .. tostring(credsRaw or plugin:secret("cameraLogins") or ""))), settings.subnet, table.concat(settings.hosts, ",") }, "|")
 end
 
 local function finishScan()
@@ -1716,7 +1754,7 @@ plugin:discover(function(cfg, done)
         done(rowsOfScan())
     end
     if type(cfg) == "table" and cfg.username ~= nil and discoverSettings then discoverSettings(cfg) end
-    if user() == "" then
+    if user() == "" and not hasCredOverrides() then
         done(nil, "Wpisz użytkownika i hasło kamer w ustawieniach i zapisz, potem Wykryj")
         return
     end
@@ -2127,15 +2165,21 @@ plugin:moduleCode(function(cfg, rows)
         plugin:log("warn", "PIN dashboardu: 4-8 cyfr; pomijam")
         pin = ""
     end
+    local grentonOn = cfg.grentonShare == true
     local armMode = tostring(cfg.armMode or "always")
     if armMode ~= "always" and armMode ~= "away" and armMode ~= "grenton" and armMode ~= "manual" then armMode = "always" end
+    if armMode == "grenton" and not grentonOn then
+        plugin:log("warn", "Uzbrojenie z obiektu Grenton wymaga włączonego udostępniania do Grentona; używam trybu „zawsze”")
+        armMode = "always"
+    end
     local types = tostring(cfg.notifyTypes or "any")
     if types ~= "any" and types ~= "smart" and types ~= "person" then types = "any" end
     local CFG = {
+        grenton = grentonOn,
         powiadomienia = cfg.notify == true,
         typy = types,
         uzbrojenie = armMode,
-        obiektUzbrojenia = path(cfg.armObject),
+        obiektUzbrojenia = grentonOn and path(cfg.armObject) or "",
         przerwa = math.floor(clamp(num(cfg.cooldown, 120), 10, 86400)),
         offline = cfg.notifyOffline ~= false,
         doKogo = cfg.notifyAdmins and "admins" or "all",
@@ -2151,7 +2195,7 @@ plugin:moduleCode(function(cfg, rows)
     out[#out + 1] = "local CFG = " .. lit(CFG)
     out[#out + 1] = ""
     out[#out + 1] = "local KAMERY = {"
-    local known, seen, skipped = {}, {}, {}
+    local known, seen, skipped, ignoredG = {}, {}, {}, 0
     for i, r in ipairs(rows) do
         local id = slug(r.id)
         local brand = tostring(r.brand or "")
@@ -2169,7 +2213,9 @@ plugin:moduleCode(function(cfg, rows)
             local grenton = {}
             for field, kind in pairs(GRENTON_FIELDS) do
                 local p = path(r[field])
-                if p ~= "" then grenton[kind] = p end
+                if p ~= "" then
+                    if grentonOn then grenton[kind] = p else ignoredG = ignoredG + 1 end
+                end
             end
             local exp = tostring(r.expose or "basic")
             if exp ~= "basic" and exp ~= "all" and exp ~= "none" then exp = "basic" end
@@ -2185,7 +2231,14 @@ plugin:moduleCode(function(cfg, rows)
     end
     out[#out + 1] = "}"
     for _, s in ipairs(skipped) do out[#out + 1] = "-- pominięta: " .. s .. " (brak marki, adresu IP lub id)" end
-    local rules, bad = parseRules(cfg.rules, known)
+    if ignoredG > 0 then
+        out[#out + 1] = "-- pominięto " .. ignoredG .. " pól Grenton: udostępnianie do Grentona jest wyłączone w ustawieniach pluginu"
+    end
+    local rules, bad = {}, {}
+    if grentonOn then rules, bad = parseRules(cfg.rules, known)
+    elseif trim(cfg.rules) ~= "" then
+        out[#out + 1] = "-- pominięto reguły Grenton → kamera: udostępnianie do Grentona jest wyłączone w ustawieniach pluginu"
+    end
     out[#out + 1] = ""
     out[#out + 1] = "local REGULY = " .. (#rules > 0 and lit(rules) or "{}")
     for _, b in ipairs(bad) do

@@ -99,7 +99,7 @@
     {
       "id": "kamery",
       "name": "Kamery Pro",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "description": "Kamery IP jako czujniki: zdarzenia na żywo z Hikvision, Dahua, Reolink i ONVIF, kreator z wykrywaniem, obiekty Grenton, watchdog, galeria, PTZ, tryb prywatności i opcjonalne powiadomienia w aplikacji vclu",
       "author": "VonXavier",
       "path": "plugins/kamery",

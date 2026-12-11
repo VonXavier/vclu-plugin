@@ -1,4 +1,4 @@
-# Kamery Pro (@vonxavier/kamery) 0.1.0
+# Kamery Pro (@vonxavier/kamery) 0.2.0
 
 Kamery IP jako czujniki dla vCLU i Grentona. Plugin rozwija
 [tutorial „Kamery” z dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-26-kamery/): podgląd na
@@ -36,6 +36,22 @@ vCLU musi być sparowany z chmurą.
 Kamery spoza podsieci (np. w innej sieci przez VPN) wpisz w **Dodatkowe adresy kamer**. Kamerę możesz też dodać
 w kreatorze ręcznie: id, nazwa, marka i adres IP wystarczą.
 
+## Kamera z innym loginem lub hasłem
+
+Domyślnie wszystkie kamery używają loginu i hasła z ustawień. Jeśli jakaś kamera ma inne (starsza, od innego
+instalatora), wpisz ją w ustawieniach w polu **Dane logowania wybranych kamer**:
+
+```
+brama=admin:Tajne1; 192.168.1.226=viewer:abc
+```
+
+- format: `klucz=login:hasło`, wpisy rozdzielone średnikiem;
+- kluczem jest **id kamery** (z kreatora) albo jej **adres IP**; adres działa też przy **Wykryj**, więc taka
+  kamera dostanie status OK zamiast „Złe hasło”;
+- średnik w haśle wpisz jako `;;`, dwukropek i `=` w haśle są dozwolone;
+- pole jest tajne jak hasło ogólne: nie trafia do kodu modułu ani do przeglądarki. Kreator nie ma więc
+  pól loginu i hasła przy kamerze, a pozostałe kamery nadal używają ogólnych danych.
+
 ## Zdarzenia według marki
 
 | Marka | Jak plugin słucha | Co rozpoznaje |
@@ -52,6 +68,13 @@ Hikvision i ONVIF mówią tylko „jest ruch”, bez końca. Obiekt trzyma 1 prz
 (domyślnie 10 s) od ostatniego zgłoszenia. Dahua i Reolink podają koniec, ale 1 i tak trwa co najmniej tyle samo.
 
 ## Grenton
+
+Wszystko, co dotyczy Grentona, włącza opcja **Udostępniaj do Grentona** w ustawieniach pluginu. Jest
+**domyślnie wyłączona**: plugin wtedy w ogóle nie dotyka obiektów Grentona. Dotyczy to pól „Grenton: …” przy
+kamerach, reguł Grenton → kamera i uzbrojenia z obiektu Grenton (ten tryb wraca wtedy do „zawsze”). Kreator
+vCLU nie potrafi wyszarzyć pól wiersza kamery zależnie od ustawienia pluginu, więc pola Grenton przy kamerach
+są zawsze widoczne. Przy wyłączonej opcji wypełnione pola są pomijane, a krok „Kod” pisze w komentarzu, ile
+pominięto.
 
 Przy każdej kamerze są pola **Grenton: ruch, osoba, pojazd, przekroczenie linii, kamera online**. Wpisz ścieżkę
 obiektu CLU (np. `CLU221010939.DOU0020` albo cechę użytkownika); obiekt dostaje 1 przy zdarzeniu i 0 po czasie
@@ -154,6 +177,8 @@ Akcje pluginu (asystent głosowy, agenci): `preset` (kamera, preset) i `status`.
 | Objaw | Co sprawdzić |
 |---|---|
 | Dashboard pokazuje same puste sekcje | Wykryte kamery są „nowe” i trafiają do modułu dopiero po zaznaczeniu **Dodaj** w kroku 2, a potem **Gotowe**. Dashboard pisze „Brak kamer w konfiguracji”, gdy lista jest pusta, albo podaje błąd kamery, która nie ruszyła |
+| Pola Grenton przy kamerze nic nie robią | Włącz **Udostępniaj do Grentona** w ustawieniach pluginu i zapisz kod w kroku „Kod” |
+| Status „Złe hasło” dla jednej kamery, a reszta działa | Ta kamera ma inny login lub hasło: wpisz je w **Dane logowania wybranych kamer** (id kamery albo adres IP) |
 | Wykryj nie znajduje kamer | Podsieć, login i hasło zapisane przed Wykryj; kamera odpowiada w przeglądarce; dla innej sieci **Dodatkowe adresy** |
 | Status „Złe hasło” | Login w przeglądarce; użytkownik ma prawo podglądu; Hikvision mógł zablokować IP (odczekaj 30 min) |
 | Stan „offline”, a kamera działa | Adres zdjęcia (tutorial, krok 2); `journalctl -u vclu` z `Kamera <id>` |
