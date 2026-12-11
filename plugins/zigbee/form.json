@@ -1,0 +1,99 @@
+{
+  "code": true,
+  "settings": {
+    "baseTopic": {
+      "type": "string",
+      "default": "zigbee2mqtt",
+      "label": { "pl": "Temat bazowy Zigbee2MQTT", "en": "Zigbee2MQTT base topic" },
+      "description": {
+        "pl": "mqtt.base_topic z configuration.yaml Zigbee2MQTT, jeden poziom (bez /). Zapisz ustawienia, potem Wykryj",
+        "en": "mqtt.base_topic from Zigbee2MQTT's configuration.yaml, one level (no /). Save the settings, then Discover"
+      }
+    },
+    "filter": {
+      "type": "string",
+      "label": { "pl": "Tylko te urządzenia (puste = wszystkie)", "en": "Only these devices (empty = all)" },
+      "description": {
+        "pl": "Nazwy z Zigbee2MQTT oddzielone przecinkami, np. salon_czujnik, kuchnia/lampa",
+        "en": "Friendly names from Zigbee2MQTT separated by commas, e.g. salon_czujnik, kuchnia/lampa"
+      }
+    }
+  },
+  "devices": {
+    "discover": true,
+    "max": 500,
+    "fields": {
+      "id": {
+        "type": "string", "required": true, "readonly": true,
+        "label": { "pl": "Id", "en": "Id" }
+      },
+      "device": {
+        "type": "string", "required": true, "readonly": true,
+        "label": { "pl": "Urządzenie Zigbee", "en": "Zigbee device" }
+      },
+      "model": {
+        "type": "string", "readonly": true,
+        "label": { "pl": "Model", "en": "Model" }
+      },
+      "kind": {
+        "type": "enum", "readonly": true,
+        "options": ["number", "setpoint", "binary", "switch", "light", "cover", "text", "action"],
+        "optionLabels": {
+          "number": { "pl": "Odczyt (liczba)", "en": "Reading (number)" },
+          "setpoint": { "pl": "Nastawa (liczba)", "en": "Setpoint (number)" },
+          "binary": { "pl": "Czujnik tak/nie", "en": "Yes/no sensor" },
+          "switch": { "pl": "Przełącznik", "en": "Switch" },
+          "light": { "pl": "Światło", "en": "Light" },
+          "cover": { "pl": "Roleta", "en": "Cover" },
+          "text": { "pl": "Tekst", "en": "Text" },
+          "action": { "pl": "Przycisk (akcja)", "en": "Button (action)" }
+        },
+        "label": { "pl": "Co to jest", "en": "What it is" }
+      },
+      "name": {
+        "type": "string", "required": true,
+        "label": { "pl": "Nazwa", "en": "Name" }
+      },
+      "area": {
+        "type": "string",
+        "label": { "pl": "Pomieszczenie", "en": "Room" },
+        "description": {
+          "pl": "Nazwa w Zigbee2MQTT „salon/czujnik” daje pomieszczenie „salon” sama",
+          "en": "A Zigbee2MQTT name \"salon/czujnik\" gives the room \"salon\" by itself"
+        }
+      },
+      "expose": {
+        "type": "enum",
+        "default": "none",
+        "options": ["light", "switch", "cover", "temperature", "humidity", "number", "binary_sensor", "motion", "occupancy", "text", "none"],
+        "optionLabels": {
+          "light": { "pl": "Światło", "en": "Light" },
+          "switch": { "pl": "Przełącznik", "en": "Switch" },
+          "cover": { "pl": "Roleta", "en": "Cover" },
+          "temperature": { "pl": "Temperatura", "en": "Temperature" },
+          "humidity": { "pl": "Wilgotność", "en": "Humidity" },
+          "number": { "pl": "Liczba (czujnik lub nastawa)", "en": "Number (sensor or setpoint)" },
+          "binary_sensor": { "pl": "Czujnik tak/nie (drzwi, zalanie, dym)", "en": "Yes/no sensor (door, flood, smoke)" },
+          "motion": { "pl": "Czujnik ruchu", "en": "Motion sensor" },
+          "occupancy": { "pl": "Obecność", "en": "Presence" },
+          "text": { "pl": "Tekst (tylko odczyt)", "en": "Text (read only)" },
+          "none": { "pl": "Nie wystawiaj", "en": "Don't expose" }
+        },
+        "label": { "pl": "Wystaw w vCLU jako", "en": "Expose in vCLU as" }
+      },
+      "grenton": {
+        "type": "string",
+        "label": { "pl": "Obiekt Grenton (opcjonalnie)", "en": "Grenton object (optional)" },
+        "description": {
+          "pl": "Ścieżka obiektu CLU, np. CLU221010939.DOU0001. Odczyty idą do Grentona, przełącznik, światło, roleta i nastawa w obie strony, przycisk daje impuls 1→0 przy każdym naciśnięciu",
+          "en": "Path of a CLU object, e.g. CLU221010939.DOU0001. Readings go to Grenton, a switch, light, cover and setpoint both ways, a button pulses 1→0 on every press"
+        }
+      },
+      "extra": {
+        "type": "string", "readonly": true,
+        "label": { "pl": "Dodatkowe opcje", "en": "Extra options" },
+        "description": { "pl": "Wypełnia się samo", "en": "Filled in by itself" }
+      }
+    }
+  }
+}

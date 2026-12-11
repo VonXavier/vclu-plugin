@@ -155,6 +155,16 @@
       "path": "plugins/zdalne-clu",
       "tags": ["grenton", "remote-clu", "rules", "automation"],
       "requires": { "vclu": ">=1.13.0" }
+    },
+    {
+      "id": "zigbee",
+      "name": "Zigbee",
+      "version": "0.1.0",
+      "description": "Urządzenia Zigbee z Zigbee2MQTT w vCLU kreatorem: czujniki, światła, gniazda, rolety, termostaty i przyciski, opcjonalnie przypisane do obiektów Grenton",
+      "author": "VonXavier",
+      "path": "plugins/zigbee",
+      "tags": ["zigbee", "zigbee2mqtt", "mqtt", "grenton"],
+      "requires": { "vclu": ">=1.14.0" }
     }
   ]
 }
