@@ -1,0 +1,32 @@
+{
+  "id": "dashboard-total",
+  "name": "Dashboard Total",
+  "version": "0.1.0",
+  "description": "Natywny dashboard vCLU ze wszystkim w jednym: kafle z rejestru, edycja w aplikacji, pokoje, sceny, plany, energia, wykresy, plan domu. Kreator generuje moduł.",
+  "author": "VonXavier",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.13.0"
+  },
+  "permissions": {},
+  "form": "form.json",
+  "files": [
+    "init.lua",
+    "form.json",
+    "README.md"
+  ],
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "tags": [
+    "dashboard",
+    "edit",
+    "android",
+    "sceny",
+    "energia"
+  ],
+  "docs": [
+    {
+      "title": "README",
+      "file": "README.md"
+    }
+  ]
+}

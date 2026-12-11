@@ -12,6 +12,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 |---|---|
 | [Automatyczny Dashboard](plugins/auto-dashboard/README.md) | Sam buduje dashboard ze świateł, ściemniaczy, rolet i czujników w vCLU, także dla aplikacji vclu. |
 | [Auto & Edit Dashboard](plugins/auto-edit-dashboard/README.md) | Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność, motywy, zdjęcie domu, pogoda i kamery. |
+| [Dashboard Total](plugins/dashboard-total/README.md) | Natywny dashboard vCLU: edycja w aplikacji, pokoje, sceny, plany, energia, wykresy i plan domu. |
 | [BleBox](plugins/blebox/README.md) | Steruje urządzeniami switchBox, switchBoxD i gateBox po lokalnym HTTP, bez chmury. |
 | [Home Assistant](plugins/home-assistant/README.md) | Wciąga encje Home Assistanta do vCLU jednym kreatorem (światła, przełączniki, zamki, czujniki, rolety, termostaty, wentylatory, odtwarzacze, odkurzacze, listy zadań, sceny; wywołuje usługi i zdarzenia HA) i opcjonalnie przypisuje je do obiektów Grenton. |
 | [Grenton](plugins/grenton-ha/README.md) | Pokazuje obiekty Grenton w Home Assistancie: kreator wykrywa obiekty CLU, Ty wybierasz które, jako co, z jaką nazwą i w którym pomieszczeniu. Drugi kierunek to plugin Home Assistant. |

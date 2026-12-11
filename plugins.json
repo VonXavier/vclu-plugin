@@ -27,6 +27,16 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "dashboard-total",
+      "name": "Dashboard Total",
+      "version": "0.1.0",
+      "description": "Natywny dashboard vCLU: edycja w aplikacji, pokoje, sceny, plany, energia, wykresy, plan domu",
+      "author": "VonXavier",
+      "path": "plugins/dashboard-total",
+      "tags": ["dashboard", "edit", "android", "sceny", "energia"],
+      "requires": { "vclu": ">=1.13.0" }
+    },
+    {
       "id": "blebox",
       "name": "BleBox",
       "version": "0.4.1",
