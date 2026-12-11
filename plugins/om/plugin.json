@@ -7,8 +7,8 @@
   "permissions": {
     "clu": {
       "why": {
-        "pl": "Rozmowa z Twoimi CLU na poziomie ramek (UDP 1234, szyfrowanie kluczem projektu, który podasz w ustawieniach): odczyt informacji, uruchamianie TFTP i restart CLU. Wykrywanie CLU w sieci wymaga zgody na broadcast w panelu",
-        "en": "Frame-level talk to your CLUs (UDP 1234, encrypted with the project key you enter in the settings): reading info, starting TFTP and restarting a CLU. Finding CLUs on the network needs the broadcast consent in the panel"
+        "pl": "Rozmowa z CLU na poziomie ramek (UDP 1234, klucz projektu z ustawień): odczyt informacji, start TFTP, restart CLU. Wykrywanie w sieci wymaga zgody na broadcast.",
+        "en": "Frame-level talk to your CLUs (UDP 1234, project key from settings): reading info, starting TFTP, restarting a CLU. Network discovery needs the broadcast consent."
       }
     },
     "tftp": {
