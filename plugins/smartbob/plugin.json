@@ -1,0 +1,32 @@
+{
+  "id": "smartbob",
+  "name": "Smartbob",
+  "version": "0.1.0",
+  "api": 2,
+  "requires": { "vclu": ">=1.14.0" },
+  "permissions": {
+    "lan": {
+      "ports": [80],
+      "why": {
+        "pl": "Komendy do sterowników Smartbob (ESPHome web_server, port 80) w sieci domowej",
+        "en": "Commands to Smartbob controllers (ESPHome web_server, port 80) on the home network"
+      }
+    },
+    "tcp": {
+      "ports": [80],
+      "why": {
+        "pl": "Strumień zdarzeń sterownika Smartbob (/events): stany wyjść, wejść, rolet i czujników na żywo",
+        "en": "The Smartbob controller's event stream (/events): outputs, inputs, covers and sensors live"
+      }
+    }
+  },
+  "description": "Sterowniki Smartbob (ESPHome) lokalnie, bez chmury: wyjścia, światła, rolety, wejścia i czujniki w vCLU kreatorem, z wystawieniem do Home Assistanta i Apple Home oraz opcjonalnym przypisaniem do obiektów Grenton",
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "tags": ["smartbob", "esphome", "relay", "cover", "grenton"],
+  "docs": [
+    { "title": "README", "file": "README.md" }
+  ]
+}
