@@ -1,0 +1,65 @@
+{
+  "code": true,
+  "settings": {
+    "interval": {
+      "type": "number",
+      "default": 60,
+      "label": { "pl": "Co ile sekund pytać", "en": "Ask every (seconds)" },
+      "description": { "pl": "Domyślnie 60. CLU pytane są po kolei, bo Grenton gubi pakiety UDP wysyłane seriami", "en": "Default 60. CLUs are asked one after another because Grenton drops UDP packets sent in bursts" }
+    },
+    "tolerance": {
+      "type": "number",
+      "default": 120,
+      "label": { "pl": "Tolerancja restartu (s)", "en": "Restart tolerance (s)" },
+      "description": { "pl": "Restart jest zgłaszany, gdy wyliczony czas startu przesunie się o więcej niż tyle sekund. Chroni przed opóźnieniami sieci i dryfem zegara CLU", "en": "A restart is reported when the computed start time moves by more than this. Guards against network delay and CLU clock drift" }
+    },
+    "silence": {
+      "type": "number",
+      "default": 3,
+      "label": { "pl": "Ile nieudanych pytań to brak odpowiedzi", "en": "Failed asks before “not responding”" },
+      "description": { "pl": "Przy 60 s i wartości 3 alarm przyjdzie po około 3 minutach ciszy", "en": "At 60 s and 3 the alarm comes after about 3 minutes of silence" }
+    },
+    "tiles": {
+      "type": "boolean",
+      "default": true,
+      "label": { "pl": "Kafelek „czas pracy” dla każdego CLU", "en": "An “uptime” tile for each CLU" },
+      "description": { "pl": "Czujnik w godzinach, który dodasz do dashboardu jak każde urządzenie (np. w www dash: Dodaj → Moje urządzenia)", "en": "A sensor in hours you add to a dashboard like any device" }
+    },
+    "notify": {
+      "type": "boolean",
+      "default": true,
+      "label": { "pl": "Powiadomienia w aplikacji vclu", "en": "Notifications in the vclu app" },
+      "description": { "pl": "Restart, brak odpowiedzi i powrót CLU przez chmurę vclu. Wyłączone: wpisy tylko w Logach", "en": "Restart, no response and back online via the vclu cloud. Off: log entries only" }
+    },
+    "notifyAdmins": {
+      "type": "boolean",
+      "default": false,
+      "showIf": { "notify": true },
+      "label": { "pl": "Tylko administratorzy", "en": "Admins only" },
+      "description": { "pl": "Domyślnie powiadomienie dostają wszyscy domownicy", "en": "By default every household member gets the notification" }
+    }
+  },
+  "devices": {
+    "discover": true,
+    "max": 20,
+    "fields": {
+      "name": {
+        "type": "string",
+        "required": true,
+        "label": { "pl": "Nazwa CLU", "en": "CLU name" },
+        "description": { "pl": "Np. Parter. Pojawia się w powiadomieniu", "en": "E.g. Ground floor. Shown in the notification" }
+      },
+      "id": {
+        "type": "string",
+        "required": true,
+        "label": { "pl": "Numer seryjny CLU", "en": "CLU serial" },
+        "description": { "pl": "Z Debug → Registry, np. CLU221000290. Panel WiFi Smart Panel pomiń: jego restart nie zatrzymuje domu", "en": "From Debug → Registry, e.g. CLU221000290. Skip the WiFi Smart Panel: its restart does not stop the house" }
+      },
+      "enabled": {
+        "type": "boolean",
+        "default": true,
+        "label": { "pl": "Pilnuj", "en": "Watch" }
+      }
+    }
+  }
+}

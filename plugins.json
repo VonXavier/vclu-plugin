@@ -147,6 +147,16 @@
       "requires": { "vclu": ">=1.14.0" }
     },
     {
+      "id": "straznik-clu",
+      "name": "Strażnik CLU",
+      "version": "0.3.0",
+      "description": "Pilnuje CLU Grentona: wykrywa restart i brak odpowiedzi (Uptime co minutę) i wysyła powiadomienie w aplikacji vclu; z kreatorem",
+      "author": "VonXavier",
+      "path": "plugins/straznik-clu",
+      "tags": ["grenton", "clu", "monitoring", "watchdog"],
+      "requires": { "vclu": ">=1.13.0" }
+    },
+    {
       "id": "tuya",
       "name": "Tuya",
       "version": "0.6.0",

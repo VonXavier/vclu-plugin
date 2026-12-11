@@ -24,6 +24,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | [Obecność domowników](plugins/obecnosc/README.md) | Pokazuje, kto jest w domu, z aplikacji vclu: czujnik dla każdego domownika, „ktoś w domu” i sygnały dla Grentona. |
 | [Shelly](plugins/shelly/README.md) | Łączy Shelly Gen2 i nowsze z Grentonem po HTTP lub MQTT: przekaźnik i pomiar mocy. |
 | [Smartbob](plugins/smartbob/README.md) | Sterowniki Smartbob (ESPHome) lokalnie przez HTTP lub MQTT: wyjścia, światła, rolety, wejścia i czujniki klikane w kreatorze, z wystawieniem do Home Assistanta i Apple Home oraz przypisaniem do obiektów Grenton. |
+| [Strażnik CLU](plugins/straznik-clu/README.md) | Pilnuje CLU Grentona: wykrywa restart i brak odpowiedzi (Uptime co minutę) i wysyła powiadomienie w aplikacji vclu. |
 | [Tuya](plugins/tuya/README.md) | Urządzenia Tuya i Smart Life przez chmurę, z logowaniem kodem QR jak w Home Assistant: przełączniki, światła z jasnością i kolorem, czujniki, termostaty, wentylatory, rolety i sceny. |
 | [www dash](plugins/www-dash/README.md) | Twój panel domu w przeglądarce: automatyczny widok z pokoi, mozaika pomieszczeń ze zdjęciami, dom na planie ze strefami pokoi, karty, historia, zawartość z pluginów, tryb tabletu, przeciąganie palcem między widokami, wykresy z pluginu Historia; opcjonalnie za loginem i hasłem lub PIN-em. |
 | [Xiaomi](plugins/xiaomi/README.md) | Urządzenia Xiaomi Home z logowaniem kodem QR, przez chmurę lub lokalnie: odkurzacze, lampki, czujniki, oczyszczacze, klimatyzacja, rolety i sceny. |
