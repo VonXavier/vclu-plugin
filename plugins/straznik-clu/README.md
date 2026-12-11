@@ -1,4 +1,4 @@
-# Strażnik CLU (@vonxavier/straznik-clu) 0.2.0
+# Strażnik CLU (@vonxavier/straznik-clu) 0.3.0
 
 Pilnuje CLU Grentona: gdy CLU się zrestartuje albo przestanie odpowiadać, dostajesz powiadomienie w aplikacji vclu.
 Oparty na [tutorialu 19 z dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-19-monitoring-clu/),
@@ -34,6 +34,13 @@ Do powiadomień vCLU musi być sparowany z chmurą vclu.
 | Powiadomienia w aplikacji vclu | włączone | Wyłączone: tylko wpisy w Logach |
 | Tylko administratorzy | wyłączone | Domyślnie dostają wszyscy domownicy |
 
+## Kafelek w dashboardzie
+
+Dla każdego pilnowanego CLU powstaje czujnik **„<nazwa>: czas pracy”** w godzinach (ścieżka `straznik.<numer>`).
+Dodajesz go do dashboardu jak każde urządzenie, np. w www dash **Dodaj → Moje urządzenia**, w Dashboard Pro
+i w aplikacji vclu. Po restarcie CLU wartość spada do zera, więc od razu widać świeży start. Wyłączysz go
+w ustawieniach (**Kafelek „czas pracy”**). Dokładna godzina startu jest w powiadomieniu i w Logach.
+
 ## Uwagi
 
 - Brak wpisów w Logach: zły numer seryjny albo CLU nie jest w rejestrze (**Debug → Registry**).
@@ -44,5 +51,6 @@ Do powiadomień vCLU musi być sparowany z chmurą vclu.
 
 ## Zmiany
 
+- 0.3.0: kafelek „czas pracy” (godziny) dla każdego CLU do dodania w dashboardzie.
 - 0.2.0: **Wykryj** pokazuje CLU z rejestru vCLU z zaznaczaniem, które pilnować.
 - 0.1.0: pierwsza wersja. Kreator listy CLU, wykrywanie restartu i braku odpowiedzi, powiadomienia w aplikacji vclu.

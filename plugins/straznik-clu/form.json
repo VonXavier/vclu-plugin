@@ -19,6 +19,12 @@
       "label": { "pl": "Ile nieudanych pytań to brak odpowiedzi", "en": "Failed asks before “not responding”" },
       "description": { "pl": "Przy 60 s i wartości 3 alarm przyjdzie po około 3 minutach ciszy", "en": "At 60 s and 3 the alarm comes after about 3 minutes of silence" }
     },
+    "tiles": {
+      "type": "boolean",
+      "default": true,
+      "label": { "pl": "Kafelek „czas pracy” dla każdego CLU", "en": "An “uptime” tile for each CLU" },
+      "description": { "pl": "Czujnik w godzinach, który dodasz do dashboardu jak każde urządzenie (np. w www dash: Dodaj → Moje urządzenia)", "en": "A sensor in hours you add to a dashboard like any device" }
+    },
     "notify": {
       "type": "boolean",
       "default": true,

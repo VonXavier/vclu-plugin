@@ -8,11 +8,12 @@
 
     Czas startu = teraz - Uptime. Zapisany trwale (persist), więc przetrwa reload i restart vCLU.
     Restart: nowy start przesunięty o więcej niż "tolerancja". Cisza: "cisza" nieudanych pytań z rzędu.
+    Kafelek: VirtualSensor + expose (czas pracy w godzinach), do dodania w dowolnym dashboardzie.
     Powiadomienia idą przez Cloud.notify (aplikacja vclu), nie przez Telegram.
     Na podstawie tutoriala 19 z dokumentacji vCLU (Monitoring CLU).
 ]]
 
-local VERSION = "0.2.0"
+local VERSION = "0.3.0"
 
 local plugin = Plugin:new("straznik-clu", {
     name = "Strażnik CLU",
@@ -43,6 +44,23 @@ local st = persist("straznik_clu", {})     -- id -> czas startu (unix), przeżyw
 local bledy = {}                           -- id -> nieudane pytania z rzędu (w pamięci)
 local cisza = {}                           -- id -> true, gdy alarm "nie odpowiada" już poszedł
 local AKTYWNE = {}                         -- CLU znalezione w rejestrze
+
+-- Kafelek "czas pracy" (godziny) dla każdego CLU: w dashboardzie dodajesz go jak zwykły czujnik
+local function kafelek(c)
+    if not KAFELKI or not (VirtualSensor and expose) then return end
+    local slug = c.id:lower():gsub("[^%w]+", "_")
+    local ok, err = pcall(function()
+        local o = VirtualSensor:new("straznik_" .. slug, { persist = false })
+        expose(o, "number", { path = "straznik." .. slug, name = c.nazwa .. ": czas pracy",
+            readonly = true, unit = "h", state_class = "measurement" })
+        c._kafel = o
+    end)
+    if not ok then warn(c.nazwa .. ": kafelek: " .. tostring(err)) end
+end
+
+local function pokaz(c, up)
+    if c._kafel and up then pcall(function() c._kafel:setValue(math.floor(up / 360 + 0.5) / 10) end) end
+end
 
 local function godzina(ts)
     return os.date("%H:%M:%S", ts)
@@ -76,6 +94,7 @@ local function sprawdz(c, wynik)
     if not up then return false end
     local teraz = os.time()
     local start = teraz - up
+    pokaz(c, up)
 
     if bledy[c.id] and bledy[c.id] >= CISZA and cisza[c.id] then
         zglos("CLU wróciło: " .. c.nazwa, "odpowiada od " .. godzina(teraz))
@@ -136,6 +155,7 @@ for _, c in ipairs(LISTA) do
     local clu = obiekt(c.id)
     if clu then
         c._clu = clu
+        kafelek(c)
         AKTYWNE[#AKTYWNE + 1] = c
     else
         warn(c.nazwa .. ": nie ma obiektu " .. c.id .. " (Debug -> Registry)")
@@ -197,6 +217,7 @@ plugin:moduleCode(function(cfg, rows)
         "local CO_ILE_MS = " .. tostring(math.floor(num(cfg.interval, 60, 10, 3600) * 1000)),
         "local TOLERANCJA = " .. tostring(num(cfg.tolerance, 120, 10, 3600)),
         "local CISZA = " .. tostring(math.floor(num(cfg.silence, 3, 1, 20))),
+        "local KAFELKI = " .. tostring(cfg.tiles ~= false),
         "local POWIADOMIENIA = " .. tostring(cfg.notify ~= false),
         "local DO_KOGO = " .. q(cfg.notifyAdmins == true and "admins" or "all"),
         "",
