@@ -137,6 +137,16 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "smartbob",
+      "name": "Smartbob",
+      "version": "0.2.0",
+      "description": "Sterowniki Smartbob (ESPHome) lokalnie przez HTTP lub MQTT: wyjścia, światła, rolety, wejścia i czujniki w vCLU kreatorem, opcjonalnie przypisane do obiektów Grenton",
+      "author": "VonXavier",
+      "path": "plugins/smartbob",
+      "tags": ["smartbob", "esphome", "mqtt", "relay", "cover", "grenton"],
+      "requires": { "vclu": ">=1.14.0" }
+    },
+    {
       "id": "tuya",
       "name": "Tuya",
       "version": "0.6.0",

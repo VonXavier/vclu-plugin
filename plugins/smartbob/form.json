@@ -1,0 +1,198 @@
+{
+  "code": true,
+  "settings": {
+    "hosts": {
+      "type": "string",
+      "label": {
+        "pl": "Sterowniki Smartbob (adresy IP)",
+        "en": "Smartbob controllers (IP addresses)"
+      },
+      "description": {
+        "pl": "Adres IP albo nazwa hosta (ESPHome web_server), albo mqtt:prefiks dla sterownika z MQTT (prefiks to topic_prefix z ESPHome, domyślnie nazwa urządzenia), oddzielone przecinkami; opcjonalnie z nazwą po =, np. 192.168.1.50=rozdzielnia, mqtt:sm-lite-1616r=garaz. Zapisz ustawienia, potem Wykryj",
+        "en": "An IP address or host name (ESPHome web_server), or mqtt:prefix for a controller with MQTT (the prefix is ESPHome's topic_prefix, the device name by default), separated by commas; optionally a label after =, e.g. 192.168.1.50=panel, mqtt:sm-lite-1616r=garage. Save the settings, then Discover"
+      }
+    },
+    "discoveryPrefix": {
+      "type": "string",
+      "default": "homeassistant",
+      "label": {
+        "pl": "Prefiks discovery MQTT",
+        "en": "MQTT discovery prefix"
+      },
+      "description": {
+        "pl": "Tylko dla sterowników mqtt:. discovery_prefix z ESPHome, domyślnie homeassistant",
+        "en": "Only for mqtt: controllers. ESPHome's discovery_prefix, homeassistant by default"
+      }
+    }
+  },
+  "devices": {
+    "discover": true,
+    "max": 400,
+    "fields": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": {
+          "pl": "Id",
+          "en": "Id"
+        }
+      },
+      "device": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": {
+          "pl": "Sterownik",
+          "en": "Controller"
+        }
+      },
+      "entity": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": {
+          "pl": "Encja ESPHome",
+          "en": "ESPHome entity"
+        }
+      },
+      "kind": {
+        "type": "enum",
+        "readonly": true,
+        "options": [
+          "number",
+          "binary",
+          "switch",
+          "light",
+          "cover",
+          "text"
+        ],
+        "optionLabels": {
+          "number": {
+            "pl": "Odczyt (liczba)",
+            "en": "Reading (number)"
+          },
+          "binary": {
+            "pl": "Wejście lub czujnik tak/nie",
+            "en": "Input or yes/no sensor"
+          },
+          "switch": {
+            "pl": "Wyjście (przekaźnik)",
+            "en": "Output (relay)"
+          },
+          "light": {
+            "pl": "Światło",
+            "en": "Light"
+          },
+          "cover": {
+            "pl": "Roleta",
+            "en": "Cover"
+          },
+          "text": {
+            "pl": "Tekst",
+            "en": "Text"
+          }
+        },
+        "label": {
+          "pl": "Co to jest",
+          "en": "What it is"
+        }
+      },
+      "name": {
+        "type": "string",
+        "required": true,
+        "label": {
+          "pl": "Nazwa",
+          "en": "Name"
+        }
+      },
+      "area": {
+        "type": "string",
+        "label": {
+          "pl": "Pomieszczenie",
+          "en": "Room"
+        }
+      },
+      "expose": {
+        "type": "enum",
+        "default": "none",
+        "options": [
+          "light",
+          "switch",
+          "cover",
+          "temperature",
+          "number",
+          "binary_sensor",
+          "motion",
+          "text",
+          "none"
+        ],
+        "optionLabels": {
+          "light": {
+            "pl": "Światło",
+            "en": "Light"
+          },
+          "switch": {
+            "pl": "Przełącznik",
+            "en": "Switch"
+          },
+          "cover": {
+            "pl": "Roleta",
+            "en": "Cover"
+          },
+          "temperature": {
+            "pl": "Temperatura",
+            "en": "Temperature"
+          },
+          "number": {
+            "pl": "Liczba (czujnik)",
+            "en": "Number (sensor)"
+          },
+          "binary_sensor": {
+            "pl": "Czujnik tak/nie (wejście)",
+            "en": "Yes/no sensor (input)"
+          },
+          "motion": {
+            "pl": "Czujnik ruchu",
+            "en": "Motion sensor"
+          },
+          "text": {
+            "pl": "Tekst (tylko odczyt)",
+            "en": "Text (read only)"
+          },
+          "none": {
+            "pl": "Nie wystawiaj",
+            "en": "Don't expose"
+          }
+        },
+        "label": {
+          "pl": "Wystaw w vCLU jako",
+          "en": "Expose in vCLU as"
+        }
+      },
+      "grenton": {
+        "type": "string",
+        "label": {
+          "pl": "Obiekt Grenton (opcjonalnie)",
+          "en": "Grenton object (optional)"
+        },
+        "description": {
+          "pl": "Ścieżka obiektu CLU, np. CLU221010939.DOU0001. Wejścia i odczyty idą do Grentona, wyjście, światło i roleta w obie strony",
+          "en": "Path of a CLU object, e.g. CLU221010939.DOU0001. Inputs and readings go to Grenton, an output, light and cover both ways"
+        }
+      },
+      "extra": {
+        "type": "string",
+        "readonly": true,
+        "label": {
+          "pl": "Dodatkowe opcje",
+          "en": "Extra options"
+        },
+        "description": {
+          "pl": "Wypełnia się samo",
+          "en": "Filled in by itself"
+        }
+      }
+    }
+  }
+}
