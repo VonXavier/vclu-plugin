@@ -13,7 +13,7 @@
     Na podstawie tutoriala 19 z dokumentacji vCLU (Monitoring CLU).
 ]]
 
-local VERSION = "0.3.1"
+local VERSION = "0.3.2"
 
 local plugin = Plugin:new("straznik-clu", {
     name = "Strażnik CLU",
@@ -175,11 +175,14 @@ return {
 ]==]
 
 -- Kreator: "Wykryj" pokazuje CLU z rejestru vCLU (globale CLU<numer>), zaznaczasz te do pilnowania.
+local REG = _registry or _      -- rejestr trzeba złapać przy ładowaniu pluginu, jak w innych pluginach
+
 local function foundClus()
-    local ok, reg = pcall(function() return _registry or _ end)
-    if not (ok and type(reg) == "table" and type(reg.list) == "function") then return nil end
-    local ok2, entries = pcall(reg.list, reg)
-    if not ok2 or type(entries) ~= "table" then return nil end
+    local reg = REG or _registry or _
+    if type(reg) ~= "table" and type(reg) ~= "userdata" then return nil, "rejestr: brak (" .. type(reg) .. ")" end
+    local ok2, entries = pcall(function() return reg:list() end)
+    if not ok2 then return nil, "rejestr:list(): " .. tostring(entries) end
+    if type(entries) ~= "table" then return nil, "rejestr:list() zwrócił " .. type(entries) end
     local seen, list = {}, {}
     for _, e in ipairs(entries) do
         local path = type(e) == "table" and tostring(e.path or "") or ""
@@ -194,9 +197,9 @@ local function foundClus()
 end
 
 plugin:discover(function(cfg, done)
-    local list = foundClus()
+    local list, why = foundClus()
     if list == nil then
-        return done(nil, "Nie mogę odczytać rejestru vCLU. Dodaj CLU ręcznie (numer z Debug → Registry)")
+        return done(nil, "Nie mogę odczytać rejestru vCLU (" .. tostring(why) .. "). Dodaj CLU ręcznie (numer z Debug → Registry)")
     end
     if #list == 0 then
         return done(nil, "W rejestrze nie ma żadnego CLU. Zaimportuj projekt z Object Managera (Integracje → Grenton → OM Files) albo dodaj CLU ręcznie")
