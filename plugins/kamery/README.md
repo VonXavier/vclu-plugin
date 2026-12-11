@@ -153,6 +153,7 @@ Akcje pluginu (asystent głosowy, agenci): `preset` (kamera, preset) i `status`.
 
 | Objaw | Co sprawdzić |
 |---|---|
+| Dashboard pokazuje same puste sekcje | Wykryte kamery są „nowe” i trafiają do modułu dopiero po zaznaczeniu **Dodaj** w kroku 2, a potem **Gotowe**. Dashboard pisze „Brak kamer w konfiguracji”, gdy lista jest pusta, albo podaje błąd kamery, która nie ruszyła |
 | Wykryj nie znajduje kamer | Podsieć, login i hasło zapisane przed Wykryj; kamera odpowiada w przeglądarce; dla innej sieci **Dodatkowe adresy** |
 | Status „Złe hasło” | Login w przeglądarce; użytkownik ma prawo podglądu; Hikvision mógł zablokować IP (odczekaj 30 min) |
 | Stan „offline”, a kamera działa | Adres zdjęcia (tutorial, krok 2); `journalctl -u vclu` z `Kamera <id>` |
