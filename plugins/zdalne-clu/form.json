@@ -1,0 +1,104 @@
+{
+  "code": true,
+  "settings": {},
+  "devices": {
+    "max": 100,
+    "fields": {
+      "name": {
+        "type": "string",
+        "required": true,
+        "label": { "pl": "Nazwa reguły", "en": "Rule name" },
+        "description": { "pl": "Np. Ruch w holu → światło. Też tytuł powiadomienia", "en": "E.g. Hall motion → light. Also the notification title" }
+      },
+      "enabled": {
+        "type": "boolean",
+        "default": true,
+        "label": { "pl": "Włączona", "en": "Enabled" }
+      },
+      "trigger": {
+        "type": "enum",
+        "required": true,
+        "default": "on",
+        "options": ["on", "off", "change", "above", "below", "time"],
+        "optionLabels": {
+          "on": { "pl": "Gdy obiekt się włączy", "en": "When the object turns on" },
+          "off": { "pl": "Gdy obiekt się wyłączy", "en": "When the object turns off" },
+          "change": { "pl": "Przy każdej zmianie", "en": "On every change" },
+          "above": { "pl": "Gdy przekroczy próg w górę", "en": "When it rises above the threshold" },
+          "below": { "pl": "Gdy spadnie poniżej progu", "en": "When it falls below the threshold" },
+          "time": { "pl": "Codziennie o godzinie", "en": "Every day at" }
+        },
+        "label": { "pl": "Kiedy", "en": "When" }
+      },
+      "source": {
+        "type": "object",
+        "label": { "pl": "Obiekt wyzwalający", "en": "Trigger object" },
+        "description": { "pl": "Ścieżka z Debug → Registry, np. CLU221000290.DIN0001 (zapis z -> też działa). Pomiń przy „o godzinie”", "en": "Path from Debug → Registry, e.g. CLU221000290.DIN0001 (the -> form works too). Skip for “every day at”" }
+      },
+      "level": {
+        "type": "number",
+        "default": 0,
+        "label": { "pl": "Próg", "en": "Threshold" },
+        "description": { "pl": "Tylko dla „przekroczy próg” i „spadnie poniżej”, np. 25 (°C)", "en": "Only for above/below, e.g. 25 (°C)" }
+      },
+      "time": {
+        "type": "string",
+        "showIf": { "trigger": "time" },
+        "label": { "pl": "Godzina", "en": "Time" },
+        "description": { "pl": "GG:MM, np. 06:30. Czas serwera vCLU", "en": "HH:MM, e.g. 06:30. vCLU server time" }
+      },
+      "action": {
+        "type": "enum",
+        "required": true,
+        "default": "on",
+        "options": ["on", "off", "toggle", "pulse", "set", "copy", "feature", "script", "notify"],
+        "optionLabels": {
+          "on": { "pl": "Włącz", "en": "Switch on" },
+          "off": { "pl": "Wyłącz", "en": "Switch off" },
+          "toggle": { "pl": "Przełącz", "en": "Toggle" },
+          "pulse": { "pl": "Włącz na czas (impuls)", "en": "Switch on for a time (pulse)" },
+          "set": { "pl": "Ustaw wartość", "en": "Set value" },
+          "copy": { "pl": "Przepisz wartość z obiektu wyzwalającego", "en": "Copy the trigger object's value" },
+          "feature": { "pl": "Ustaw cechę użytkownika CLU", "en": "Set a CLU user feature" },
+          "script": { "pl": "Uruchom skrypt na CLU", "en": "Run a script on the CLU" },
+          "notify": { "pl": "Powiadomienie w aplikacji vclu", "en": "Notification in the vclu app" }
+        },
+        "label": { "pl": "Zrób", "en": "Do" }
+      },
+      "target": {
+        "type": "object",
+        "label": { "pl": "Obiekt docelowy", "en": "Target object" },
+        "description": { "pl": "Dla włącz, wyłącz, przełącz, impuls, ustaw i przepisz, np. CLU221000290.DOU5048", "en": "For on, off, toggle, pulse, set and copy, e.g. CLU221000290.DOU5048" }
+      },
+      "seconds": {
+        "type": "number",
+        "default": 60,
+        "showIf": { "action": "pulse" },
+        "label": { "pl": "Na ile sekund", "en": "For how many seconds" }
+      },
+      "feature": {
+        "type": "string",
+        "showIf": { "action": "feature" },
+        "label": { "pl": "Cecha CLU", "en": "CLU feature" },
+        "description": { "pl": "CLU.nazwa cechy, np. CLU221000290.temp_zadana (vCLU 1.11+)", "en": "CLU.feature name, e.g. CLU221000290.temp_zadana (vCLU 1.11+)" }
+      },
+      "script": {
+        "type": "string",
+        "showIf": { "action": "script" },
+        "label": { "pl": "Skrypt CLU", "en": "CLU script" },
+        "description": { "pl": "CLU.nazwa skryptu z Object Managera, np. CLU221000290.Swiatla_All_Off", "en": "CLU.script name from Object Manager, e.g. CLU221000290.Swiatla_All_Off" }
+      },
+      "value": {
+        "type": "string",
+        "label": { "pl": "Wartość / tekst", "en": "Value / text" },
+        "description": { "pl": "Liczba dla „ustaw wartość”, wartość dla cechy (np. 21 albo eco), treść powiadomienia ({wartosc} = aktualna wartość)", "en": "A number for set value, the feature value (e.g. 21 or eco), the notification text ({wartosc} = current value)" }
+      },
+      "delay": {
+        "type": "number",
+        "default": 0,
+        "label": { "pl": "Opóźnienie (s)", "en": "Delay (s)" },
+        "description": { "pl": "0 = od razu", "en": "0 = right away" }
+      }
+    }
+  }
+}

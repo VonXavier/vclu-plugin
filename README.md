@@ -24,6 +24,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | [www dash](plugins/www-dash/README.md) | Twój panel domu w przeglądarce: automatyczny widok z pokoi, mozaika pomieszczeń ze zdjęciami, dom na planie ze strefami pokoi, karty, historia, zawartość z pluginów, tryb tabletu, przeciąganie palcem między widokami, wykresy z pluginu Historia; opcjonalnie za loginem i hasłem lub PIN-em. |
 | [Xiaomi](plugins/xiaomi/README.md) | Urządzenia Xiaomi Home z logowaniem kodem QR, przez chmurę lub lokalnie: odkurzacze, lampki, czujniki, oczyszczacze, klimatyzacja, rolety i sceny. |
 | [Lista zakupów](plugins/zakupy/README.md) | Kilka list zakupów (np. po sklepach) na dashboardzie, z obsługą głosową i przez agentów, z powiadomieniami o nowych pozycjach w aplikacji vclu. |
+| [Zdalne CLU](plugins/zdalne-clu/README.md) | Reguły „gdy X, zrób Y” na obiektach CLU klikane w kreatorze, bez kodu: włącz, wyłącz, impuls, wartość, cecha i skrypt CLU, powiadomienie w aplikacji vclu. |
 
 ## Moduły
 
