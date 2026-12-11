@@ -44,6 +44,24 @@ Konfiguracja CLU w Grentonie to pliki na dysku `a:` CLU: `MAIN.LUA`, `OM.LUA`, `
 `config.txt`. TFTP nie umie wylistować katalogu, więc lista jest w ustawieniach (można ją zmienić globalnie i
 osobno dla każdego CLU). Brakujący plik jest pomijany i wymieniony w wyniku.
 
+## Dashboard (graficzny podgląd w vCLU)
+
+Plugin ma własny dashboard **OM: CLU** (strona Dashboardów vCLU, w przeglądarce i w aplikacji). Plugin nie może
+sam wystawić strony www, więc całe okno jest zrobione z kafelków dashboardu:
+
+- **Dla każdego CLU:** firmware, ostatnia kopia, ostatnia wykryta zmiana projektu (na żółto), ostatni wynik albo błąd,
+  przyciski Kopia teraz, Firmware, Restart CLU (przytrzymaj, wymaga włączonego zapisu).
+- **Podgląd:** wybierasz CLU, plik i wersję (najnowsza albo konkretna, z opisem i listą zmienionych plików), potem:
+  - **Pokaż plik**: zawartość z numerami linii, stronicowana po 60 linii,
+  - **Różnice: poprzednia wersja**: diff z kolorami (zielone `+`, czerwone `-`),
+  - **Różnice: CLU teraz**: czyta plik z CLU i porównuje go z wybraną wersją,
+  - **Przywróć ten plik na CLU** (przytrzymaj, wymaga włączonego zapisu): z kopią bezpieczeństwa i odczytem kontrolnym.
+- **Wersje:** tabela wszystkich kopii (numer, opis, zmienione pliki, rozmiar).
+- **Ogólne:** czy zapis jest włączony, czy klucz jest ustawiony, kolejka zadań, zajęta pamięć kopii.
+
+Wybór pliku i wersji jest wspólny dla wszystkich, którzy mają otwarty dashboard. Wgrywania własnego pliku z przeglądarki
+dashboard nie obsługuje (do tego `putFile` w module albo `restore`).
+
 ## Co potrafi
 
 | Akcja | Co robi |

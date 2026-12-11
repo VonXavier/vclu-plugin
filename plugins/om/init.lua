@@ -65,7 +65,8 @@ local sessionCounter = 0
 local sessionBase = 0
 local lastAuto = 0
 local buildDashboard = nil
-
+local ui = { clu = nil, file = "OM.LUA", snap = "latest", rows = {}, title = "", page = 1, kind = nil }
+local refreshPending = false
 --------------------------------------------------------------------------------
 -- Pomocnicze
 --------------------------------------------------------------------------------
@@ -88,6 +89,16 @@ local function every(ms, fn)
     return plugin:setInterval(fn, ms)
 end
 local function cancel(id) if id then pcall(plugin.clearTimer, plugin, id) end end
+-- Opcje wyboru wersji są stałe w chwili budowy dashboardu, więc po zmianie listy wersji budujemy go na nowo
+local function refreshUI()
+    if refreshPending or closing then return end
+    refreshPending = true
+    after(200, function()
+        refreshPending = false
+        if buildDashboard and not closing then buildDashboard() end
+    end)
+end
+
 
 local function log(level, text) plugin:log(level, text) end
 local function trim(s) return (tostring(s or ""):match("^%s*(.-)%s*$")) end
@@ -404,6 +415,7 @@ local function prune(row, keep)
     local idx = loadIndex(row)
     while #idx > keep do dropSnapshot(row, idx, 1) end
     saveIndex(row, idx)
+    refreshUI()
 end
 
 local function enforceLimit()
@@ -448,13 +460,13 @@ local function loadFiles(row, entry)
     return out
 end
 
-local function storeSnapshot(row, files, label)
+local function storeSnapshot(row, files, label, changedText)
     local at = nowSeconds()
     local id = stamp(at)
     local idx = loadIndex(row)
-    for _, e in ipairs(idx) do
-        if e.id == id then id = id .. "b" end
-    end
+    local taken = {}
+    for _, e in ipairs(idx) do taken[e.id] = true end
+    while taken[id] do id = id .. "b" end
     local meta, stored, bytes = {}, {}, 0
     for name, raw in pairs(files) do
         meta[name] = { size = #raw, sha = sha(raw) }
@@ -463,10 +475,11 @@ local function storeSnapshot(row, files, label)
     end
     local ok, err = plugin:kvSet(bkKey(row, id), { files = stored })
     if not ok then return nil, "zapis kopii: " .. tostring(err) end
-    idx[#idx + 1] = { id = id, at = at, label = label or "", files = meta, bytes = bytes }
+    idx[#idx + 1] = { id = id, at = at, label = label or "", files = meta, bytes = bytes, changed = changedText or "" }
     saveIndex(row, idx)
     prune(row, S.keep)
     enforceLimit()
+    refreshUI()
     return idx[#idx]
 end
 
@@ -561,8 +574,8 @@ local function diffOps(a, b)
     return ops
 end
 
--- Tekst różnic z 2 liniami kontekstu; nil gdy pliki są takie same
-local function unifiedDiff(oldText, newText)
+-- Wiersze różnic z 2 liniami kontekstu ({op, text}); nil gdy pliki są takie same
+local function diffRows(oldText, newText)
     local ops = diffOps(splitLines(oldText), splitLines(newText))
     local changes = 0
     for _, o in ipairs(ops) do if o.op ~= " " then changes = changes + 1 end end
@@ -576,16 +589,25 @@ local function unifiedDiff(oldText, newText)
     local out, last = {}, 0
     for i, o in ipairs(ops) do
         if keep[i] then
-            if last ~= 0 and i > last + 1 then out[#out + 1] = "..." end
-            out[#out + 1] = o.op .. " " .. o.text
+            if last ~= 0 and i > last + 1 then out[#out + 1] = { op = ".", text = "..." } end
+            out[#out + 1] = { op = o.op, text = o.text }
             last = i
         end
         if #out >= DIFF_MAX_LINES then
-            out[#out + 1] = "... (obcięto, zmian razem: " .. changes .. ")"
+            out[#out + 1] = { op = ".", text = "... (obcięto, zmian razem: " .. changes .. ")" }
             break
         end
     end
-    return table.concat(out, "\n"), changes
+    return out, changes
+end
+
+-- Tekst różnic jak w diff -u; nil gdy pliki są takie same
+local function unifiedDiff(oldText, newText)
+    local rowsOut, changes = diffRows(oldText, newText)
+    if not rowsOut then return nil, 0 end
+    local lines = {}
+    for i, r in ipairs(rowsOut) do lines[i] = r.op == "." and r.text or (r.op .. " " .. r.text) end
+    return table.concat(lines, "\n"), changes
 end
 
 --------------------------------------------------------------------------------
@@ -699,7 +721,7 @@ local function opBackup(row, force, label, done)
             row.msg = "bez zmian (" .. human(row.lastCheck) .. ")"
             return done(result)
         end
-        local entry, serr = storeSnapshot(row, files, label)
+        local entry, serr = storeSnapshot(row, files, label, prev and #changed > 0 and table.concat(changed, ", ") or "")
         if not entry then return done(nil, serr) end
         row.lastBackup = entry.at
         result.stored, result.snapshot = true, entry.id
@@ -920,10 +942,126 @@ end
 
 local function wid(kind, row) return "om_" .. kind .. "_" .. row.key end
 
+local function uiRow()
+    if ui.clu and rows[ui.clu] then return rows[ui.clu] end
+    return rows[order[1]]
+end
+
+local function uiSet(kind, title, list)
+    ui.kind, ui.title, ui.rows, ui.page = kind, title, list, 1
+end
+
+local PAGE_LINES = 60
+
+-- Pliki do wyboru w podglądzie: z ustawień, z list własnych CLU i z kopii
+local function viewFiles()
+    local seen, list = {}, {}
+    local function add(n) if not seen[n:lower()] then seen[n:lower()] = true list[#list + 1] = n end end
+    for _, n in ipairs(splitList(S.files_text or DEFAULT_FILES)) do add(n) end
+    for _, key in ipairs(order) do
+        local r = rows[key]
+        for _, n in ipairs(fileList(r)) do add(n) end
+        for _, e in ipairs(loadIndex(r)) do
+            for n in pairs(e.files or {}) do add(n) end
+        end
+    end
+    table.sort(list)
+    return list
+end
+
+local function snapOptions(row)
+    local opts = { { value = "latest", label = "najnowsza" } }
+    local idx = loadIndex(row)
+    for i = #idx, 1, -1 do
+        local e = idx[i]
+        local text = e.id .. (e.label ~= "" and (" (" .. e.label .. ")") or "")
+        if e.changed and e.changed ~= "" then text = text .. " [" .. e.changed .. "]" end
+        opts[#opts + 1] = { value = e.id, label = text }
+    end
+    return opts
+end
+
+local function chosenSnapshot(row)
+    local entry, idx = findSnapshot(row, ui.snap)
+    if not entry then
+        ui.snap = "latest"
+        entry, idx = findSnapshot(row, "latest")
+    end
+    return entry, idx
+end
+
+local function uiShowFile(row)
+    local entry = chosenSnapshot(row)
+    if not entry then return uiSet("text", "brak kopii: zrób Kopię teraz", {}) end
+    local raw, err = plugin:getFile(row.name, entry.id, ui.file)
+    if not raw then return uiSet("text", tostring(err), {}) end
+    if not isText(raw) then
+        return uiSet("text", ui.file .. ": plik binarny, " .. #raw .. " B, sha256 " .. sha(raw):sub(1, 16), {})
+    end
+    local list = {}
+    for i, line in ipairs(splitLines(raw)) do list[i] = { n = i, op = " ", text = line } end
+    uiSet("text", ui.file .. " z kopii " .. entry.id .. " (" .. #list .. " linii)", list)
+end
+
+local function uiDiffRows(oldRaw, newRaw, title)
+    if not isText(oldRaw) or not isText(newRaw) then
+        return uiSet("diff", title .. ": " .. (sha(oldRaw) == sha(newRaw) and "bez różnic (plik binarny)" or "różne (plik binarny)"), {})
+    end
+    local list, changes = diffRows(oldRaw, newRaw)
+    if not list then return uiSet("diff", title .. ": bez różnic", {}) end
+    local out = {}
+    for i, r in ipairs(list) do out[i] = { n = i, op = r.op, text = r.text } end
+    uiSet("diff", title .. ": zmian " .. changes, out)
+end
+
+local function uiDiffPrev(row)
+    local entry, idx = chosenSnapshot(row)
+    if not entry then return uiSet("diff", "brak kopii", {}) end
+    local prev
+    for i, e in ipairs(idx) do if e.id == entry.id then prev = idx[i - 1] end end
+    if not prev then return uiSet("diff", "to najstarsza kopia, nie ma z czym porównać", {}) end
+    local a = plugin:getFile(row.name, prev.id, ui.file)
+    local b = plugin:getFile(row.name, entry.id, ui.file)
+    if not a or not b then return uiSet("diff", ui.file .. ": nie ma go w obu kopiach", {}) end
+    uiDiffRows(a, b, ui.file .. " " .. prev.id .. " -> " .. entry.id)
+end
+
+local function uiDiffLive(row)
+    local entry = chosenSnapshot(row)
+    if not entry then return uiSet("diff", "brak kopii", {}) end
+    local old = plugin:getFile(row.name, entry.id, ui.file)
+    if not old then return uiSet("diff", ui.file .. " nie ma w kopii " .. entry.id, {}) end
+    uiSet("diff", "czytam " .. ui.file .. " z CLU...", {})
+    local file, id = ui.file, entry.id
+    submit("diff", row, function(done)
+        opLiveFile(row, file, function(bytes, err)
+            if not bytes then
+                uiSet("diff", "odczyt na żywo: " .. tostring(err), {})
+                return done(nil, err)
+            end
+            uiDiffRows(old, bytes, file .. " kopia " .. id .. " -> CLU teraz")
+            done({ clu = row.name, file = file, live = true })
+        end)
+    end)
+end
+
+local function uiRestoreFile(row)
+    local entry = chosenSnapshot(row)
+    if not entry then return end
+    plugin:restore(row.name, { snapshot = entry.id, files = { ui.file }, reset = false })
+    uiSet("text", "zapis " .. ui.file .. " z kopii " .. entry.id .. " zlecony (wynik w Ostatni wynik)", {})
+end
+
 buildDashboard = function()
     if type(plugin.dashboard) ~= "function" then return end
     local ok, err = pcall(function()
-        local b = plugin:dashboard("om"):icon("hdd-network"):auth("session"):poll(5)
+        local b = plugin:dashboard("om"):icon("hdd-network"):auth("session"):poll(4)
+        local files = viewFiles()
+        local fileOpts = {}
+        for i, n in ipairs(files) do fileOpts[i] = { value = n, label = n } end
+        local cluOpts = {}
+        for i, key in ipairs(order) do cluOpts[i] = { value = key, label = rows[key].name } end
+
         for _, key in ipairs(order) do
             local row = rows[key]
             b:section(row.name, "cpu")
@@ -932,23 +1070,94 @@ buildDashboard = function()
                 :status(wid("chg", row), "Ostatnia zmiana projektu", "pencil-square", function()
                     if not row.lastChange then return "nie wykryto" end
                     return human(row.lastChange) .. ": " .. tostring(row.lastChangeFiles)
-                end)
+                end, nil, { color = function() return row.lastChange and "warning" or nil end })
                 :status(wid("msg", row), "Ostatni wynik", "chat-left-text", function()
                     return row.lastError and ("błąd: " .. row.lastError) or (row.msg or "-")
-                end)
+                end, nil, { color = function() return row.lastError and "danger" or nil end })
                 :button(wid("bk", row), "Kopia teraz", "cloud-download", function()
                     plugin:backup(row.name, { force = true, label = "z dashboardu" })
                 end, { disabled = function() return not row.enabled end })
                 :button(wid("info", row), "Firmware", "cpu", function() plugin:info(row.name) end,
                     { disabled = function() return row.id == "" end })
-                :button(wid("rs", row), "Przywróć najnowszą kopię", "arrow-counterclockwise", function()
-                    plugin:restore(row.name, { reset = false })
-                end, { hold = true, disabled = function() return not S.write or not row.lastBackup end })
                 :button(wid("rst", row), "Restart CLU", "power", function() plugin:reset(row.name) end,
                     { hold = true, disabled = function() return not S.write end })
         end
+
+        for _, key in ipairs(order) do
+            local row = rows[key]
+            local function mine() return uiRow() == row end
+            local sec = b:section("Podgląd: " .. row.name, "file-earmark-code", { visible = mine })
+            if #order > 1 then
+                sec:select(wid("pick", row), "CLU", "cpu", cluOpts, function() return row.key end, function(v)
+                    if rows[v] then ui.clu = v uiSet(nil, "", {}) end
+                end)
+            end
+            sec:select(wid("file", row), "Plik", "file-earmark-text", fileOpts, function() return ui.file end, function(v)
+                ui.file = v
+                uiSet(nil, "", {})
+            end)
+                :select(wid("snap", row), "Wersja", "clock-history", snapOptions(row), function() return ui.snap end, function(v)
+                    ui.snap = v
+                    uiSet(nil, "", {})
+                end)
+                :button(wid("show", row), "Pokaż plik", "eye", function() uiShowFile(row) end)
+                :button(wid("dprev", row), "Różnice: poprzednia wersja", "file-diff", function() uiDiffPrev(row) end)
+                :button(wid("dlive", row), "Różnice: CLU teraz", "arrow-left-right", function() uiDiffLive(row) end,
+                    { disabled = function() return not row.enabled end })
+                :button(wid("rfile", row), "Przywróć ten plik na CLU", "arrow-counterclockwise", function() uiRestoreFile(row) end,
+                    { hold = true, disabled = function() return not S.write end })
+                :status(wid("title", row), "Widok", "card-text", function()
+                    return ui.title ~= "" and ui.title or "wybierz plik i wersję, potem Pokaż plik albo Różnice"
+                end)
+                :button(wid("prevp", row), "Wcześniejsze linie", "chevron-up", function()
+                    ui.page = math.max(1, ui.page - 1)
+                end, { visible = function() return ui.kind == "text" and #ui.rows > PAGE_LINES end,
+                       disabled = function() return ui.page <= 1 end })
+                :button(wid("nextp", row), "Dalsze linie", "chevron-down", function()
+                    if ui.page * PAGE_LINES < #ui.rows then ui.page = ui.page + 1 end
+                end, { visible = function() return ui.kind == "text" and #ui.rows > PAGE_LINES end,
+                       disabled = function() return ui.page * PAGE_LINES >= #ui.rows end })
+                :table(wid("view", row), "Zawartość", function()
+                    local out = {}
+                    local from, to = 1, #ui.rows
+                    if ui.kind == "text" and #ui.rows > PAGE_LINES then
+                        from = (ui.page - 1) * PAGE_LINES + 1
+                        to = math.min(#ui.rows, from + PAGE_LINES - 1)
+                    end
+                    for i = from, to do
+                        local r = ui.rows[i]
+                        out[#out + 1] = { n = r.n, op = r.op == "." and "" or r.op, text = r.text }
+                    end
+                    return out
+                end, {
+                    columns = { { key = "n", label = "#", align = "right" }, { key = "op", label = " " }, { key = "text", label = "Treść" } },
+                    limit = 200, sort = "n",
+                    color = function(r, k)
+                        if r.op == "+" then return "success" end
+                        if r.op == "-" then return "danger" end
+                        return nil
+                    end,
+                    visible = function() return #ui.rows > 0 end,
+                })
+                :table(wid("hist", row), "Wersje", function()
+                    local out, idx = {}, loadIndex(row)
+                    for i = #idx, 1, -1 do
+                        local e = idx[i]
+                        out[#out + 1] = { n = #idx - i + 1, id = e.id, label = e.label or "", changed = e.changed or "",
+                            size = bytesText(e.bytes or 0) }
+                    end
+                    return out
+                end, {
+                    columns = { { key = "n", label = "#", align = "right" }, { key = "id", label = "Wersja" },
+                        { key = "label", label = "Opis" }, { key = "changed", label = "Zmienione pliki" },
+                        { key = "size", label = "Rozmiar", align = "right" } },
+                    limit = 100, sort = "n",
+                })
+        end
+
         b:section("Ogólne", "gear")
-            :status("om_write", "Zapis do CLU", "shield-lock", function() return S.write and "włączony" or "wyłączony (tylko odczyt)" end)
+            :status("om_write", "Zapis do CLU", "shield-lock", function() return S.write and "włączony" or "wyłączony (tylko odczyt)" end,
+                nil, { color = function() return S.write and "warning" or "success" end })
             :status("om_keys", "Klucz projektu", "key", function() return projectCipher and "ustawiony" or tostring(projectErr or "brak") end)
             :status("om_queue", "Kolejka zadań", "list-task", function()
                 return (busy and "1 działa, " or "") .. #queue .. " czeka"
