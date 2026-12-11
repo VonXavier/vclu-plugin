@@ -145,6 +145,16 @@
       "path": "plugins/zakupy",
       "tags": ["shopping", "list", "dashboard", "voice", "notifications"],
       "requires": { "vclu": ">=1.13.0" }
+    },
+    {
+      "id": "zdalne-clu",
+      "name": "Zdalne CLU",
+      "version": "0.1.0",
+      "description": "Reguły „gdy X, zrób Y” na obiektach zdalnych CLU bez pisania kodu: włącz, wyłącz, impuls, wartość, cecha i skrypt CLU, powiadomienie; z kreatorem",
+      "author": "VonXavier",
+      "path": "plugins/zdalne-clu",
+      "tags": ["grenton", "remote-clu", "rules", "automation"],
+      "requires": { "vclu": ">=1.13.0" }
     }
   ]
 }

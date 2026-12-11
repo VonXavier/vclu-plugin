@@ -1,0 +1,19 @@
+{
+  "id": "zdalne-clu",
+  "name": "Zdalne CLU",
+  "version": "0.1.0",
+  "description": "Reguły „gdy X, zrób Y” na obiektach zdalnych CLU (Grenton i inne vCLU) bez pisania kodu: włącz, wyłącz, impuls, wartość, cecha CLU, skrypt CLU, powiadomienie",
+  "author": "VonXavier",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.13.0"
+  },
+  "permissions": {},
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "tags": ["grenton", "remote-clu", "rules", "automation"],
+  "docs": [
+    { "title": "README", "file": "README.md" }
+  ]
+}
