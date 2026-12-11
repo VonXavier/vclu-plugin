@@ -87,6 +87,16 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "kamery",
+      "name": "Kamery Pro",
+      "version": "0.1.0",
+      "description": "Kamery IP jako czujniki: zdarzenia na żywo z Hikvision, Dahua, Reolink i ONVIF, kreator z wykrywaniem, obiekty Grenton, watchdog, galeria, PTZ, tryb prywatności i opcjonalne powiadomienia w aplikacji vclu",
+      "author": "VonXavier",
+      "path": "plugins/kamery",
+      "tags": ["kamery", "camera", "onvif", "hikvision", "dahua", "reolink", "grenton"],
+      "requires": { "vclu": ">=1.14.0" }
+    },
+    {
       "id": "obecnosc",
       "name": "Obecność domowników",
       "version": "0.1.0",
