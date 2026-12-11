@@ -1,4 +1,4 @@
-# Strażnik CLU (@vonxavier/straznik-clu) 0.3.1
+# Strażnik CLU (@vonxavier/straznik-clu) 0.3.2
 
 Pilnuje CLU Grentona: gdy CLU się zrestartuje albo przestanie odpowiadać, dostajesz powiadomienie w aplikacji vclu.
 Oparty na [tutorialu 19 z dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-19-monitoring-clu/),
@@ -51,6 +51,7 @@ w ustawieniach (**Kafelek „czas pracy”**). Dokładna godzina startu jest w p
 
 ## Zmiany
 
+- 0.3.2: **Wykryj** łapie rejestr przy ładowaniu pluginu (jak inne pluginy) i przy błędzie podaje jego przyczynę.
 - 0.3.1: poprawione **Wykryj**: CLU są czytane z rejestru przez `_:list()` (poprzednia wersja nie miała dostępu do globali).
 - 0.3.0: kafelek „czas pracy” (godziny) dla każdego CLU do dodania w dashboardzie.
 - 0.2.0: **Wykryj** pokazuje CLU z rejestru vCLU z zaznaczaniem, które pilnować.
