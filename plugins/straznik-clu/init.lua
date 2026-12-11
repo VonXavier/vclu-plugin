@@ -12,7 +12,7 @@
     Na podstawie tutoriala 19 z dokumentacji vCLU (Monitoring CLU).
 ]]
 
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 
 local plugin = Plugin:new("straznik-clu", {
     name = "Strażnik CLU",
@@ -153,6 +153,35 @@ return {
     start = function(id) return st[id] end,            -- czas startu CLU (unix), np. dla dashboardu
 }
 ]==]
+
+-- Kreator: "Wykryj" pokazuje CLU z rejestru vCLU (globale CLU<numer>), zaznaczasz te do pilnowania.
+local function foundClus()
+    local list = {}
+    local ok = pcall(function()
+        for k, v in pairs(_G) do
+            if type(k) == "string" and k:match("^CLU%d+$") and v ~= nil then
+                local label
+                pcall(function() label = v.name or v.label or v.displayName end)
+                label = trim(label)
+                list[#list + 1] = { name = label ~= "" and label or k, id = k, enabled = true }
+            end
+        end
+    end)
+    if not ok then return nil end
+    table.sort(list, function(a, b) return a.id < b.id end)
+    return list
+end
+
+plugin:discover(function(cfg, done)
+    local list = foundClus()
+    if list == nil then
+        return done(nil, "Nie mogę odczytać rejestru vCLU. Dodaj CLU ręcznie (numer z Debug → Registry)")
+    end
+    if #list == 0 then
+        return done(nil, "W rejestrze nie ma żadnego CLU. Zaimportuj projekt z Object Managera (Integracje → Grenton → OM Files) albo dodaj CLU ręcznie")
+    end
+    done(list)
+end)
 
 plugin:onInit(function()
     plugin:log("info", "Strażnik CLU " .. VERSION)

@@ -1,4 +1,4 @@
-# Strażnik CLU (@vonxavier/straznik-clu) 0.1.0
+# Strażnik CLU (@vonxavier/straznik-clu) 0.2.0
 
 Pilnuje CLU Grentona: gdy CLU się zrestartuje albo przestanie odpowiadać, dostajesz powiadomienie w aplikacji vclu.
 Oparty na [tutorialu 19 z dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-19-monitoring-clu/),
@@ -13,7 +13,7 @@ Do powiadomień vCLU musi być sparowany z chmurą vclu.
 ## Jak użyć
 
 1. Zainstaluj plugin i otwórz **Konfiguruj**.
-2. Dodaj CLU: nazwa i numer seryjny z **Debug → Registry** (np. `CLU221000290`). Panel WiFi Smart Panel pomiń.
+2. Kliknij **Wykryj**: kreator pokaże CLU z rejestru vCLU, zaznacz te do pilnowania (panel WiFi Smart Panel odznacz). Możesz też dodać CLU ręcznie: nazwa i numer seryjny z **Debug → Registry** (np. `CLU221000290`).
 3. Zapisz. Kreator pokaże moduł `modules/plugins/vonxavier__straznik-clu.lua` przed zapisem.
 4. W Logach zobaczysz `[Strażnik CLU] pilnuję CLU: N z M`, po 30 sekundach pierwszy odczyt.
 
@@ -44,4 +44,5 @@ Do powiadomień vCLU musi być sparowany z chmurą vclu.
 
 ## Zmiany
 
+- 0.2.0: **Wykryj** pokazuje CLU z rejestru vCLU z zaznaczaniem, które pilnować.
 - 0.1.0: pierwsza wersja. Kreator listy CLU, wykrywanie restartu i braku odpowiedzi, powiadomienia w aplikacji vclu.
