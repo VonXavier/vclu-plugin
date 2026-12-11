@@ -13,7 +13,7 @@
     Na podstawie tutoriala 19 z dokumentacji vCLU (Monitoring CLU).
 ]]
 
-local VERSION = "0.3.0"
+local VERSION = "0.3.1"
 
 local plugin = Plugin:new("straznik-clu", {
     name = "Strażnik CLU",
@@ -176,18 +176,19 @@ return {
 
 -- Kreator: "Wykryj" pokazuje CLU z rejestru vCLU (globale CLU<numer>), zaznaczasz te do pilnowania.
 local function foundClus()
-    local list = {}
-    local ok = pcall(function()
-        for k, v in pairs(_G) do
-            if type(k) == "string" and k:match("^CLU%d+$") and v ~= nil then
-                local label
-                pcall(function() label = v.name or v.label or v.displayName end)
-                label = trim(label)
-                list[#list + 1] = { name = label ~= "" and label or k, id = k, enabled = true }
-            end
+    local ok, reg = pcall(function() return _registry or _ end)
+    if not (ok and type(reg) == "table" and type(reg.list) == "function") then return nil end
+    local ok2, entries = pcall(reg.list, reg)
+    if not ok2 or type(entries) ~= "table" then return nil end
+    local seen, list = {}, {}
+    for _, e in ipairs(entries) do
+        local path = type(e) == "table" and tostring(e.path or "") or ""
+        local clu = path:match("^(CLU%d+)%.")
+        if clu and not seen[clu] then
+            seen[clu] = true
+            list[#list + 1] = { name = clu, id = clu, enabled = true }
         end
-    end)
-    if not ok then return nil end
+    end
     table.sort(list, function(a, b) return a.id < b.id end)
     return list
 end
