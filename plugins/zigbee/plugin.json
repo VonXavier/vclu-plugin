@@ -1,7 +1,7 @@
 {
   "id": "zigbee",
   "name": "Zigbee",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "api": 2,
   "requires": { "vclu": ">=1.14.0" },
   "permissions": {
@@ -20,8 +20,8 @@
         "+/+/+/get"
       ],
       "why": {
-        "pl": "Tematy Zigbee2MQTT: lista urządzeń, stan i dostępność urządzeń (nazwa do 2 poziomów), komendy na <temat>/<nazwa>/set i /get",
-        "en": "Zigbee2MQTT topics: the device list, device state and availability (names up to 2 levels), commands on <base>/<name>/set and /get"
+        "pl": "Tylko tematy Zigbee2MQTT: lista urządzeń, stan i dostępność (nazwa do 2 poziomów) oraz komendy set i get",
+        "en": "Only Zigbee2MQTT topics: device list, state and availability (names up to 2 levels), and set and get commands"
       }
     }
   },
