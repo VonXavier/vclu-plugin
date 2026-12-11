@@ -1,0 +1,47 @@
+# Strażnik CLU (@vonxavier/straznik-clu) 0.1.0
+
+Pilnuje CLU Grentona: gdy CLU się zrestartuje albo przestanie odpowiadać, dostajesz powiadomienie w aplikacji vclu.
+Oparty na [tutorialu 19 z dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-19-monitoring-clu/),
+ale z kreatorem i powiadomieniami przez chmurę vclu, bez Telegrama.
+
+Wymagania: vCLU 1.13 lub nowszy, projekt z Object Managera zaimportowany do vCLU, klucze CLU ustawione w vCLU.
+Do powiadomień vCLU musi być sparowany z chmurą vclu.
+
+> **Status:** silnik sprawdzony na atrapach CLU (restart, cisza, powrót, trwały czas startu). Na żywym CLU jeszcze nie.
+> Jeśli w Logach pojawia się „brak odpowiedzi” przy działającym CLU, sprawdź klucze projektu i numer seryjny.
+
+## Jak użyć
+
+1. Zainstaluj plugin i otwórz **Konfiguruj**.
+2. Dodaj CLU: nazwa i numer seryjny z **Debug → Registry** (np. `CLU221000290`). Panel WiFi Smart Panel pomiń.
+3. Zapisz. Kreator pokaże moduł `modules/plugins/vonxavier__straznik-clu.lua` przed zapisem.
+4. W Logach zobaczysz `[Strażnik CLU] pilnuję CLU: N z M`, po 30 sekundach pierwszy odczyt.
+
+## Jak działa
+
+- Co minutę pyta każde CLU o czas pracy (cecha 0, Uptime). CLU są pytane po kolei, bo Grenton gubi pakiety UDP wysyłane seriami.
+- Czas startu to teraz minus Uptime. Zapisuje się trwale, więc przetrwa reload modułu i restart vCLU.
+- **Restart** jest zgłaszany, gdy start przesunie się o więcej niż tolerancja (domyślnie 120 s): chroni to przed opóźnieniami sieci i dryfem zegara CLU.
+- **Brak odpowiedzi** po trzech nieudanych pytaniach z rzędu (około 3 minuty), a po odzyskaniu łączności komunikat o powrocie.
+
+## Ustawienia
+
+| Pole | Domyślnie | Co robi |
+|---|---|---|
+| Co ile sekund pytać | 60 | Odstęp między rundami |
+| Tolerancja restartu | 120 s | Próg przesunięcia czasu startu |
+| Ile nieudanych pytań | 3 | Próg „nie odpowiada” |
+| Powiadomienia w aplikacji vclu | włączone | Wyłączone: tylko wpisy w Logach |
+| Tylko administratorzy | wyłączone | Domyślnie dostają wszyscy domownicy |
+
+## Uwagi
+
+- Brak wpisów w Logach: zły numer seryjny albo CLU nie jest w rejestrze (**Debug → Registry**).
+- Fałszywe restarty: zwykle zegar (NTP) na CLU albo na serwerze vCLU.
+- Co działo się w domu przed restartem, sprawdzisz w **Narzędzia → Historia i audyt** (dla obiektów z listy synchronizacji).
+- Moduł eksportuje `start(id)`: czas ostatniego startu CLU, np. do pokazania na dashboardzie.
+- Ręczne zmiany w module znikają przy następnym zapisie kreatora.
+
+## Zmiany
+
+- 0.1.0: pierwsza wersja. Kreator listy CLU, wykrywanie restartu i braku odpowiedzi, powiadomienia w aplikacji vclu.
