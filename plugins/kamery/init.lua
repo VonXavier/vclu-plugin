@@ -29,7 +29,7 @@
         brama:gotoPreset("2")
 ]]
 
-local VERSION = "0.1.0"
+local VERSION = "0.1.1"
 
 local plugin = Plugin:new("kamery", {
     name = "Kamery Pro",
@@ -1563,8 +1563,10 @@ local function probe(t, cb)
         getText(base .. "/cgi-bin/magicBox.cgi?action=getDeviceType", { digest = true, timeout = 3000 }, function(resp)
             local status = tonumber(resp.status) or 0
             local body = type(resp.body) == "string" and resp.body or ""
-            if status == 200 and body:find("type=", 1, true) then
-                done({ brand = "dahua", status = "OK", model = trim(body:match("type=([^\r\n]+)")) })
+            -- Dahua odpowiada gołym tekstem "type=IPC-xxx"; strona HTML z type="hidden" to nie Dahua
+            local dahuaModel = (not body:find("<", 1, true)) and body:match("^%s*type=([%w%-%._ /]+)%s*$") or nil
+            if status == 200 and dahuaModel then
+                done({ brand = "dahua", status = "OK", model = trim(dahuaModel) })
             elseif status == 401 and header(resp, "www-authenticate"):find("Login to", 1, true) then
                 done({ brand = "dahua", status = "Złe hasło" })
             else
@@ -1853,9 +1855,14 @@ end
 -- Kamery ------------------------------------------------------------------------
 
 local K = {}
+local BLEDY = {}
+if #KAMERY == 0 then
+    warn("brak kamer w konfiguracji: Pluginy → Kamery Pro → Konfiguruj → Urządzenia → Wykryj, zaznacz „Dodaj” przy kamerach i zapisz (Gotowe)")
+end
 for _, c in ipairs(KAMERY) do
     local ok, h = pcall(function() return kp:camera(c.id, c.opts) end)
     if not ok then
+        BLEDY[#BLEDY + 1] = { id = c.id, name = c.name, err = tostring(h) }
         warn(c.id .. ": " .. tostring(h))
     else
         c.h = h
@@ -2041,6 +2048,14 @@ if Dashboard and Dashboard.dynamic and CFG.dashboard then
         for _, x in ipairs(KAMERY) do
             local c = K[x.id]
             if c then st:status("st_" .. c.id, c.name, "wifi", function() return stan(c) end, "") end
+        end
+        if #KAMERY == 0 then
+            st:status("diag_pusto", "Brak kamer w konfiguracji", "exclamation-triangle", function()
+                return "Pluginy → Kamery Pro → Konfiguruj → Wykryj, zaznacz Dodaj, Gotowe"
+            end, "")
+        end
+        for _, e in ipairs(BLEDY) do
+            st:status("diag_" .. e.id, e.name .. ": nie uruchomiona", "exclamation-triangle", function() return e.err end, "")
         end
 
         for _, x in ipairs(KAMERY) do
