@@ -15,11 +15,15 @@
         local rol = sb:entity("192.168.1.50", "cover-cover_01", { kind = "cover" })
         expose(rol, "cover", { path = "smartbob.rozdzielnia_cover_01", name = "Roleta 1" })
 
+    Controllers with MQTT (ESPHome's mqtt: block, topic_prefix = the node name) are given as
+    "mqtt:<topic_prefix>" instead of an IP address; entities then come from the Home Assistant
+    discovery messages ESPHome publishes and commands go to the entities' command topics.
+
     Kinds (opts.kind): number (a sensor), binary (an input or yes/no sensor), switch (an output),
     light (opts.brightness = true when it dims), cover (0 closed .. 100 open), text (a text sensor).
 ]]
 
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 
 local plugin = Plugin:new("smartbob", {
     name = "Smartbob",
@@ -107,6 +111,11 @@ local function validHost(h)
     return type(h) == "string" and h ~= "" and #h <= 100 and h:match("^[%w%.%-]+$") ~= nil
 end
 
+local function validMqtt(h)
+    return type(h) == "string" and h:match("^mqtt:[%w_%-%.]+$") ~= nil and #h <= 100
+end
+local function validDevice(h) return validHost(h) or validMqtt(h) end
+
 local function parseHosts(s)
     local list, seen = {}, {}
     for raw in tostring(s or ""):gmatch("[^,;\n]+") do
@@ -114,12 +123,12 @@ local function parseHosts(s)
         local host, label = part:match("^([^=]+)=(.+)$")
         host = trim(host or part)
         label = trim(label or "")
-        if host:find(":", 1, true) then host = host:match("^([^:]+)") end
-        if validHost(host) and not seen[host] then
+        if host:find(":", 1, true) and not host:match("^mqtt:") then host = host:match("^([^:]+)") end
+        if (validHost(host) or validMqtt(host)) and not seen[host] then
             seen[host] = true
             list[#list + 1] = { host = host, label = label ~= "" and label or host }
         elseif host ~= "" and not seen[host] then
-            plugin:log("warn", "Smartbob: pomijam '" .. host .. "' (to nie adres IP ani nazwa hosta)")
+            plugin:log("warn", "Smartbob: pomijam '" .. host .. "' (to nie adres IP, nazwa hosta ani mqtt:prefiks)")
         end
     end
     return list
@@ -147,7 +156,7 @@ local function newController(host)
     local c = ctl[host]
     if c then return c end
     c = { host = host, ents = {}, order = {}, objs = {}, online = nil, tries = 0, last = 0,
-        waiting = {}, started = false }
+        waiting = {}, started = false, mqtt = host:match("^mqtt:(.+)$") }
     ctl[host] = c
     return c
 end
@@ -228,8 +237,130 @@ local function setOnline(c, v)
     for _, id in ipairs(c.order) do notify(c, id) end
 end
 
+--------------------------------------------------------------------------------
+-- The controller: MQTT (ESPHome mqtt: + Home Assistant discovery)
+--------------------------------------------------------------------------------
+
+local discoveryPrefix = "homeassistant"
+local subscribed = {}
+
+local function subscribeOnce(topic, fn)
+    if subscribed[topic] then return end
+    subscribed[topic] = true
+    plugin:mqttSubscribe(topic, fn)
+end
+
+local function expand(t, tilde)
+    if type(t) ~= "string" then return nil end
+    return (t:gsub("^~", function() return tilde or "" end))
+end
+
+local function mergeJson(e, tbl)
+    local j = e.json
+    if not j then j = { id = e.id, name = e.name } e.json = j end
+    for k, v in pairs(tbl) do j[k] = v end
+end
+
+local function mqttState(c, e, kind, payload)
+    local p = tostring(payload or "")
+    if kind == "position" then
+        local n = tonumber(p)
+        if n then mergeJson(e, { position = n / 100 }) end
+    elseif e.domain == "light" and e.cfg.schema == "json" then
+        local m = decode(p)
+        if not m then return end
+        mergeJson(e, { state = m.state, brightness = m.brightness })
+    elseif e.domain == "sensor" or e.domain == "text_sensor" then
+        mergeJson(e, { state = p, value = tonumber(p) or p })
+    elseif e.domain == "cover" then
+        mergeJson(e, { state = p:upper() })
+    else
+        local up = p:upper()
+        mergeJson(e, { state = up, value = (up == "ON") })
+    end
+    c.last = os.time()
+    notify(c, e.id)
+end
+
+local function onDiscovery(topic, payload)
+    local comp, _, obj = topic:match("^[^/]+/([^/]+)/([^/]+)/([^/]+)/config$")
+    local cfg = decode(payload)
+    if not comp or not cfg then return end
+    local tilde = cfg["~"]
+    local stat = expand(cfg.stat_t or cfg.state_topic, tilde)
+    local cmd = expand(cfg.cmd_t or cfg.command_topic, tilde)
+    local ref = stat or cmd
+    if not ref then return end
+    for _, c in pairs(ctl) do
+        if c.mqtt and ref:sub(1, #c.mqtt + 1) == c.mqtt .. "/" then
+            local id = comp .. "-" .. obj
+            local e = c.ents[id]
+            if not e then
+                e = { id = id, domain = comp, objId = obj }
+                c.ents[id] = e
+                c.order[#c.order + 1] = id
+            end
+            e.name = type(cfg.name) == "string" and cfg.name or e.name or obj
+            e.unit = cfg.unit_of_meas or cfg.unit_of_measurement
+            e.cfg = { state = stat, cmd = cmd, schema = cfg.schema,
+                pos = expand(cfg.pos_t or cfg.position_topic, tilde),
+                setpos = expand(cfg.set_pos_t or cfg.set_position_topic, tilde) }
+            e.dims = comp == "light" and (cfg.schema == "json" and (cfg.brightness == true or cfg.brightness == nil))
+            if stat then
+                subscribeOnce(stat, function(_, p) mqttState(c, e, "state", p) end)
+            end
+            if e.cfg.pos then
+                subscribeOnce(e.cfg.pos, function(_, p) mqttState(c, e, "position", p) end)
+            end
+            notify(c, id)
+        end
+    end
+end
+
+local function mqttCommand(c, entityId, action, query)
+    local e = c.ents[entityId]
+    if not e or not e.cfg or not e.cfg.cmd then
+        plugin:log("warn", "Smartbob " .. c.host .. " " .. entityId .. ": brak tematu komend (uruchom Wykryj i sprawdź, czy ESPHome publikuje discovery)")
+        return
+    end
+    local cfg, j = e.cfg, e.json or {}
+    local function pub(topic, payload) plugin:mqttPublish(topic, payload) end
+    if e.domain == "switch" then
+        if action == "toggle" then action = (j.state == "ON") and "turn_off" or "turn_on" end
+        pub(cfg.cmd, action == "turn_on" and "ON" or "OFF")
+    elseif e.domain == "light" then
+        if action == "toggle" then action = (j.state == "ON") and "turn_off" or "turn_on" end
+        if cfg.schema == "json" then
+            local b = query and tonumber(query:match("brightness=(%d+)"))
+            local m = { state = action == "turn_on" and "ON" or "OFF" }
+            if b and action == "turn_on" then m.brightness = b end
+            pub(cfg.cmd, JSON:encode(m))
+        else
+            pub(cfg.cmd, action == "turn_on" and "ON" or "OFF")
+        end
+    elseif e.domain == "cover" then
+        if action == "set" then
+            local p = query and tonumber(query:match("position=([%d%.]+)"))
+            if p and cfg.setpos then pub(cfg.setpos, tostring(round(clamp(p, 0, 1) * 100))) end
+        else
+            pub(cfg.cmd, action:upper())
+        end
+    end
+end
+
+local function startMqtt(c)
+    if c.started or closing then return end
+    c.started = true
+    subscribeOnce(discoveryPrefix .. "/+/+/+/config", function(topic, payload) onDiscovery(topic, payload) end)
+    subscribeOnce(c.mqtt .. "/status", function(_, payload)
+        local p = tostring(payload or "")
+        setOnline(c, p == "online")
+    end)
+end
+
 local function startStream(c)
     if c.started or closing then return end
+    if c.mqtt then startMqtt(c) return end
     c.started = true
     local connect
     local function retry(delay)
@@ -317,6 +448,7 @@ end
 -- POST /<domain>/<object id>/<action>?query; on 404 once more by the entity's name
 local function command(host, entityId, action, query)
     local c = ctl[host]
+    if c and c.mqtt then mqttCommand(c, entityId, action, query) return end
     local e = c and c.ents[entityId]
     local domain, objId = parseId(entityId)
     if not domain then
@@ -536,7 +668,7 @@ end
 -- @param entityId string the ESPHome id as in /events, e.g. "switch-relay_01"
 -- @param opts table { kind = "number"|"binary"|"switch"|"light"|"cover"|"text", ... }
 function plugin:entity(host, entityId, opts)
-    if not validHost(host) then error("entity(host, id, opts): host is an IP address or a host name", 2) end
+    if not validDevice(host) then error("entity(host, id, opts): host is an IP address, a host name or \"mqtt:<topic prefix>\"", 2) end
     if not parseId(entityId) then error("entity: the id looks like \"switch-relay_01\" (as in the wizard)", 2) end
     opts = type(opts) == "table" and opts or {}
     local kind = opts.kind
@@ -564,7 +696,7 @@ end
 
 --- Sends a command to an entity: sb:command("192.168.1.50", "cover-cover_01", "stop")
 function plugin:command(host, entityId, action, query)
-    if not validHost(host) or not parseId(entityId) or type(action) ~= "string" or not action:match("^[%w_]+$") then
+    if not validDevice(host) or not parseId(entityId) or type(action) ~= "string" or not action:match("^[%w_]+$") then
         error("command(host, id, action[, query])", 2)
     end
     command(host, entityId, action, query)
@@ -587,6 +719,8 @@ plugin:onInit(function(cfg)
     cfg = type(cfg) == "table" and cfg or {}
     closing = false
     hosts = parseHosts(cfg.hosts)
+    local dp = trim(cfg.discoveryPrefix)
+    discoveryPrefix = (dp ~= "" and not dp:find("[/#+]")) and dp or "homeassistant"
     watchdog()
     plugin:log("info", "Smartbob " .. VERSION .. " (sterowników: " .. #hosts .. ")")
 end)
@@ -598,7 +732,7 @@ plugin:onCleanup(function()
         cancel(c.timer)
         if c.conn then pcall(c.conn.close, c.conn) end
     end
-    timers, ctl, byKey, hosts = {}, {}, {}, {}
+    timers, ctl, byKey, hosts, subscribed = {}, {}, {}, {}, {}
 end)
 
 --------------------------------------------------------------------------------
@@ -639,7 +773,7 @@ local function rowsOf(c)
             elseif e.domain == "light" then
                 expose = "light"
                 local j = e.json or {}
-                extra.brightness = (j.brightness ~= nil) or nil
+                extra.brightness = (j.brightness ~= nil or e.dims) or nil
             elseif e.domain == "cover" then
                 expose = "cover"
             elseif e.domain == "binary_sensor" then
@@ -648,7 +782,7 @@ local function rowsOf(c)
                 if nlow:find("temperatur", 1, true) or nlow:find("temp", 1, true) then expose = "temperature"
                 else expose = "number" end
             end
-            local unit = e.json and e.json.state and tostring(e.json.state):match("^%-?[%d%.]+%s*(.+)$")
+            local unit = e.unit or (e.json and e.json.state and tostring(e.json.state):match("^%-?[%d%.]+%s*(.+)$"))
             if unit and kind == "number" then extra.unit = unit end
             rows[#rows + 1] = {
                 id = slug(label .. "_" .. e.objId),
@@ -684,8 +818,9 @@ plugin:discover(function(cfg, done)
             for _, row in ipairs(r) do all[#all + 1] = row end
         end
         if #all == 0 then
-            done(nil, "Sterownik nie odpowiada na http://" .. table.concat(bad, ", ") .. "/events. Sprawdź adres, "
-                .. "oraz czy w konfiguracji ESPHome jest web_server (port 80) i sterownik jest w tej samej sieci co vCLU")
+            done(nil, "Brak encji ze sterowników: " .. table.concat(bad, ", ") .. ". Dla adresu IP sprawdź web_server "
+                .. "(port 80) w ESPHome i sieć. Dla mqtt:prefiks sprawdź blok mqtt: w ESPHome (topic_prefix i discovery) "
+                .. "oraz czy sterownik łączy się z tym samym brokerem co vCLU")
             return
         end
         if #bad > 0 then plugin:log("warn", "Smartbob: bez odpowiedzi: " .. table.concat(bad, ", ")) end
@@ -751,7 +886,7 @@ plugin:moduleCode(function(cfg, rows)
         local as = tostring(r.expose or "none")
         local kind = tostring(r.kind or "")
         local info = decode(r.extra) or {}
-        if (EXPOSE_OK[as] or grenton ~= "") and OPT_KEYS[kind] and validHost(r.device) and parseId(r.entity) then
+        if (EXPOSE_OK[as] or grenton ~= "") and OPT_KEYS[kind] and validDevice(r.device) and parseId(r.entity) then
             local id = slug(r.id)
             if id == "" or seen[id] then id = id .. "_" .. i end
             seen[id] = true
