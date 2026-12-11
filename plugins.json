@@ -27,6 +27,16 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "dashboard-pro",
+      "name": "Dashboard Pro",
+      "version": "0.1.0",
+      "description": "Jeden dashboard w aplikacji vclu i w przeglądarce na wspólnych danych: edytor w aplikacji i strona www z kartami, mozaiką pokoi, planem domu, scenami i wykresami. Łączy www dash i Auto & Edit Dashboard",
+      "author": "VonXavier",
+      "path": "plugins/dashboard-pro",
+      "tags": ["dashboard", "www", "android", "edit"],
+      "requires": { "vclu": ">=1.13.0" }
+    },
+    {
       "id": "blebox",
       "name": "BleBox",
       "version": "0.4.1",
