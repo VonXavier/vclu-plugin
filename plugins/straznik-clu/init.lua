@@ -13,7 +13,7 @@
     Na podstawie tutoriala 19 z dokumentacji vCLU (Monitoring CLU).
 ]]
 
-local VERSION = "0.3.2"
+local VERSION = "0.3.3"
 
 local plugin = Plugin:new("straznik-clu", {
     name = "Strażnik CLU",
@@ -175,18 +175,38 @@ return {
 ]==]
 
 -- Kreator: "Wykryj" pokazuje CLU z rejestru vCLU (globale CLU<numer>), zaznaczasz te do pilnowania.
-local REG = _registry or _      -- rejestr trzeba złapać przy ładowaniu pluginu, jak w innych pluginach
+local REG = _registry           -- w piaskownicy pluginu: tabela tylko do odczytu, klucze to ścieżki obiektów
+
+-- Ścieżki obiektów z rejestru: najpierw list() (jeśli jest), potem przeglądanie tabeli _registry
+local function paths()
+    local out, why = {}, {}
+    local reg = REG or _registry
+    if reg == nil then return nil, "brak _registry w piaskownicy" end
+    if type(reg) == "table" or type(reg) == "userdata" then
+        local ok, fn = pcall(function() return reg.list end)
+        if ok and type(fn) == "function" then
+            local ok2, e = pcall(fn, reg)
+            if ok2 and type(e) == "table" then
+                for _, x in ipairs(e) do out[#out + 1] = type(x) == "table" and tostring(x.path or "") or tostring(x) end
+            else why[#why + 1] = "list(): " .. tostring(e) end
+        end
+        if #out == 0 then
+            local ok3, err = pcall(function() for k in pairs(reg) do out[#out + 1] = tostring(k) end end)
+            if not ok3 then why[#why + 1] = "pairs: " .. tostring(err) end
+        end
+    else
+        why[#why + 1] = "_registry to " .. type(reg)
+    end
+    if #out == 0 then return nil, table.concat(why, "; ") ~= "" and table.concat(why, "; ") or "rejestr jest pusty" end
+    return out
+end
 
 local function foundClus()
-    local reg = REG or _registry or _
-    if type(reg) ~= "table" and type(reg) ~= "userdata" then return nil, "rejestr: brak (" .. type(reg) .. ")" end
-    local ok2, entries = pcall(function() return reg:list() end)
-    if not ok2 then return nil, "rejestr:list(): " .. tostring(entries) end
-    if type(entries) ~= "table" then return nil, "rejestr:list() zwrócił " .. type(entries) end
+    local all, why = paths()
+    if not all then return nil, why end
     local seen, list = {}, {}
-    for _, e in ipairs(entries) do
-        local path = type(e) == "table" and tostring(e.path or "") or ""
-        local clu = path:match("^(CLU%d+)%.")
+    for _, path in ipairs(all) do
+        local clu = path:match("^(CLU%d+)[%.%-]")
         if clu and not seen[clu] then
             seen[clu] = true
             list[#list + 1] = { name = clu, id = clu, enabled = true }
