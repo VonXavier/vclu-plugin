@@ -149,7 +149,7 @@
     {
       "id": "straznik-clu",
       "name": "Strażnik CLU",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "description": "Pilnuje CLU Grentona: wykrywa restart i brak odpowiedzi (Uptime co minutę) i wysyła powiadomienie w aplikacji vclu; z kreatorem",
       "author": "VonXavier",
       "path": "plugins/straznik-clu",
