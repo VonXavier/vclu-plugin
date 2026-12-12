@@ -1,8 +1,8 @@
-# Analiza Grenton (@vonxavier/analiza) 0.1.2
+# Analiza Grenton (@vonxavier/analiza) 0.1.3
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
-> **Status: nieprzetestowany.** Ani strona, ani kod Lua nie były jeszcze uruchomione, także na prawdziwym vCLU i CLU.
+> **Status:** strona działa na vCLU (0.1.2). Poszczególne zakładki nie są jeszcze sprawdzone na prawdziwej instalacji.
 
 Wymagania: vCLU 1.14 lub nowszy. Inne pluginy (np. www dash) nie są potrzebne.
 
@@ -11,6 +11,10 @@ Wymagania: vCLU 1.14 lub nowszy. Inne pluginy (np. www dash) nie są potrzebne.
 1. Zainstaluj plugin, w **Konfiguruj** ustaw hasło (co najmniej 8 znaków).
 2. Obejrzyj kod modułu pokazany przez kreator i zapisz.
 3. Otwórz `http://<adres vCLU>:8081/analiza` (login `admin`).
+
+**Port.** vCLU ma jeden serwer HTTP dla wszystkich modułów, a port ustala ten, który uruchomi go pierwszy. Jeśli inny
+moduł (np. galeria [Kamer](../kamery/README.md)) ładuje się wcześniej, strona jest na jego porcie, np. 8095. Wpisz
+wtedy ten port w **Konfiguruj**.
 
 ## Co pokazuje
 
