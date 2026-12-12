@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.1.0"
+local VERSION = "0.1.1"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -623,6 +623,7 @@ plugin:moduleCode(function(cfg)
     return table.concat({
         "-- Analiza Grenton (plugin @vonxavier/analiza " .. VERSION .. "), wygenerowane przez kreator.",
         "-- Zmiany: Pluginy → Analiza Grenton → Konfiguruj.",
+        "local VERSION = \"" .. VERSION .. "\"",
         "local PORT = " .. num(cfg.port, 8081, 1024, 65535),
         "local CO_ILE_MS = " .. num(cfg.interval, 30, 10, 3600) * 1000,
         "local HISTORIA = " .. num(cfg.history, 2000, 100, 10000),
