@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.5.1
+# Analiza Grenton (@vonxavier/analiza) 0.6.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -44,11 +44,15 @@ Obiekt to pełne id, fragment nazwy lub wzorzec z `*`.
 | Tryb | Co trafia do logu |
 |---|---|
 | ignoruj całkiem | nic |
+| przenieś do zakładki | zmiany w osobnej zakładce „Na żywo” (istniejącej lub nowej) |
 | przekroczenie i powrót | tylko chwila wyjścia poza `min`–`maks.` i powrotu |
 | zmiany poza zakresem | każda zmiana, dopóki wartość jest poza zakresem |
 | zmiany w zakresie | każda zmiana, dopóki wartość jest w zakresie |
 
-Można podać samo `min` albo samo `maks.`. Pominięte zmiany nie liczą się w statystykach, alarmach ani w InfluxDB.
+Można podać samo `min` albo samo `maks.`. Zakładkę najłatwiej utworzyć z karty obiektu (kliknij nazwę). Każda ma osobny bufor 200 zdarzeń, który nie
+przetrwa restartu. Przeniesione obiekty znikają z „Najaktywniejszych”.
+
+Pominięte zmiany nie liczą się w statystykach, alarmach ani w InfluxDB.
 Reguły działają od razu, bez zapisywania modułu, i przetrwają restart.
 
 ## InfluxDB i Grafana (opcja)

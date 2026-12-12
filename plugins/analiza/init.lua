@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.5.1"
+local VERSION = "0.6.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -125,7 +125,7 @@ local PAGE = [=====[
  h3{margin:0 0 8px;font-size:15px} table{width:100%;border-collapse:collapse} td,th{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
  th{color:var(--mut);font-weight:500} .m{color:var(--mut);font-size:12px} .warn{color:var(--warn)} .bad{color:var(--bad)} .ok{color:var(--ac)}
  .link{cursor:pointer;color:var(--ac)} pre{background:var(--bg);padding:10px;border-radius:7px;overflow:auto;max-height:320px;font-size:12px}
- .types{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} th{white-space:nowrap} #events td:first-child{white-space:nowrap}
+ .types,.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} th{white-space:nowrap} #events td:first-child{white-space:nowrap}
  #graph{overflow:auto} svg text{fill:var(--tx);font:12px "Segoe UI",sans-serif}
 </style>
 </head>
@@ -154,10 +154,12 @@ local PAGE = [=====[
   <input id="rpattern" placeholder="obiekt lub wzorzec" list="rnodes"><datalist id="rnodes"></datalist>
   <select id="rmode">
    <option value="ignore">ignoruj całkiem</option>
+   <option value="move">przenieś do zakładki</option>
    <option value="cross">pokaż tylko przekroczenie i powrót</option>
    <option value="outside">pokaż zmiany poza zakresem</option>
    <option value="inside">pokaż zmiany w zakresie</option>
   </select>
+  <input id="rtab" placeholder="nazwa zakładki" list="rtabs" maxlength="40"><datalist id="rtabs"></datalist>
   <input id="rmin" type="number" step="any" placeholder="od (min)"> <input id="rmax" type="number" step="any" placeholder="do (maks.)">
   <button id="radd">Dodaj</button>
   <div id="rinfo" class="m" role="status"></div></div>
@@ -165,6 +167,7 @@ local PAGE = [=====[
 </section>
 <section id="live" class="on">
  <div class="card"><input id="filter" placeholder="filtruj: nazwa, id, źródło"> <button id="pause">Pauza</button> <button id="csv">Zapisz CSV</button><div class="types"></div></div>
+ <div class="row" id="views" style="margin:0 0 10px"></div>
  <div id="alerts"></div>
  <div class="card"><h3>Zdarzenia</h3><table><thead><tr><th>Czas</th><th>Obiekt</th><th>Zmiana</th><th>Kto</th></tr></thead><tbody id="events"></tbody></table></div>
  <div class="card"><h3>Najaktywniejsze (24 h)</h3><table><tbody id="top"></tbody></table></div>
@@ -229,7 +232,7 @@ function renderEvents(){
   const f=$('filter').value.toLowerCase(), b=$('events'); b.replaceChildren();
   let n=0;
   for(let i=events.length-1;i>=0&&n<200;i--){
-    const e=events[i]; if(!ofType(e.path))continue;
+    const e=events[i]; if((e.tab||'')!==view||!ofType(e.path))continue;
     const name=label(e.path), who=e.origin+' / '+e.actor;
     if(f&&!(name+' '+who).toLowerCase().includes(f))continue;
     row(b,[clock(e.t),objLink(e.path),(e.old??'–')+' → '+(e.value??'–'),who]); n++;
@@ -243,8 +246,10 @@ async function poll(){
     let d=await api('live?since='+since);
     if(started&&d.started!==started){events=[];d=await api('live?since=0')}
     started=d.started; since=d.seq||0;
-    events.push(...arr(d.events)); if(events.length>10000)events.splice(0,events.length-10000);
-    if(!paused&&arr(d.events).length){renderEvents(); renderObject()}
+    events.push(...arr(d.events));
+    /* limit osobno dla każdej zakładki, żeby częste zmiany nie wypychały pozostałych */
+    if(events.length>12000){const n={}; events=events.reverse().filter(e=>(n[e.tab||'']=(n[e.tab||'']||0)+1)<=(e.tab?200:10000)).reverse()}
+    if(!paused&&arr(d.events).length){renderEvents(); if(!$('object').contains(document.activeElement))renderObject()}
     renderClus(arr(d.clus));
     const a=$('alerts'); a.replaceChildren();
     for(const x of arr(d.alerts).slice(-5).reverse())a.append(el('div',clock(x.t)+'  '+label(x.path)+': '+x.text,'card warn'));
@@ -260,7 +265,7 @@ function renderObjects(){
   renderTypes();
   const list=Object.values(objects).filter(o=>ofType(o.path)), f=$('ofilter').value.toLowerCase();
   const top=$('top'); top.replaceChildren();
-  for(const o of list.filter(o=>o.day).sort((a,b)=>b.day-a.day).slice(0,10))row(top,[objLink(o.path),o.day+' zmian']);
+  for(const o of list.filter(o=>o.day&&!o.tab).sort((a,b)=>b.day-a.day).slice(0,10))row(top,[objLink(o.path),o.day+' zmian']);
   if(!top.rows.length)row(top,['jeszcze bez zmian']);
   const b=$('objs'); b.replaceChildren();
   for(const o of list.filter(o=>label(o.path).toLowerCase().includes(f)).sort((a,b)=>a.path.localeCompare(b.path)))
@@ -285,7 +290,13 @@ function renderObject(){
   const skip=el('button','Ignoruj ten obiekt'), cond=el('button','Ustaw warunek'), id=chosen;
   skip.onclick=async()=>{await loadRules(); await saveRules([{pattern:id,mode:'ignore'},...rules.filter(r=>r.pattern!==id)]); chosen=null; renderObject(); show('filters')};
   cond.onclick=()=>{$('rpattern').value=id; $('rmode').value='cross'; chosen=null; renderObject(); show('filters')};
-  box.append(el('h3',label(chosen)),close,' ',skip,' ',cond);
+  const pick=el('input'), opts=el('datalist'), mv=el('button','Przenieś do zakładki');
+  pick.placeholder='nazwa zakładki (istniejąca lub nowa)'; pick.maxLength=40; pick.setAttribute('list','otabs'); opts.id='otabs';
+  for(const t of tabNames()){const x=el('option'); x.value=t; opts.append(x)}
+  mv.onclick=async()=>{const tab=pick.value.trim(); if(!tab){pick.focus(); return}
+    await loadRules(); await saveRules([{pattern:id,mode:'move',tab},...rules.filter(r=>r.pattern!==id)]); chosen=null; renderObject(); show('live')};
+  const movebox=el('div',null,'row'); movebox.append(pick,opts,mv);
+  box.append(el('h3',label(chosen)),close,' ',skip,' ',cond,movebox);
   const t=el('table'), add=(k,v)=>row(t,[k,v]);
   add('Stan',String(o?.value??'–')); add('Zmian w zapamiętanej historii',list.length);
   if(list.length){
@@ -302,17 +313,31 @@ function renderObject(){
   box.append(h);
 }
 
+/* ---- własne zakładki w "Na żywo" ---- */
+let view='';
+const tabNames=()=>[...new Set(rules.filter(r=>r.mode==='move').map(r=>r.tab))];
+function renderViews(){
+  const names=tabNames(); if(!names.includes(view))view='';
+  $('views').hidden=!names.length;
+  $('views').replaceChildren(...['',...names].map(t=>{
+    const b=el('button',t||'Główne',t===view?'on':null);
+    b.onclick=()=>{view=t; renderViews(); renderEvents()};
+    return b;
+  }));
+}
+
 /* ---- filtry ---- */
 let rules=[];
-const MODES={ignore:'ignoruj',cross:'przekroczenie i powrót',outside:'poza zakresem',inside:'w zakresie'};
+const MODES={ignore:'ignoruj',move:'przenieś do zakładki',cross:'przekroczenie i powrót',outside:'poza zakresem',inside:'w zakresie'};
 function renderRules(d){
   rules=arr(d.rules); const b=$('rules'); b.replaceChildren();
   for(const r of rules){
     const x=el('button','Usuń'); x.onclick=()=>saveRules(rules.filter(y=>y!==r));
-    const range=r.mode==='ignore'?'':(r.min??'…')+' – '+(r.max??'…');
+    const range=r.mode==='ignore'?'':r.mode==='move'?r.tab:(r.min??'…')+' – '+(r.max??'…');
     row(b,[r.pattern,MODES[r.mode]||r.mode,range,x]);
   }
   if(!rules.length)row(b,['brak reguł: zapisywane są wszystkie zmiany']);
+  renderViews(); $('rtabs').replaceChildren(...tabNames().map(t=>{const o=el('option'); o.value=t; return o}));
   $('rinfo').textContent='Pominięte zmiany od startu: '+(d.skipped||0)+(d.saved?'':' · reguły znikną po restarcie vCLU');
   $('rnodes').replaceChildren(...Object.keys(objects).sort().map(p=>{const o=el('option'); o.value=p; o.label=label(p); return o}));
 }
@@ -327,7 +352,10 @@ async function saveRules(next){
 $('radd').onclick=()=>{
   const r={pattern:$('rpattern').value.trim(),mode:$('rmode').value};
   if(!r.pattern){$('rinfo').textContent='Podaj obiekt lub wzorzec'; return}
-  if(r.mode!=='ignore'){
+  if(r.mode==='move'){
+    r.tab=$('rtab').value.trim();
+    if(!r.tab){$('rinfo').textContent='Podaj nazwę zakładki'; return}
+  }else if(r.mode!=='ignore'){
     for(const [k,i] of [['min','rmin'],['max','rmax']])if($(i).value!=='')r[k]=Number($(i).value);
     if(r.min==null&&r.max==null){$('rinfo').textContent='Podaj min albo maks.'; return}
   }
@@ -616,7 +644,7 @@ $('mfilter').onchange=e=>{
   focus_=v&&hit?hit.key:null; draw();
 };
 
-loadObjects(); poll(); setInterval(poll,1500);
+loadRules(); loadObjects(); poll(); setInterval(poll,1500);
 setInterval(()=>{if($('live').classList.contains('on')||$('health').classList.contains('on'))loadObjects()},5000);
 </script>
 </body>
@@ -740,9 +768,10 @@ end
 local function cluOf(path) return path:match("^(CLU%d+)") end
 
 -- Filtry: reguły ze strony, trzymane osobno od historii (działają też bez jej zapisu) -----------
-local TRYBY = { ignore = true, cross = true, outside = true, inside = true }
+local TRYBY = { ignore = true, move = true, cross = true, outside = true, inside = true }
 local filtry, rules = nil, {}
 local ruleCache, ruleState, skipped = {}, {}, 0
+local moved, MOVED_MAX = {}, 200          -- zakładka -> osobny bufor, żeby częste zmiany nie wypychały reszty
 
 local function matches(pattern, text)
     local p, t = pattern:lower(), text:lower()
@@ -771,6 +800,18 @@ local function ruleFor(path)
     return hit or nil
 end
 
+local function tabOf(path, r)
+    r = r or ruleFor(path)
+    return r and r.mode == "move" and r.tab or nil
+end
+
+local function toTab(e)
+    local list = moved[e.tab]
+    if not list then list = {} moved[e.tab] = list end
+    list[#list + 1] = e
+    if #list > MOVED_MAX then table.remove(list, 1) end
+end
+
 local function condition(r, v)
     if r.mode == "inside" then
         return (r.min == nil or v >= r.min) and (r.max == nil or v <= r.max)
@@ -782,6 +823,7 @@ local function skipChange(e)
     local r = ruleFor(e.path)
     if not r then return false end
     if r.mode == "ignore" then return true end
+    if r.mode == "move" then return false end
     local v = tonumber(e.value)
     if not v then return false end                      -- warunek dotyczy tylko liczb
     local now = condition(r, v)
@@ -805,7 +847,11 @@ local function cleanRules(list)
             return nil, "błędna reguła"
         end
         local c = { pattern = r.pattern, mode = r.mode }
-        if r.mode ~= "ignore" then
+        if r.mode == "move" then
+            local nazwa = type(r.tab) == "string" and r.tab:gsub("^%s+", ""):gsub("%s+$", "") or ""
+            if nazwa == "" or #nazwa > 40 then return nil, "podaj nazwę zakładki (do 40 znaków)" end
+            c.tab = nazwa
+        elseif r.mode ~= "ignore" then
             local lo, hi = tonumber(r.min), tonumber(r.max)
             if lo and lo - lo == 0 then c.min = lo end
             if hi and hi - hi == 0 then c.max = hi end
@@ -817,16 +863,27 @@ local function cleanRules(list)
     return out
 end
 
--- Po dodaniu "ignoruj" czyści też to, co już zebrano
+-- Po zmianie reguł układa to, co już zebrano: ignorowane znika, przenoszone idzie do zakładek
 local function purge()
-    local keep = {}
+    local all = {}
     for i = 0, HISTORIA - 1 do
         local e = events[(head - 1 + i) % HISTORIA + 1]
-        if e then
-            local r = ruleFor(e.path)
-            if not (r and r.mode == "ignore") then keep[#keep + 1] = e end
+        if e then all[#all + 1] = e end
+    end
+    for _, list in pairs(moved) do
+        for _, e in ipairs(list) do all[#all + 1] = e end
+    end
+    table.sort(all, function(x, y) return x.seq < y.seq end)
+    local keep = {}
+    moved = {}
+    for _, e in ipairs(all) do
+        local r = ruleFor(e.path)
+        if not (r and r.mode == "ignore") then
+            e.tab = tabOf(e.path, r)
+            if e.tab then toTab(e) else keep[#keep + 1] = e end
         end
     end
+    while #keep > HISTORIA do table.remove(keep, 1) end
     events = {}
     for i, e in ipairs(keep) do events[i] = e end
     head = #keep % HISTORIA + 1
@@ -860,9 +917,14 @@ local function onChange(e)
     if INFLUX then zmiany[e.path] = (zmiany[e.path] or 0) + 1 end
     local bucket = "h" .. math.floor(now / 3600)
     hourly[bucket] = (hourly[bucket] or 0) + 1
-    events[head] = { seq = seq, t = now, path = e.path, old = scalar(e.old), value = scalar(e.value),
-        origin = tostring(e.origin or "?"), actor = tostring(e.actor or "?") }
-    head = head % HISTORIA + 1
+    local wpis = { seq = seq, t = now, path = e.path, old = scalar(e.old), value = scalar(e.value),
+        origin = tostring(e.origin or "?"), actor = tostring(e.actor or "?"), tab = tabOf(e.path) }
+    if wpis.tab then
+        toTab(wpis)
+    else
+        events[head] = wpis
+        head = head % HISTORIA + 1
+    end
 
     local s = stats[e.path]
     if not s then s = { n = 0, from = now, burst = 0, hours = {} } stats[e.path] = s end
@@ -901,7 +963,7 @@ local function objects()
             end
             local name = rawget(obj, "_name")
             out[#out + 1] = { path = path, name = type(name) == "string" and name or "", value = value,
-                n = s and s.n or 0, day = recent, last = s and s.last or nil }
+                n = s and s.n or 0, day = recent, last = s and s.last or nil, tab = tabOf(path) }
         end
     end
     return out
@@ -1080,6 +1142,12 @@ route("/analiza/api/live", function(req)
         local e = events[(head - 1 + i) % HISTORIA + 1]
         if e and e.seq > since then list[#list + 1] = e end
     end
+    for _, t in pairs(moved) do
+        for _, e in ipairs(t) do
+            if e.seq > since then list[#list + 1] = e end
+        end
+    end
+    table.sort(list, function(x, y) return x.seq < y.seq end)
     local clus = {}
     for _, id in ipairs(findClus()) do clus[#clus + 1] = health[id] end
     return json({ seq = seq, events = list, clus = clus, alerts = alerts, now = os.time(), started = started })
