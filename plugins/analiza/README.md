@@ -1,10 +1,10 @@
-# Analiza Grenton (@vonxavier/analiza) 0.3.0
+# Analiza Grenton (@vonxavier/analiza) 0.3.1
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
-> **Status:** strona działała na vCLU w wersji 0.1.2. Nowości z 0.2.0 i 0.3.0 nie były jeszcze uruchomione.
+> **Status:** strona działała na vCLU w wersji 0.1.2. Nowości od 0.2.0 nie były jeszcze uruchomione.
 
-Wymagania: vCLU 1.14 lub nowszy. Inne pluginy (np. www dash) nie są potrzebne.
+Wymagania: vCLU 1.14 lub nowszy. Inne pluginy nie są potrzebne.
 
 ## Instalacja
 
@@ -13,8 +13,7 @@ Wymagania: vCLU 1.14 lub nowszy. Inne pluginy (np. www dash) nie są potrzebne.
 3. Otwórz `http://<adres vCLU>:8081/analiza` (login `admin`).
 
 **Port.** vCLU ma jeden serwer HTTP dla wszystkich modułów, a port ustala ten, który uruchomi go pierwszy. Jeśli inny
-moduł (np. galeria [Kamer](../kamery/README.md)) ładuje się wcześniej, strona jest na jego porcie, np. 8095. Wpisz
-wtedy ten port w **Konfiguruj**.
+moduł ładuje się wcześniej, strona jest na jego porcie. Wpisz wtedy ten port w **Konfiguruj**.
 
 ## Co pokazuje
 
@@ -32,18 +31,19 @@ wtedy ten port w **Konfiguruj**.
 - **Powiadomienia** w aplikacji vclu: CLU nie odpowiada, wróciło, restart, seria przełączeń (opcja).
 - **Kafelek** w Dashboardach otwierający stronę, pod portem z ustawień.
 
-## InfluxDB i Grafana (0.3.0)
+## InfluxDB i Grafana (opcja)
 
-Wymaga pluginów [Historia](../historia/README.md) (adres i token InfluxDB) oraz InfluxDB Metrics. Co minutę trafiają
-do bazy: `analiza_activity` (liczba zmian każdego obiektu) i `analiza_clu` (czas odpowiedzi, błędy, czas pracy).
+Domyślnie wyłączone. Potrzebne InfluxDB 1.8+ lub 2.x, bez dodatkowych pluginów. W **Konfiguruj** włącz wysyłanie
+i podaj adres, token (1.x: `użytkownik:hasło`) oraz bucket (1.x: `baza/polityka`, baza musi istnieć). Co minutę
+trafiają tam: `analiza_activity` (liczba zmian każdego obiektu) i `analiza_clu` (czas odpowiedzi, błędy, czas pracy).
 
 Dashboard: pobierz [grafana/analiza-grenton.json](grafana/analiza-grenton.json), w Grafanie wybierz
-**Dashboards → New → Import**, wgraj plik i na górze wybierz źródło danych InfluxDB (InfluxQL).
+**Dashboards → New → Import**, wgraj plik i wskaż źródło danych InfluxDB z językiem InfluxQL.
 
 ## Audyt i mapa
 
-Wczytaj projekt `.omp` albo pliki `om.lua` i `user.lua`, albo użyj **Pobierz z pluginu OM** (wymaga kopii w pluginie
-[OM](../om/README.md)). Pliki są analizowane w przeglądarce. Z projektu czytane są tylko `system.xml` i skrypty,
+Wczytaj projekt `.omp` albo pliki `om.lua` i `user.lua`, albo, jeśli masz plugin
+[OM](../om/README.md) z kopią projektu, użyj **Pobierz z pluginu OM**. Pliki są analizowane w przeglądarce. Z projektu czytane są tylko `system.xml` i skrypty,
 bez `properties.xml` z kluczami. Analiza kodu jest przybliżona: odwołań budowanych dynamicznie nie widzi.
 
 ## Moduł i bezpieczeństwo
