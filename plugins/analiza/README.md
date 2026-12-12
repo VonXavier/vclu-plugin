@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.3.1
+# Analiza Grenton (@vonxavier/analiza) 0.4.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -30,6 +30,21 @@ moduł ładuje się wcześniej, strona jest na jego porcie. Wpisz wtedy ten port
 - **Obiekt:** kliknij nazwę, żeby zobaczyć historię, kto przełączał i łączny czas włączenia.
 - **Powiadomienia** w aplikacji vclu: CLU nie odpowiada, wróciło, restart, seria przełączeń (opcja).
 - **Kafelek** w Dashboardach otwierający stronę, pod portem z ustawień.
+
+## Filtry (0.4.0)
+
+W zakładce **Filtry** (albo z karty obiektu) ustawiasz reguły, np. dla `Voltage`, który zmienia się bez przerwy.
+Obiekt to pełne id, fragment nazwy lub wzorzec z `*`.
+
+| Tryb | Co trafia do logu |
+|---|---|
+| ignoruj całkiem | nic |
+| przekroczenie i powrót | tylko chwila wyjścia poza `min`–`maks.` i powrotu |
+| zmiany poza zakresem | każda zmiana, dopóki wartość jest poza zakresem |
+| zmiany w zakresie | każda zmiana, dopóki wartość jest w zakresie |
+
+Można podać samo `min` albo samo `maks.`. Pominięte zmiany nie liczą się w statystykach, alarmach ani w InfluxDB.
+Reguły działają od razu, bez zapisywania modułu, i przetrwają restart.
 
 ## InfluxDB i Grafana (opcja)
 

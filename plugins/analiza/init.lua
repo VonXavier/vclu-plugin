@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.3.1"
+local VERSION = "0.4.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -134,6 +134,7 @@ local PAGE = [=====[
  <button data-t="history">Historia</button>
  <button data-t="audit">Audyt</button>
  <button data-t="map">Mapa</button>
+ <button data-t="filters">Filtry</button>
  <span id="status" class="m" role="status">łączę…</span>
 </header>
 <main>
@@ -143,6 +144,21 @@ local PAGE = [=====[
  <div class="card"><h3>Zdarzenia: ostatnie 7 dni</h3><div id="h7"></div></div>
  <div class="cards" id="hlat"></div>
  <div class="m" id="hinfo"></div>
+</section>
+<section id="filters">
+ <div class="card"><h3>Nowa reguła</h3>
+  <p class="m">Obiekt: pełne id, fragment nazwy (np. Voltage) albo wzorzec z * (np. CLU*.ANA*). Wielkość liter nie ma znaczenia.</p>
+  <input id="rpattern" placeholder="obiekt lub wzorzec" list="rnodes"><datalist id="rnodes"></datalist>
+  <select id="rmode">
+   <option value="ignore">ignoruj całkiem</option>
+   <option value="cross">pokaż tylko przekroczenie i powrót</option>
+   <option value="outside">pokaż zmiany poza zakresem</option>
+   <option value="inside">pokaż zmiany w zakresie</option>
+  </select>
+  <input id="rmin" type="number" step="any" placeholder="od (min)"> <input id="rmax" type="number" step="any" placeholder="do (maks.)">
+  <button id="radd">Dodaj</button>
+  <div id="rinfo" class="m" role="status"></div></div>
+ <div class="card"><h3>Reguły</h3><p class="m">Gdy pasuje kilka, działa pierwsza od góry.</p><table><tbody id="rules"></tbody></table></div>
 </section>
 <section id="live" class="on">
  <div class="card"><input id="filter" placeholder="filtruj: nazwa, id, źródło"> <button id="pause">Pauza</button> <button id="csv">Zapisz CSV</button></div>
@@ -180,6 +196,7 @@ function show(id){
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));
   if(id==='health'||id==='live')loadObjects();
   if(id==='history')loadHistory();
+  if(id==='filters')loadRules();
   if(id==='audit')audit();
   if(id==='map')draw();
 }
@@ -243,7 +260,10 @@ function renderObject(){
   const box=$('object'); box.hidden=!chosen; if(!chosen)return; box.replaceChildren();
   const list=events.filter(e=>e.path===chosen), o=objects[chosen];
   const close=el('button','Zamknij'); close.onclick=()=>{chosen=null; renderObject()};
-  box.append(el('h3',label(chosen)),close);
+  const skip=el('button','Ignoruj ten obiekt'), cond=el('button','Ustaw warunek'), id=chosen;
+  skip.onclick=async()=>{await loadRules(); await saveRules([{pattern:id,mode:'ignore'},...rules.filter(r=>r.pattern!==id)]); chosen=null; renderObject(); show('filters')};
+  cond.onclick=()=>{$('rpattern').value=id; $('rmode').value='cross'; chosen=null; renderObject(); show('filters')};
+  box.append(el('h3',label(chosen)),close,' ',skip,' ',cond);
   const t=el('table'), add=(k,v)=>row(t,[k,v]);
   add('Stan',String(o?.value??'–')); add('Zmian w zapamiętanej historii',list.length);
   if(list.length){
@@ -259,6 +279,38 @@ function renderObject(){
   const h=el('table'); for(const e of list.slice(-50).reverse())row(h,[when(e.t),(e.old??'–')+' → '+(e.value??'–'),e.origin+' / '+e.actor]);
   box.append(h);
 }
+
+/* ---- filtry ---- */
+let rules=[];
+const MODES={ignore:'ignoruj',cross:'przekroczenie i powrót',outside:'poza zakresem',inside:'w zakresie'};
+function renderRules(d){
+  rules=arr(d.rules); const b=$('rules'); b.replaceChildren();
+  for(const r of rules){
+    const x=el('button','Usuń'); x.onclick=()=>saveRules(rules.filter(y=>y!==r));
+    const range=r.mode==='ignore'?'':(r.min??'…')+' – '+(r.max??'…');
+    row(b,[r.pattern,MODES[r.mode]||r.mode,range,x]);
+  }
+  if(!rules.length)row(b,['brak reguł: zapisywane są wszystkie zmiany']);
+  $('rinfo').textContent='Pominięte zmiany od startu: '+(d.skipped||0)+(d.saved?'':' · reguły znikną po restarcie vCLU');
+  $('rnodes').replaceChildren(...Object.keys(objects).sort().map(p=>{const o=el('option'); o.value=p; o.label=label(p); return o}));
+}
+async function loadRules(){try{renderRules(await api('rules'))}catch(e){$('rinfo').textContent='Błąd: '+e.message}}
+async function saveRules(next){
+  try{
+    const r=await fetch('/analiza/api/rules-save',{method:'POST',headers:{'Content-Type':'application/json','X-Analiza':'1'},body:JSON.stringify({rules:next})});
+    const d=await r.json().catch(()=>({})); if(!r.ok)throw new Error(d.error||'HTTP '+r.status);
+    renderRules(d); events=[]; since=0; poll(); loadObjects();
+  }catch(e){$('rinfo').textContent='Nie zapisano: '+e.message}
+}
+$('radd').onclick=()=>{
+  const r={pattern:$('rpattern').value.trim(),mode:$('rmode').value};
+  if(!r.pattern){$('rinfo').textContent='Podaj obiekt lub wzorzec'; return}
+  if(r.mode!=='ignore'){
+    for(const [k,i] of [['min','rmin'],['max','rmax']])if($(i).value!=='')r[k]=Number($(i).value);
+    if(r.min==null&&r.max==null){$('rinfo').textContent='Podaj min albo maks.'; return}
+  }
+  saveRules([r,...rules.filter(y=>y.pattern!==r.pattern)]);
+};
 
 /* ---- historia ---- */
 function bars(values,titles,color){
@@ -665,8 +717,122 @@ end
 
 local function cluOf(path) return path:match("^(CLU%d+)") end
 
+-- Filtry: reguły ze strony, trzymane osobno od historii (działają też bez jej zapisu) -----------
+local TRYBY = { ignore = true, cross = true, outside = true, inside = true }
+local filtry, rules = nil, {}
+local ruleCache, ruleState, skipped = {}, {}, 0
+
+local function matches(pattern, text)
+    local p, t = pattern:lower(), text:lower()
+    if p:find("*", 1, true) then
+        local expr = p:gsub("[%^%$%(%)%%%.%[%]%+%-%?]", "%%%0"):gsub("%*", ".*")
+        return t:find("^" .. expr .. "$") ~= nil
+    end
+    if p:match("^clu%d+%.") then return t == p end      -- pełne id: DOU1 nie łapie DOU10
+    return t:find(p, 1, true) ~= nil
+end
+
+local function ruleFor(path)
+    local hit = ruleCache[path]
+    if hit == nil then
+        hit = false
+        local obj = _registry[path]
+        local name = type(obj) == "table" and rawget(obj, "_name")
+        for _, r in ipairs(rules) do
+            if matches(r.pattern, path) or (type(name) == "string" and matches(r.pattern, name)) then
+                hit = r
+                break
+            end
+        end
+        ruleCache[path] = hit
+    end
+    return hit or nil
+end
+
+local function condition(r, v)
+    if r.mode == "inside" then
+        return (r.min == nil or v >= r.min) and (r.max == nil or v <= r.max)
+    end
+    return (r.min ~= nil and v < r.min) or (r.max ~= nil and v > r.max)
+end
+
+local function skipChange(e)
+    local r = ruleFor(e.path)
+    if not r then return false end
+    if r.mode == "ignore" then return true end
+    local v = tonumber(e.value)
+    if not v then return false end                      -- warunek dotyczy tylko liczb
+    local now = condition(r, v)
+    if r.mode ~= "cross" then return not now end
+    local before = ruleState[e.path]
+    if before == nil then
+        local old = tonumber(e.old)
+        before = old ~= nil and condition(r, old)
+    end
+    ruleState[e.path] = now
+    return now == before
+end
+
+local function cleanRules(list)
+    if type(list) ~= "table" then return nil, "brak listy reguł" end
+    local out = {}
+    for _, r in ipairs(list) do
+        if #out >= 100 then return nil, "najwyżej 100 reguł" end
+        if type(r) ~= "table" or type(r.pattern) ~= "string" or r.pattern == "" or #r.pattern > 120
+            or not TRYBY[r.mode] then
+            return nil, "błędna reguła"
+        end
+        local c = { pattern = r.pattern, mode = r.mode }
+        if r.mode ~= "ignore" then
+            local lo, hi = tonumber(r.min), tonumber(r.max)
+            if lo and lo - lo == 0 then c.min = lo end
+            if hi and hi - hi == 0 then c.max = hi end
+            if c.min == nil and c.max == nil then return nil, "podaj min albo maks." end
+            if c.min and c.max and c.min > c.max then return nil, "min jest większe niż maks." end
+        end
+        out[#out + 1] = c
+    end
+    return out
+end
+
+-- Po dodaniu "ignoruj" czyści też to, co już zebrano
+local function purge()
+    local keep = {}
+    for i = 0, HISTORIA - 1 do
+        local e = events[(head - 1 + i) % HISTORIA + 1]
+        if e then
+            local r = ruleFor(e.path)
+            if not (r and r.mode == "ignore") then keep[#keep + 1] = e end
+        end
+    end
+    events = {}
+    for i, e in ipairs(keep) do events[i] = e end
+    head = #keep % HISTORIA + 1
+    local drop = {}
+    for path in pairs(stats) do
+        local r = ruleFor(path)
+        if r and r.mode == "ignore" then drop[#drop + 1] = path end
+    end
+    for _, path in ipairs(drop) do stats[path], zmiany[path] = nil, nil end
+end
+
+local function setRules(list)
+    rules, ruleCache, ruleState = list, {}, {}
+    purge()
+end
+
+if type(persist) == "function" then
+    local ok, p = pcall(persist, "analiza_filtry", {})
+    if ok then filtry = p else log:warn("[Analiza] filtry nie będą zapisywane: " .. tostring(p)) end
+end
+if filtry then
+    local list = cleanRules(filtry.rules)
+    if list then setRules(list) end
+end
+
 local function onChange(e)
     if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
+    if skipChange(e) then skipped = skipped + 1 return end
     local now = os.time()
     seq = seq + 1
     if INFLUX then zmiany[e.path] = (zmiany[e.path] or 0) + 1 end
@@ -863,8 +1029,8 @@ end
 
 local function json(data) return { status = 200, body = JSON:encode(data), headers = headers("application/json") } end
 
-local function route(path, handler)
-    HTTPServer:on(path, "GET", function(req)
+local function route(path, handler, method)
+    HTTPServer:on(path, method or "GET", function(req)
         local p = Plugin.getPlugin("@vonxavier/analiza")
         local auth = req.headers and req.headers["Authorization"] or ""
         if not p or p:check(auth) ~= true then
@@ -902,6 +1068,31 @@ route("/analiza/api/history", function()
 end)
 
 route("/analiza/api/objects", function() return json({ objects = objects() }) end)
+
+local function rulesView()
+    return json({ rules = rules, skipped = skipped, saved = filtry ~= nil })
+end
+
+route("/analiza/api/rules", rulesView)
+
+-- Zapis reguł. Własny nagłówek blokuje wysłanie formularza z obcej strony (przeglądarka dokleja hasło sama).
+route("/analiza/api/rules-save", function(req)
+    local function bad(text)
+        return { status = 400, body = JSON:encode({ error = text }), headers = headers("application/json") }
+    end
+    if not (req.headers and (req.headers["X-Analiza"] or req.headers["x-analiza"]) == "1") then return bad("brak nagłówka") end
+    if type(req.body) ~= "string" or #req.body > 32768 then return bad("za duże żądanie") end
+    local ok, data = pcall(function() return JSON:decode(req.body) end)
+    if not ok or type(data) ~= "table" then return bad("błędny JSON") end
+    local list, why = cleanRules(data.rules)
+    if not list then return bad(why) end
+    setRules(list)
+    if filtry then
+        local saved, err = pcall(function() filtry.rules = list end)
+        if not saved then log:warn("[Analiza] zapis filtrów: " .. tostring(err)) end
+    end
+    return rulesView()
+end, "POST")
 
 -- Pliki CLU z kopii pluginu OM (jeśli zainstalowany i ma kopię)
 route("/analiza/api/om", function()
