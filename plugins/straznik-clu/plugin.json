@@ -1,8 +1,8 @@
 {
   "id": "straznik-clu",
   "name": "Strażnik CLU",
-  "version": "0.3.3",
-  "description": "Pilnuje CLU Grentona: co minutę pyta o czas pracy (Uptime), wykrywa restart i brak odpowiedzi i wysyła powiadomienie w aplikacji vclu",
+  "version": "0.4.0",
+  "description": "Pilnuje CLU Grentona (sam znajduje je w rejestrze): co minutę pyta o czas pracy (Uptime), wykrywa restart i brak odpowiedzi i wysyła powiadomienie w aplikacji vclu",
   "author": "VonXavier",
   "api": 2,
   "requires": {

@@ -19,6 +19,19 @@
       "label": { "pl": "Ile nieudanych pytań to brak odpowiedzi", "en": "Failed asks before “not responding”" },
       "description": { "pl": "Przy 60 s i wartości 3 alarm przyjdzie po około 3 minutach ciszy", "en": "At 60 s and 3 the alarm comes after about 3 minutes of silence" }
     },
+    "auto": {
+      "type": "boolean",
+      "default": true,
+      "label": { "pl": "Pilnuj wszystkich CLU z rejestru", "en": "Watch every CLU in the registry" },
+      "description": { "pl": "Plugin sam znajduje CLU w rejestrze vCLU (lista w Logach). Poniżej możesz je pominąć. Wiersze z listy urządzeń są pilnowane zawsze", "en": "The plugin finds CLUs in the vCLU registry itself (listed in Logs). Skip some below. Rows in the device list are always watched" }
+    },
+    "skip": {
+      "type": "string",
+      "default": "",
+      "showIf": { "auto": true },
+      "label": { "pl": "Pomiń CLU", "en": "Skip CLUs" },
+      "description": { "pl": "Numery seryjne po przecinku, np. CLU221000290, CLU221010939. Panel WiFi Smart Panel warto pominąć", "en": "Comma separated serials. The WiFi Smart Panel is worth skipping" }
+    },
     "tiles": {
       "type": "boolean",
       "default": true,
@@ -40,7 +53,6 @@
     }
   },
   "devices": {
-    "discover": true,
     "max": 20,
     "fields": {
       "name": {

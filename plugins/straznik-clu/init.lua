@@ -1,7 +1,7 @@
 --[[
     Strażnik CLU (@vonxavier/straznik-clu, Plugin API 2)
 
-    Pilnuje CLU Grentona. Kreator zbiera listę CLU, a plugin pisze z niej moduł:
+    Pilnuje CLU Grentona. Kreator nie widzi rejestru (piaskownica), więc moduł sam skanuje go w czasie działania. Kreator zbiera listę CLU, a plugin pisze z niej moduł:
 
         local LISTA = { { id = "CLU221000290", nazwa = "Parter" } }
         -- + silnik: co minutę get(0) (Uptime) z każdego CLU, po kolei
@@ -13,7 +13,7 @@
     Na podstawie tutoriala 19 z dokumentacji vCLU (Monitoring CLU).
 ]]
 
-local VERSION = "0.3.3"
+local VERSION = "0.4.0"
 
 local plugin = Plugin:new("straznik-clu", {
     name = "Strażnik CLU",
@@ -32,6 +32,12 @@ local function num(v, default, lo, hi)
     if lo and n < lo then n = lo end
     if hi and n > hi then n = hi end
     return n
+end
+
+local function pominList(raw)
+    local out = {}
+    for id in tostring(raw or ""):gmatch("CLU%d+") do out[#out + 1] = "[" .. q(id) .. "] = true" end
+    return table.concat(out, ", ")
 end
 
 local ENGINE = [==[
@@ -151,6 +157,32 @@ local function runda()
     dalej()
 end
 
+-- Automat: CLU znalezione w rejestrze (poza listą i pominiętymi), bo kreator nie widzi rejestru
+local function skanuj()
+    local znane = {}
+    for _, c in ipairs(LISTA) do znane[c.id] = true end
+    local ok, wpisy = pcall(function() return _:list() end)
+    if not ok or type(wpisy) ~= "table" then
+        ok, wpisy = pcall(function() return _registry:list() end)
+    end
+    if not ok or type(wpisy) ~= "table" then
+        return warn("nie mogę przeskanować rejestru (" .. tostring(wpisy) .. "): dodaj CLU ręcznie w kreatorze")
+    end
+    local znalezione = {}
+    for _, e in ipairs(wpisy) do
+        local path = type(e) == "table" and tostring(e.path or "") or tostring(e)
+        local id = path:match("^(CLU%d+)[%.]")
+        if id and not znane[id] and not POMIN[id] then
+            znane[id] = true
+            LISTA[#LISTA + 1] = { id = id, nazwa = id }
+            znalezione[#znalezione + 1] = id
+        end
+    end
+    table.sort(znalezione)
+    info("rejestr: znalezione CLU do pilnowania: " .. (#znalezione > 0 and table.concat(znalezione, ", ") or "brak nowych"))
+end
+if AUTO then skanuj() end
+
 for _, c in ipairs(LISTA) do
     local clu = obiekt(c.id)
     if clu then
@@ -174,59 +206,6 @@ return {
 }
 ]==]
 
--- Kreator: "Wykryj" pokazuje CLU z rejestru vCLU (globale CLU<numer>), zaznaczasz te do pilnowania.
-local REG = _registry           -- w piaskownicy pluginu: tabela tylko do odczytu, klucze to ścieżki obiektów
-
--- Ścieżki obiektów z rejestru: najpierw list() (jeśli jest), potem przeglądanie tabeli _registry
-local function paths()
-    local out, why = {}, {}
-    local reg = REG or _registry
-    if reg == nil then return nil, "brak _registry w piaskownicy" end
-    if type(reg) == "table" or type(reg) == "userdata" then
-        local ok, fn = pcall(function() return reg.list end)
-        if ok and type(fn) == "function" then
-            local ok2, e = pcall(fn, reg)
-            if ok2 and type(e) == "table" then
-                for _, x in ipairs(e) do out[#out + 1] = type(x) == "table" and tostring(x.path or "") or tostring(x) end
-            else why[#why + 1] = "list(): " .. tostring(e) end
-        end
-        if #out == 0 then
-            local ok3, err = pcall(function() for k in pairs(reg) do out[#out + 1] = tostring(k) end end)
-            if not ok3 then why[#why + 1] = "pairs: " .. tostring(err) end
-        end
-    else
-        why[#why + 1] = "_registry to " .. type(reg)
-    end
-    if #out == 0 then return nil, table.concat(why, "; ") ~= "" and table.concat(why, "; ") or "rejestr jest pusty" end
-    return out
-end
-
-local function foundClus()
-    local all, why = paths()
-    if not all then return nil, why end
-    local seen, list = {}, {}
-    for _, path in ipairs(all) do
-        local clu = path:match("^(CLU%d+)[%.%-]")
-        if clu and not seen[clu] then
-            seen[clu] = true
-            list[#list + 1] = { name = clu, id = clu, enabled = true }
-        end
-    end
-    table.sort(list, function(a, b) return a.id < b.id end)
-    return list
-end
-
-plugin:discover(function(cfg, done)
-    local list, why = foundClus()
-    if list == nil then
-        return done(nil, "Nie mogę odczytać rejestru vCLU (" .. tostring(why) .. "). Dodaj CLU ręcznie (numer z Debug → Registry)")
-    end
-    if #list == 0 then
-        return done(nil, "W rejestrze nie ma żadnego CLU. Zaimportuj projekt z Object Managera (Integracje → Grenton → OM Files) albo dodaj CLU ręcznie")
-    end
-    done(list)
-end)
-
 plugin:onInit(function()
     plugin:log("info", "Strażnik CLU " .. VERSION)
 end)
@@ -241,6 +220,8 @@ plugin:moduleCode(function(cfg, rows)
         "local CO_ILE_MS = " .. tostring(math.floor(num(cfg.interval, 60, 10, 3600) * 1000)),
         "local TOLERANCJA = " .. tostring(num(cfg.tolerance, 120, 10, 3600)),
         "local CISZA = " .. tostring(math.floor(num(cfg.silence, 3, 1, 20))),
+        "local AUTO = " .. tostring(cfg.auto ~= false),
+        "local POMIN = {" .. pominList(cfg.skip) .. "}",
         "local KAFELKI = " .. tostring(cfg.tiles ~= false),
         "local POWIADOMIENIA = " .. tostring(cfg.notify ~= false),
         "local DO_KOGO = " .. q(cfg.notifyAdmins == true and "admins" or "all"),

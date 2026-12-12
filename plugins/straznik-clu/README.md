@@ -1,4 +1,4 @@
-# Strażnik CLU (@vonxavier/straznik-clu) 0.3.3
+# Strażnik CLU (@vonxavier/straznik-clu) 0.4.0
 
 Pilnuje CLU Grentona: gdy CLU się zrestartuje albo przestanie odpowiadać, dostajesz powiadomienie w aplikacji vclu.
 Oparty na [tutorialu 19 z dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-19-monitoring-clu/),
@@ -12,10 +12,12 @@ Do powiadomień vCLU musi być sparowany z chmurą vclu.
 
 ## Jak użyć
 
-1. Zainstaluj plugin i otwórz **Konfiguruj**.
-2. Kliknij **Wykryj**: kreator pokaże CLU z rejestru vCLU, zaznacz te do pilnowania (panel WiFi Smart Panel odznacz). Możesz też dodać CLU ręcznie: nazwa i numer seryjny z **Debug → Registry** (np. `CLU221000290`).
-3. Zapisz. Kreator pokaże moduł `modules/plugins/vonxavier__straznik-clu.lua` przed zapisem.
-4. W Logach zobaczysz `[Strażnik CLU] pilnuję CLU: N z M`, po 30 sekundach pierwszy odczyt.
+1. Zainstaluj plugin i otwórz **Konfiguruj**. Domyślnie plugin **sam znajduje wszystkie CLU w rejestrze vCLU** i je pilnuje.
+2. W polu **Pomiń CLU** wpisz numery do pominięcia (np. panel WiFi Smart Panel), po przecinku.
+3. Opcjonalnie dodaj CLU ręcznie w liście urządzeń (nazwa i numer z **Debug → Registry**): takie wiersze są pilnowane zawsze i mają własną nazwę w powiadomieniu.
+4. Zapisz. W Logach zobaczysz `[Strażnik CLU] rejestr: znalezione CLU do pilnowania: ...`, potem `pilnuję CLU: N z M`, a po 30 sekundach pierwszy odczyt.
+
+Przycisk **Wykryj** został usunięty: kreator działa w piaskownicy bez wglądu w rejestr, a skan w module go ma.
 
 ## Jak działa
 
@@ -51,6 +53,7 @@ w ustawieniach (**Kafelek „czas pracy”**). Dokładna godzina startu jest w p
 
 ## Zmiany
 
+- 0.4.0: automatyczne znajdowanie CLU w rejestrze przez moduł, pole „Pomiń CLU”, bez przycisku Wykryj (kreator nie widzi rejestru).
 - 0.3.3: **Wykryj** czyta CLU z tabeli `_registry` (w piaskownicy pluginu `_` ma tylko `get`, bez `list`).
 - 0.3.2: **Wykryj** łapie rejestr przy ładowaniu pluginu (jak inne pluginy) i przy błędzie podaje jego przyczynę.
 - 0.3.1: poprawione **Wykryj**: CLU są czytane z rejestru przez `_:list()` (poprzednia wersja nie miała dostępu do globali).
