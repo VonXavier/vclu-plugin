@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.5.0"
+local VERSION = "0.5.1"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -35,13 +35,14 @@ function plugin:getVersion() return VERSION end
 
 -- Kafelek na liście Dashboardów vCLU. Port: ten z ustawień (moduł nie zna portu serwera uruchomionego przez inny moduł)
 local port = 8081
+local showTile = false                  -- kafelek tylko na życzenie (ustawienie "tile")
 local function host(v)
     v = tostring(v or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("^https?://", ""):gsub("[:/].*$", "")
     if #v > 0 and #v <= 100 and v:match("^[%w%.%-]+$") and v ~= "0.0.0.0" then return v end
 end
 
 local function buildDashboard()
-    if type(plugin.dashboard) ~= "function" then return end
+    if not showTile or type(plugin.dashboard) ~= "function" then return end
     local ip = host(plugin:kvGet("ip"))
     local d = plugin:dashboard("panel"):icon("activity"):auth("session"):section("Analiza Grenton", "activity")
     if ip then
@@ -91,6 +92,7 @@ end
 
 plugin:onInit(function(cfg)
     influxSetup(cfg)
+    showTile = cfg ~= nil and cfg.tile == true
     port = math.floor(tonumber(cfg and cfg.port) or 8081)
     tile()
 end)

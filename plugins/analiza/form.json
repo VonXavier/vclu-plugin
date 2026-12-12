@@ -145,6 +145,18 @@
         "pl": "Bucket (1.x: baza/polityka)",
         "en": "Bucket (1.x: database/policy)"
       }
+    },
+    "tile": {
+      "type": "boolean",
+      "default": false,
+      "label": {
+        "pl": "Kafelek w Dashboardach",
+        "en": "Tile in Dashboards"
+      },
+      "description": {
+        "pl": "Dodaje w vCLU link otwierający stronę analizy",
+        "en": "Adds a link to the analysis page in vCLU"
+      }
     }
   }
 }
