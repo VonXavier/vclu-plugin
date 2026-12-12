@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.4.0
+# Analiza Grenton (@vonxavier/analiza) 0.5.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -30,6 +30,11 @@ moduł ładuje się wcześniej, strona jest na jego porcie. Wpisz wtedy ten port
 - **Obiekt:** kliknij nazwę, żeby zobaczyć historię, kto przełączał i łączny czas włączenia.
 - **Powiadomienia** w aplikacji vclu: CLU nie odpowiada, wróciło, restart, seria przełączeń (opcja).
 - **Kafelek** w Dashboardach otwierający stronę, pod portem z ustawień.
+
+## Zakładki typów (0.5.0)
+
+Nad zdarzeniami i listą obiektów są przyciski typów (wyjścia, wejścia, rolety, zasilanie itd.), tylko dla typów
+obecnych w instalacji. Wybór pamięta przeglądarka.
 
 ## Filtry (0.4.0)
 
