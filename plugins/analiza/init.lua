@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.4.0"
+local VERSION = "0.5.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -123,6 +123,7 @@ local PAGE = [=====[
  h3{margin:0 0 8px;font-size:15px} table{width:100%;border-collapse:collapse} td,th{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
  th{color:var(--mut);font-weight:500} .m{color:var(--mut);font-size:12px} .warn{color:var(--warn)} .bad{color:var(--bad)} .ok{color:var(--ac)}
  .link{cursor:pointer;color:var(--ac)} pre{background:var(--bg);padding:10px;border-radius:7px;overflow:auto;max-height:320px;font-size:12px}
+ .types{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} th,td:first-child{white-space:nowrap} #objs td:first-child{white-space:normal}
  #graph{overflow:auto} svg text{fill:var(--tx);font:12px "Segoe UI",sans-serif}
 </style>
 </head>
@@ -161,14 +162,14 @@ local PAGE = [=====[
  <div class="card"><h3>Reguły</h3><p class="m">Gdy pasuje kilka, działa pierwsza od góry.</p><table><tbody id="rules"></tbody></table></div>
 </section>
 <section id="live" class="on">
- <div class="card"><input id="filter" placeholder="filtruj: nazwa, id, źródło"> <button id="pause">Pauza</button> <button id="csv">Zapisz CSV</button></div>
+ <div class="card"><input id="filter" placeholder="filtruj: nazwa, id, źródło"> <button id="pause">Pauza</button> <button id="csv">Zapisz CSV</button><div class="types"></div></div>
  <div id="alerts"></div>
  <div class="card"><h3>Zdarzenia</h3><table><thead><tr><th>Czas</th><th>Obiekt</th><th>Zmiana</th><th>Kto</th></tr></thead><tbody id="events"></tbody></table></div>
  <div class="card"><h3>Najaktywniejsze (24 h)</h3><table><tbody id="top"></tbody></table></div>
 </section>
 <section id="health">
  <div class="cards" id="clus"></div>
- <div class="card"><h3>Wszystkie obiekty</h3><input id="ofilter" placeholder="szukaj"> <table><thead><tr><th>Obiekt</th><th>Stan</th><th>Zmian 24 h</th><th>Ostatnia</th></tr></thead><tbody id="objs"></tbody></table></div>
+ <div class="card"><h3>Wszystkie obiekty</h3><div class="types"></div><input id="ofilter" placeholder="szukaj"> <table><thead><tr><th>Obiekt</th><th>Stan</th><th>Zmian 24 h</th><th>Ostatnia</th></tr></thead><tbody id="objs"></tbody></table></div>
 </section>
 <section id="audit">
  <div class="card"><h3>Konfiguracja do analizy</h3>
@@ -205,11 +206,29 @@ async function api(p){const r=await fetch('/analiza/api/'+p,{cache:'no-store'});
 /* ---- na żywo ---- */
 let since=0, events=[], paused=false, objects={}, started=0;
 const label=p=>{const o=objects[p]; return o&&o.name?o.name+' ('+p+')':p};
+/* ---- zakładki typów: litery z id obiektu, np. CLU1.DOU0001 -> DOU ---- */
+const TYPES={DOU:'Wyjścia',DIN:'Wejścia',ROL:'Rolety',DIM:'Ściemniacze',LED:'LED',ANA:'Analogowe',PAN:'Panele',BUT:'Przyciski',
+  THE:'Termostaty',ONE:'1-Wire',HUM:'Wilgotność',PRE:'Obecność',POW:'Zasilanie'};
+let type='';
+try{type=localStorage.getItem('analiza.type')||''}catch{}
+const typeOf=p=>(/\.([A-Z]+)\d+$/.exec(p)||[])[1]||'inne';
+const ofType=p=>!type||typeOf(p)===type;
+function renderTypes(){
+  const found=new Set([...Object.keys(objects),...events.map(e=>e.path)].map(typeOf));
+  if(type)found.add(type);
+  const list=['',...[...found].sort((a,b)=>(TYPES[a]||a).localeCompare(TYPES[b]||b,'pl'))];
+  for(const box of document.querySelectorAll('.types'))box.replaceChildren(...list.map(t=>{
+    const b=el('button',t?(TYPES[t]||t):'Wszystkie',t===type?'on':null);
+    b.onclick=()=>{type=t; try{localStorage.setItem('analiza.type',t)}catch{} renderObjects(); renderEvents()};
+    return b;
+  }));
+}
 function renderEvents(){
   const f=$('filter').value.toLowerCase(), b=$('events'); b.replaceChildren();
   let n=0;
   for(let i=events.length-1;i>=0&&n<200;i--){
-    const e=events[i], name=label(e.path), who=e.origin+' / '+e.actor;
+    const e=events[i]; if(!ofType(e.path))continue;
+    const name=label(e.path), who=e.origin+' / '+e.actor;
     if(f&&!(name+' '+who).toLowerCase().includes(f))continue;
     row(b,[clock(e.t),objLink(e.path),(e.old??'–')+' → '+(e.value??'–'),who]); n++;
   }
@@ -236,7 +255,8 @@ async function loadObjects(){
   renderObjects(); if(!paused)renderEvents();
 }
 function renderObjects(){
-  const list=Object.values(objects), f=$('ofilter').value.toLowerCase();
+  renderTypes();
+  const list=Object.values(objects).filter(o=>ofType(o.path)), f=$('ofilter').value.toLowerCase();
   const top=$('top'); top.replaceChildren();
   for(const o of list.filter(o=>o.day).sort((a,b)=>b.day-a.day).slice(0,10))row(top,[objLink(o.path),o.day+' zmian']);
   if(!top.rows.length)row(top,['jeszcze bez zmian']);
