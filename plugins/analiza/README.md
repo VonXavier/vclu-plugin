@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.8.0
+# Analiza Grenton (@vonxavier/analiza) 0.9.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -54,6 +54,18 @@ przetrwa restartu. Przeniesione obiekty znikają z „Najaktywniejszych”.
 
 Pominięte zmiany nie liczą się w statystykach, alarmach ani w InfluxDB.
 Reguły działają od razu, bez zapisywania modułu, i przetrwają restart.
+
+## Alerty (0.9.0)
+
+Zakładka **Alerty** sprawdza co minutę:
+
+| Poziom | Co wykrywa |
+|---|---|
+| Błąd | CLU nie odpowiada; zasilanie modułu poza 21,6–26,4 V |
+| Uwaga | restart CLU, seria przełączeń, 5+ nieudanych pytań, odpowiedź ponad 1 s, błędy InfluxDB i paczek logów |
+| Drobne | pojedyncze nieudane pytania, odpowiedź ponad 300 ms, zasilanie poza 22,8–25,2 V, ponad 200 przełączeń w 24 h |
+
+Alert można wyciszyć. Napięcia są sprawdzane także dla obiektów wykluczonych filtrami. Lista minionych czyści się po restarcie.
 
 ## Paczki logów (opcja)
 
