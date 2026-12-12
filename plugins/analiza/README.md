@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.6.0
+# Analiza Grenton (@vonxavier/analiza) 0.7.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -55,6 +55,13 @@ przetrwa restartu. Przeniesione obiekty znikają z „Najaktywniejszych”.
 Pominięte zmiany nie liczą się w statystykach, alarmach ani w InfluxDB.
 Reguły działają od razu, bez zapisywania modułu, i przetrwają restart.
 
+## Paczki logów (opcja, 0.7.0)
+
+Po włączeniu **Codziennych paczek logów** moduł dopisuje zdarzenia (po filtrach) do pliku
+`analiza-log-RRRR-MM-DD.csv` w katalogu danych vCLU. Zakładka **Paczki** pozwala je pobrać; strona ani moduł ich nie
+usuwają (usunąć może tylko ktoś z dostępem do plików serwera). Pliki nie są kompresowane. Doba większa niż 5 MB dzieli
+się na części. Po osiągnięciu limitu miejsca (domyślnie 500 MB) zapis staje.
+
 ## InfluxDB i Grafana (opcja)
 
 Domyślnie wyłączone. Potrzebne InfluxDB 1.8+ lub 2.x, bez dodatkowych pluginów. W **Konfiguruj** włącz wysyłanie
@@ -71,6 +78,8 @@ Wczytaj projekt `.omp` albo pliki `om.lua` i `user.lua`, albo, jeśli masz plugi
 bez `properties.xml` z kluczami. Analiza kodu jest przybliżona: odwołań budowanych dynamicznie nie widzi.
 
 ## Moduł i bezpieczeństwo
+
+Z włączonymi paczkami moduł zapisuje też pliki w katalogu danych vCLU.
 
 Plugin nie prosi o uprawnienia. Wygenerowany moduł działa jak każdy moduł vCLU, czyli poza piaskownicą pluginów:
 czyta rejestr i zdarzenia, pyta CLU o `get(0)` i wystawia stronę za hasłem po HTTP (bez szyfrowania, używaj w sieci
