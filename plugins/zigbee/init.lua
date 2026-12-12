@@ -20,7 +20,7 @@
     Commands go to <base>/<name>/set as JSON ({"state":"ON"}).
 ]]
 
-local VERSION = "0.1.1"
+local VERSION = "0.1.2"
 
 local plugin = Plugin:new("zigbee", {
     name = "Zigbee",
