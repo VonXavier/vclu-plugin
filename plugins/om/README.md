@@ -74,7 +74,7 @@ dashboard nie obsługuje (do tego `putFile` w module albo `restore`).
 | `info` | firmware CLU (`get(17)`) i czas odpowiedzi |
 | `var_get`, `var_set` | zmienne użytkownika CLU (`getVar`, `setVar`) |
 | `run` | wyrażenie Lua na CLU (CLU samo dokleja `return`, więc pisz samo wyrażenie) |
-| `discover` | `dscvr` broadcast, wymaga klucza rozgłoszeniowego |
+| `discover` | `dscvr` broadcast, wymaga klucza rozgłoszeniowego; zwraca IP, numer seryjny i Id CLU (CLU + numer, jak w Object Managerze) |
 | `status`, `job` | stan pluginu; wynik zadania po numerze |
 
 Akcje sieciowe działają w tle, jedno zadanie naraz, i oddają numer zadania: wynik daje `job`. Akcje są dostępne dla
