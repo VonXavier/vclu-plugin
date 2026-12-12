@@ -123,7 +123,7 @@ local PAGE = [=====[
  h3{margin:0 0 8px;font-size:15px} table{width:100%;border-collapse:collapse} td,th{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
  th{color:var(--mut);font-weight:500} .m{color:var(--mut);font-size:12px} .warn{color:var(--warn)} .bad{color:var(--bad)} .ok{color:var(--ac)}
  .link{cursor:pointer;color:var(--ac)} pre{background:var(--bg);padding:10px;border-radius:7px;overflow:auto;max-height:320px;font-size:12px}
- .types{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} th,td:first-child{white-space:nowrap} #objs td:first-child{white-space:normal}
+ .types{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} th{white-space:nowrap} #events td:first-child{white-space:nowrap}
  #graph{overflow:auto} svg text{fill:var(--tx);font:12px "Segoe UI",sans-serif}
 </style>
 </head>
