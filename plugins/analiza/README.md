@@ -1,10 +1,10 @@
-# Analiza Grenton (@vonxavier/analiza) 0.1.1
+# Analiza Grenton (@vonxavier/analiza) 0.1.2
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
 > **Status: nieprzetestowany.** Ani strona, ani kod Lua nie były jeszcze uruchomione, także na prawdziwym vCLU i CLU.
 
-Wymagania: vCLU 1.14 lub nowszy.
+Wymagania: vCLU 1.14 lub nowszy. Inne pluginy (np. www dash) nie są potrzebne.
 
 ## Instalacja
 

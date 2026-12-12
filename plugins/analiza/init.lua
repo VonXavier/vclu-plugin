@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.1.1"
+local VERSION = "0.1.2"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -571,7 +571,11 @@ local function route(path, handler)
     end)
 end
 
-HTTPServer:start(PORT)
+-- Serwer HTTP modułów jest jeden. Uruchamiamy go sami; inny moduł nie jest potrzebny.
+local wystartowal, powod = HTTPServer:start(PORT)
+if not wystartowal then
+    log:warn("[Analiza] serwer HTTP: " .. tostring(powod) .. ". Jeśli uruchomił go wcześniej inny moduł, strona jest na jego porcie")
+end
 
 route("/analiza", function()
     local h = headers("text/html; charset=utf-8")
@@ -612,7 +616,7 @@ route("/analiza/api/om", function()
     return json({ files = out })
 end)
 
-log:info("[Analiza] " .. VERSION .. ": port " .. PORT .. " /analiza")
+log:info("[Analiza] " .. VERSION .. ": http://" .. tostring(__vclu_ip or "<adres vCLU>") .. ":" .. PORT .. "/analiza")
 ]==]
 
 plugin:moduleCode(function(cfg)
@@ -623,12 +627,15 @@ plugin:moduleCode(function(cfg)
     return table.concat({
         "-- Analiza Grenton (plugin @vonxavier/analiza " .. VERSION .. "), wygenerowane przez kreator.",
         "-- Zmiany: Pluginy → Analiza Grenton → Konfiguruj.",
+        "local dobrze, blad = pcall(function()",
         "local VERSION = \"" .. VERSION .. "\"",
         "local PORT = " .. num(cfg.port, 8081, 1024, 65535),
         "local CO_ILE_MS = " .. num(cfg.interval, 30, 10, 3600) * 1000,
         "local HISTORIA = " .. num(cfg.history, 2000, 100, 10000),
         "local PAGE = [=====[\n" .. PAGE .. "]=====]",
         ENGINE,
+        "end)",
+        "if not dobrze then Logger:getShared():error(\"[Analiza] moduł nie wystartował: \" .. tostring(blad)) end",
     }, "\n")
 end)
 
