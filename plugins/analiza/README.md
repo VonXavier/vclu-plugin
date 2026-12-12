@@ -1,8 +1,8 @@
-# Analiza Grenton (@vonxavier/analiza) 0.2.0
+# Analiza Grenton (@vonxavier/analiza) 0.3.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
-> **Status:** strona działała na vCLU w wersji 0.1.2. Nowości z 0.2.0 nie były jeszcze uruchomione.
+> **Status:** strona działała na vCLU w wersji 0.1.2. Nowości z 0.2.0 i 0.3.0 nie były jeszcze uruchomione.
 
 Wymagania: vCLU 1.14 lub nowszy. Inne pluginy (np. www dash) nie są potrzebne.
 
@@ -31,6 +31,14 @@ wtedy ten port w **Konfiguruj**.
 - **Obiekt:** kliknij nazwę, żeby zobaczyć historię, kto przełączał i łączny czas włączenia.
 - **Powiadomienia** w aplikacji vclu: CLU nie odpowiada, wróciło, restart, seria przełączeń (opcja).
 - **Kafelek** w Dashboardach otwierający stronę, pod portem z ustawień.
+
+## InfluxDB i Grafana (0.3.0)
+
+Wymaga pluginów [Historia](../historia/README.md) (adres i token InfluxDB) oraz InfluxDB Metrics. Co minutę trafiają
+do bazy: `analiza_activity` (liczba zmian każdego obiektu) i `analiza_clu` (czas odpowiedzi, błędy, czas pracy).
+
+Dashboard: pobierz [grafana/analiza-grenton.json](grafana/analiza-grenton.json), w Grafanie wybierz
+**Dashboards → New → Import**, wgraj plik i na górze wybierz źródło danych InfluxDB (InfluxQL).
 
 ## Audyt i mapa
 

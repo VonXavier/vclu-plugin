@@ -1,0 +1,207 @@
+{
+  "uid": "vclu-analiza",
+  "title": "vCLU – Analiza Grenton",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "ds",
+        "label": "Źródło danych",
+        "type": "datasource",
+        "query": "influxdb",
+        "current": {},
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Zmiany stanów w czasie",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "query": "SELECT sum(\"changes\") FROM \"analiza_activity\" WHERE $timeFilter GROUP BY time($__interval) fill(0)",
+          "alias": "zmiany",
+          "resultFormat": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "type": "bargauge",
+      "title": "Najaktywniejsze obiekty",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "query": "SELECT sum(\"changes\") FROM \"analiza_activity\" WHERE $timeFilter GROUP BY time($__interval), \"name\" fill(null)",
+          "alias": "$tag_name",
+          "resultFormat": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "values": false
+        },
+        "displayMode": "basic"
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Czas odpowiedzi CLU",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "query": "SELECT mean(\"ms\") FROM \"analiza_clu\" WHERE \"failed\" = 0 AND $timeFilter GROUP BY time($__interval), \"clu\" fill(null)",
+          "alias": "$tag_clu",
+          "resultFormat": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Nieudane pytania do CLU",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "query": "SELECT sum(\"failed\") FROM \"analiza_clu\" WHERE $timeFilter GROUP BY time($__interval), \"clu\" fill(0)",
+          "alias": "$tag_clu",
+          "resultFormat": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Czas pracy CLU",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${ds}"
+          },
+          "rawQuery": true,
+          "query": "SELECT max(\"uptime\") FROM \"analiza_clu\" WHERE \"failed\" = 0 AND $timeFilter GROUP BY time($__interval), \"clu\" fill(null)",
+          "alias": "$tag_clu",
+          "resultFormat": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}

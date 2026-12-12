@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.2.0"
+local VERSION = "0.3.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -529,6 +529,8 @@ local hourly = {}                       -- "h<godzina>" -> liczba zdarzeń (7 dn
 local latency = {}                      -- id CLU -> "h<godzina>" -> { s, n, f }
 local boots = {}                        -- id CLU -> czas startu (unix)
 local notified = {}                     -- ścieżka -> kiedy ostatnio powiadomiono o serii
+local zmiany = {}                       -- ścieżka -> zmiany od ostatniej wysyłki do InfluxDB
+local collector                         -- kolektor pluginu InfluxDB Metrics
 local ZAPISANE = 300                    -- tyle ostatnich zdarzeń przetrwa restart (limit magazynu)
 
 local pamiec
@@ -612,6 +614,7 @@ local function onChange(e)
     if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
     local now = os.time()
     seq = seq + 1
+    if INFLUX then zmiany[e.path] = (zmiany[e.path] or 0) + 1 end
     local bucket = "h" .. math.floor(now / 3600)
     hourly[bucket] = (hourly[bucket] or 0) + 1
     events[head] = { seq = seq, t = now, path = e.path, old = scalar(e.old), value = scalar(e.value),
@@ -710,6 +713,13 @@ local function probe(id, done)
             h.error = tostring(err or ("odpowiedź: " .. tostring(result)))
             if h.remote and h.streak == 3 then notify("CLU nie odpowiada", id .. ": 3 pytania bez odpowiedzi") end
         end
+        if collector then
+            local good = err == nil and up ~= nil
+            pcall(function()
+                collector:fields("analiza_clu", { ms = good and ms or 0, failed = good and 0 or 1, uptime = good and up or 0 },
+                    { clu = id })
+            end)
+        end
         h.lat[#h.lat + 1] = (err == nil and up) and ms or -1
         if #h.lat > 120 then table.remove(h.lat, 1) end
         done()
@@ -734,6 +744,48 @@ local function round()
 end
 setTimeout(round, 5000)
 setInterval(round, CO_ILE_MS)
+
+-- InfluxDB: adres i token z pluginu Historia, wysyłka przez plugin InfluxDB Metrics --------
+local influxSaid = false
+local function influxStart()
+    local historia = Plugin.getPlugin("@vonxavier/historia")
+    local cfg = historia and historia:influxConfig()
+    local metrics = Plugin.getPlugin("@vclu/influx-metrics")
+    if not cfg or not metrics then
+        if not influxSaid then
+            influxSaid = true
+            log:warn("[Analiza] InfluxDB: potrzebne są plugin Historia (z adresem i tokenem) i InfluxDB Metrics")
+        end
+        return
+    end
+    if metrics:get("analiza") then metrics:remove("analiza") end
+    collector = metrics:create({ url = cfg.url, token = cfg.token, interval = 60, batchSize = 500,
+        maxBuffer = 5000, tags = { host = "vclu", source = "analiza" } }, "analiza")
+    if collector then log:info("[Analiza] InfluxDB: wysyłka włączona") end
+end
+
+local function influxExport()
+    if not collector then influxStart() end
+    if not collector then return end
+    for path, n in pairs(zmiany) do
+        local obj = _registry[path]
+        local name = type(obj) == "table" and rawget(obj, "_name")
+        if type(name) ~= "string" or name == "" then name = path end
+        name = name:gsub("[\r\n]+", " "):gsub("\\+$", "")
+        if name:match("^%s*$") then name = path end
+        collector:fields("analiza_activity", { changes = n }, { path = path, name = name })
+    end
+    zmiany = {}
+end
+
+if INFLUX then
+    local function run()
+        local ok, err = pcall(influxExport)
+        if not ok then log:warn("[Analiza] InfluxDB: " .. tostring(err)) end
+    end
+    setTimeout(run, 20000)          -- Historia musi się wcześniej wczytać
+    setInterval(run, 60000)
+end
 
 -- HTTP ------------------------------------------------------------------------
 local function headers(kind)
@@ -832,6 +884,7 @@ plugin:moduleCode(function(cfg)
         "local HISTORIA = " .. num(cfg.history, 2000, 100, 10000),
         "local PAMIEC = " .. tostring(cfg.persist ~= false),
         "local POWIADOMIENIA = " .. tostring(cfg.notify ~= false),
+        "local INFLUX = " .. tostring(cfg.influx ~= false),
         "local DO_KOGO = \"" .. (cfg.notifyAdmins == true and "admins" or "all") .. "\"",
         "local PAGE = [=====[\n" .. PAGE .. "]=====]",
         ENGINE,
