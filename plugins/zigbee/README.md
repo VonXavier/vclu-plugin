@@ -1,4 +1,4 @@
-# Zigbee (@vonxavier/zigbee) 0.1.1
+# Zigbee (@vonxavier/zigbee) 0.1.2
 
 Urządzenia Zigbee w vCLU przez Zigbee2MQTT, klikane w kreatorze, bez pisania kodu. Plugin robi to samo co
 [tutorial Zigbee w dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-7-zigbee/), ale dla
@@ -66,6 +66,7 @@ Rodzaje (`kind`): `number`, `setpoint`, `binary`, `switch`, `light`, `cover`, `t
 
 ## Zmiany
 
+- 0.1.2: temat bazowy jest polem wymaganym, żeby zapisane ustawienia nie były puste (plugin z pustą konfiguracją się nie uruchamia).
 - 0.1.1: poprawiony opis uprawnień MQTT (instalacja zgłaszała błąd pola `why`).
 - 0.1.0: pierwsza wersja. Kreator z listy urządzeń Zigbee2MQTT, światła, przełączniki, rolety, odczyty, czujniki
   tak/nie, termostaty, przyciski, przypisanie do obiektów Grenton.
