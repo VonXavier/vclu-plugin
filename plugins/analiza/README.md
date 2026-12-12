@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.7.3
+# Analiza Grenton (@vonxavier/analiza) 0.8.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -55,13 +55,17 @@ przetrwa restartu. Przeniesione obiekty znikają z „Najaktywniejszych”.
 Pominięte zmiany nie liczą się w statystykach, alarmach ani w InfluxDB.
 Reguły działają od razu, bez zapisywania modułu, i przetrwają restart.
 
-## Paczki logów (opcja, 0.7.0)
+## Paczki logów (opcja)
 
 Po włączeniu **Codziennych paczek logów** moduł dopisuje zdarzenia (po filtrach) do pliku
-`analiza-log-RRRR-MM-DD.csv` w katalogu danych vCLU. Zakładka **Paczki** pozwala je pobrać; strona ani moduł ich nie
-usuwają (usunąć może tylko ktoś z dostępem do plików serwera). Pliki nie są kompresowane. Po 100 MB w ciągu doby
-otwiera się następna paczka. **Wszystkie paczki razem zajmują najwyżej 10 GB**; potem zapis nowych
-zdarzeń staje (nic nie jest kasowane). Przed włączeniem sprawdź, czy masz tyle wolnego miejsca.
+`analiza-log-RRRR-MM-DD.csv` w katalogu danych vCLU; po 100 MB w ciągu doby otwiera następną paczkę. Zakładka
+**Paczki** pozwala je pobrać, ale nie usunąć. Pliki nie są kompresowane.
+
+| Ustawienie | Działanie |
+|---|---|
+| Limit miejsca | domyślnie 10 GB |
+| Trzymaj ostatnie X dni | starsze paczki są usuwane (0 = wyłączone) |
+| Po osiągnięciu limitu | usuwaj najstarsze (domyślnie) albo zatrzymaj zapis |
 
 ## InfluxDB i Grafana (opcja)
 

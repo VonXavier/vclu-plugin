@@ -162,12 +162,68 @@
       "type": "boolean",
       "default": false,
       "label": {
-        "pl": "Codzienne paczki logów (UWAGA: do 10 GB na dysku, bez usuwania)",
-        "en": "Daily log packages (WARNING: up to 10 GB of disk, no deleting)"
+        "pl": "Codzienne paczki logów (UWAGA: zajmują dysk serwera)",
+        "en": "Daily log packages (WARNING: uses server disk)"
       },
       "description": {
-        "pl": "Włączając zgadzasz się, że moduł zapisze na dysku serwera vCLU do 10 GB plików CSV. Strona pozwala je tylko pobrać, nie usunąć. Po 10 GB zapis nowych zdarzeń staje. Upewnij się, że masz tyle wolnego miejsca",
-        "en": "The module writes up to 10 GB of CSV files on the vCLU server disk. They can be downloaded, not deleted, from the page. At 10 GB writing stops. Make sure you have the space"
+        "pl": "Moduł zapisuje na serwerze vCLU pliki CSV, domyślnie do 10 GB, i według ustawień poniżej SAM USUWA najstarsze. Strona pozwala je tylko pobrać. Sprawdź, czy masz tyle wolnego miejsca",
+        "en": "The module writes CSV files on the vCLU server, 10 GB by default, and DELETES the oldest ones as set below. The page only downloads them"
+      }
+    },
+    "archiveMaxGb": {
+      "type": "number",
+      "default": 10,
+      "min": 1,
+      "max": 1000,
+      "unit": "GB",
+      "showIf": {
+        "archive": true
+      },
+      "label": {
+        "pl": "Limit miejsca na paczki",
+        "en": "Disk limit"
+      }
+    },
+    "archiveDays": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 3650,
+      "showIf": {
+        "archive": true
+      },
+      "label": {
+        "pl": "Trzymaj ostatnie X dni",
+        "en": "Keep last X days"
+      },
+      "description": {
+        "pl": "Starsze paczki są usuwane. 0 = bez limitu dni",
+        "en": "Older packages are deleted. 0 = no day limit"
+      }
+    },
+    "archiveFull": {
+      "type": "string",
+      "enum": [
+        "replace",
+        "stop"
+      ],
+      "default": "replace",
+      "showIf": {
+        "archive": true
+      },
+      "label": {
+        "pl": "Po osiągnięciu limitu miejsca",
+        "en": "When the disk limit is reached"
+      },
+      "optionLabels": {
+        "replace": {
+          "pl": "usuwaj najstarsze i zapisuj dalej",
+          "en": "delete the oldest and keep writing"
+        },
+        "stop": {
+          "pl": "zatrzymaj zapis",
+          "en": "stop writing"
+        }
       }
     }
   }
