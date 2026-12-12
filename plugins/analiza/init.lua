@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.7.1"
+local VERSION = "0.7.2"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -944,8 +944,8 @@ if filtry then
 end
 
 -- Paczki logów: jeden plik CSV na dobę w katalogu danych vCLU. Moduł ich nigdy nie usuwa ani nie nadpisuje;
--- po 500 MB otwiera następną paczkę. Liczba paczek nie ma limitu. Zapis co 10 s, więc restart gubi najwyżej tyle.
-local PART_MAX = 500 * 1024 * 1024      -- rozmiar paczki, po nim następna
+-- po 100 MB otwiera następną paczkę. Liczba paczek nie ma limitu. Zapis co 10 s, więc restart gubi najwyżej tyle.
+local PART_MAX = 100 * 1024 * 1024      -- rozmiar paczki, po nim następna
 local CHUNK = 4 * 1024 * 1024           -- pobieranie w kawałkach, żeby nie czytać całej paczki do pamięci
 local DIR = package.path:match("^([^;]-)[/\\]%?%.lua;")
 local paczki, spis = nil, {}            -- spis: "RRRR-MM-DD" albo "RRRR-MM-DD-2" -> bajty
