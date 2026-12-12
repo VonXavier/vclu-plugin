@@ -74,7 +74,7 @@ dashboard nie obsługuje (do tego `putFile` w module albo `restore`).
 | `info` | firmware CLU (`get(17)`) i czas odpowiedzi |
 | `var_get`, `var_set` | zmienne użytkownika CLU (`getVar`, `setVar`) |
 | `run` | wyrażenie Lua na CLU (CLU samo dokleja `return`, więc pisz samo wyrażenie) |
-| `discover` | `dscvr` broadcast, wymaga klucza rozgłoszeniowego |
+| `discover` | `dscvr` broadcast, wymaga klucza rozgłoszeniowego; wynik zawiera Id CLU (`CLU` + numer seryjny) |
 | `status`, `job` | stan pluginu; wynik zadania po numerze |
 
 Akcje sieciowe działają w tle, jedno zadanie naraz, i oddają numer zadania: wynik daje `job`. Akcje są dostępne dla
@@ -103,3 +103,11 @@ Metody: `clus()`, `status()`, `backup`, `restore`, `putFile`, `getFile`, `info`,
 - Ramka do CLU nie może przekraczać 1472 bajtów (dłuższą CLU gubi), dotyczy `run`.
 - Wykrywanie i `dscvr` zakładają format odpowiedzi znany z vCLU; na innym firmware może się różnić.
 - Plugin nie wysyła projektu z Object Managera i nie czyta samego `.omp`: operuje na plikach z CLU.
+
+## Narzędzie: OM-klucze.html
+
+Pomaga uzupełnić klucz i IV projektu w ustawieniach pluginu. [Pobierz plik](OM-klucze.html), otwórz go na komputerze
+(Edge lub Chrome) i przeciągnij projekt `.omp` albo paczkę diagnostyczną. Pokaże klucz i IV oraz listę CLU (Id, nazwa, adres IP)
+z przyciskami kopiowania. Działa offline i niczego nie wysyła. Testowane na projekcie `.omp`, na prawdziwej paczce diagnostycznej jeszcze nie.
+
+Kluczy rozgłoszeniowych w projekcie nie ma. Plików `.omp`, paczek i zrzutów z kluczami nie udostępniaj.

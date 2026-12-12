@@ -1,7 +1,7 @@
 {
   "id": "om",
   "name": "OM: odczyt i zapis CLU",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "api": 2,
   "requires": { "vclu": ">=1.14.0" },
   "permissions": {
@@ -22,7 +22,7 @@
   "author": "VonXavier",
   "homepage": "https://github.com/VonXavier/vclu-plugin",
   "form": "form.json",
-  "files": ["init.lua", "form.json", "README.md"],
+  "files": ["init.lua", "form.json", "README.md", "OM-klucze.html"],
   "tags": ["grenton", "om", "object-manager", "tftp", "backup", "clu"],
   "docs": [
     { "title": "README", "file": "README.md" }

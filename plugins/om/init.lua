@@ -25,7 +25,7 @@
     wynik daje akcja job.
 ]]
 
-local VERSION = "0.1.0"
+local VERSION = "0.1.1"
 
 local plugin = Plugin:new("om", {
     name = "OM: odczyt i zapis CLU",
@@ -831,6 +831,12 @@ end
 -- Wykrywanie CLU (dscvr)
 --------------------------------------------------------------------------------
 
+-- Id CLU to CLU + numer seryjny dziesiętnie; 9 cyfr zostaje, inaczej numer jest szesnastkowy
+local function cluId(serial)
+    if #serial == 9 and serial:match("^%d+$") then return "CLU" .. serial end
+    return "CLU" .. string.format("%.0f", tonumber(serial, 16))
+end
+
 local function runDiscover(done)
     if not bcastCipher then
         return done(nil, "wykrywanie wymaga klucza i IV rozgłoszeniowego w ustawieniach (bez nich dodaj CLU ręcznie)")
@@ -844,7 +850,7 @@ local function runDiscover(done)
         if not ip then return false end
         if not seen[ip] then
             seen[ip] = true
-            found[#found + 1] = { host = ip, serial = serial, mac = mac, hardware = hw .. "." .. hwver,
+            found[#found + 1] = { id = cluId(serial), host = ip, serial = serial, mac = mac, hardware = hw .. "." .. hwver,
                 firmware = fw .. "." .. fwver }
         end
         return true
@@ -1065,6 +1071,7 @@ buildDashboard = function()
         for _, key in ipairs(order) do
             local row = rows[key]
             b:section(row.name, "cpu")
+                :status(wid("id", row), "Id CLU", "hash", function() return row.id ~= "" and row.id or "brak (uzupełnij w konfiguracji)" end)
                 :status(wid("fw", row), "Firmware", "info-circle", function() return row.firmware or "nieznany" end)
                 :status(wid("last", row), "Ostatnia kopia", "clock-history", function() return human(row.lastBackup) end)
                 :status(wid("chg", row), "Ostatnia zmiana projektu", "pencil-square", function()
@@ -1541,7 +1548,7 @@ plugin:discover(function(cfg, done)
         if err then return done(nil, err) end
         local list = {}
         for _, f in ipairs(found) do
-            list[#list + 1] = { name = "CLU " .. f.host, host = f.host }
+            list[#list + 1] = { name = f.id, id = f.id, host = f.host }
         end
         done(list)
     end)
