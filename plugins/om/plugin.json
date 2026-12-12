@@ -22,7 +22,7 @@
   "author": "VonXavier",
   "homepage": "https://github.com/VonXavier/vclu-plugin",
   "form": "form.json",
-  "files": ["init.lua", "form.json", "README.md"],
+  "files": ["init.lua", "form.json", "README.md", "OM-klucze.html"],
   "tags": ["grenton", "om", "object-manager", "tftp", "backup", "clu"],
   "docs": [
     { "title": "README", "file": "README.md" }
