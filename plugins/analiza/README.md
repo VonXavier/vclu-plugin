@@ -1,8 +1,8 @@
-# Analiza Grenton (@vonxavier/analiza) 0.1.3
+# Analiza Grenton (@vonxavier/analiza) 0.2.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
-> **Status:** strona działa na vCLU (0.1.2). Poszczególne zakładki nie są jeszcze sprawdzone na prawdziwej instalacji.
+> **Status:** strona działała na vCLU w wersji 0.1.2. Nowości z 0.2.0 nie były jeszcze uruchomione.
 
 Wymagania: vCLU 1.14 lub nowszy. Inne pluginy (np. www dash) nie są potrzebne.
 
@@ -25,6 +25,13 @@ wtedy ten port w **Konfiguruj**.
 | Audyt | pętle, odwołania do nieistniejących obiektów, nieużywane wejścia, wyjścia i skrypty, domyślne nazwy |
 | Mapa | co czym steruje, z kodem zdarzeń i skryptów |
 
+## Nowe w 0.2.0
+
+- **Historia:** wykresy zdarzeń z 24 h i 7 dni, czasy odpowiedzi i błędy CLU z 7 dni; zapis co minutę (opcja).
+- **Obiekt:** kliknij nazwę, żeby zobaczyć historię, kto przełączał i łączny czas włączenia.
+- **Powiadomienia** w aplikacji vclu: CLU nie odpowiada, wróciło, restart, seria przełączeń (opcja).
+- **Kafelek** w Dashboardach otwierający stronę, pod portem z ustawień.
+
 ## Audyt i mapa
 
 Wczytaj projekt `.omp` albo pliki `om.lua` i `user.lua`, albo użyj **Pobierz z pluginu OM** (wymaga kopii w pluginie
@@ -35,4 +42,4 @@ bez `properties.xml` z kluczami. Analiza kodu jest przybliżona: odwołań budow
 
 Plugin nie prosi o uprawnienia. Wygenerowany moduł działa jak każdy moduł vCLU, czyli poza piaskownicą pluginów:
 czyta rejestr i zdarzenia, pyta CLU o `get(0)` i wystawia stronę za hasłem po HTTP (bez szyfrowania, używaj w sieci
-domowej albo przez VPN). Historia zdarzeń jest w pamięci i znika po restarcie.
+domowej albo przez VPN). Historia (opcjonalnie) trafia do magazynu vCLU; bez tej opcji znika po restarcie.
