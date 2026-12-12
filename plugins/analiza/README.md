@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.1.0
+# Analiza Grenton (@vonxavier/analiza) 0.1.1
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
