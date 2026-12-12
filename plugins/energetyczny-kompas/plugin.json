@@ -1,0 +1,27 @@
+{
+  "id": "energetyczny-kompas",
+  "name": "Energetyczny Kompas",
+  "version": "0.1.0",
+  "description": "Dane z Energetycznego Kompasu (PSE): zalecenie na bieżącą i następną godzinę (zużywaj, normalnie, oszczędzaj, ogranicz), zapotrzebowanie KSE, wiatr, fotowoltaika i generacja konwencjonalna jako czujniki i sygnały dla Grentona",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.13.0"
+  },
+  "permissions": {
+    "internet": {
+      "hosts": ["api.raporty.pse.pl"],
+      "why": {
+        "pl": "Publiczne API raportów PSE (bez klucza), z którego korzysta energetycznykompas.pl: godziny szczytu i generacja",
+        "en": "PSE's public reports API (no key), the one energetycznykompas.pl uses: peak hours and generation"
+      }
+    }
+  },
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "docs": [
+    { "title": "README", "file": "README.md" }
+  ],
+  "tags": ["energia", "pse", "kompas", "oze", "taryfa"]
+}

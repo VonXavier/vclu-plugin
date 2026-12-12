@@ -1,0 +1,33 @@
+{
+  "code": true,
+  "settings": {
+    "interval": {
+      "type": "number",
+      "default": 600,
+      "label": { "pl": "Co ile sekund pobierać dane", "en": "Fetch every (seconds)" },
+      "description": { "pl": "Domyślnie 600 (10 minut). PSE publikuje generację co 15 minut, więc częściej nie ma sensu", "en": "Default 600. PSE publishes generation every 15 minutes" }
+    },
+    "tiles": {
+      "type": "boolean",
+      "default": true,
+      "label": { "pl": "Czujniki do dashboardu", "en": "Sensors for dashboards" },
+      "description": { "pl": "Zalecenie teraz i za godzinę, zapotrzebowanie, wiatr, fotowoltaika, generacja konwencjonalna i udział wiatru z PV. Dodajesz je do dashboardu jak każde urządzenie", "en": "Advice now and in an hour, demand, wind, PV, conventional generation, wind+PV share" }
+    },
+    "outSave": {
+      "type": "object",
+      "label": { "pl": "Wyjście DOUT: oszczędzaj prąd (stan)", "en": "DOUT output: save power (state)" },
+      "description": { "pl": "Włączone, gdy bieżąca godzina ma zalecenie „oszczędzaj” lub „ogranicz”. Ścieżka z Debug → Registry, np. CLU123456789.DOU0123. Puste = nie używaj", "en": "On when the current hour is “save” or “limit”. Path from Debug → Registry. Empty = unused" }
+    },
+    "outUse": {
+      "type": "object",
+      "label": { "pl": "Wyjście DOUT: zalecane użytkowanie (stan)", "en": "DOUT output: use power (state)" },
+      "description": { "pl": "Włączone, gdy bieżąca godzina ma zalecenie „zużywaj” (nadwyżka mocy). Np. do ładowania auta albo bojlera. Puste = nie używaj", "en": "On when the current hour is “use more” (surplus). E.g. for EV or boiler. Empty = unused" }
+    },
+    "notify": {
+      "type": "boolean",
+      "default": false,
+      "label": { "pl": "Powiadamiaj w aplikacji vclu", "en": "Notify in the vclu app" },
+      "description": { "pl": "Gdy zalecenie zmienia się na „oszczędzaj”, „ogranicz” albo „zużywaj”. Przez chmurę vclu, do wszystkich domowników", "en": "When the advice changes to save, limit or use. Through the vclu cloud, to all members" }
+    }
+  }
+}
