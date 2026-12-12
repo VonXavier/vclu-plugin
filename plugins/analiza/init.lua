@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.8.0"
+local VERSION = "0.9.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -133,6 +133,7 @@ local PAGE = [=====[
 <header>
  <b>Analiza Grenton</b>
  <button data-t="live" class="on">Na żywo</button>
+ <button data-t="alerts2">Alerty</button>
  <button data-t="health">Zdrowie</button>
  <button data-t="history">Historia</button>
  <button data-t="audit">Audyt</button>
@@ -151,6 +152,11 @@ local PAGE = [=====[
 </section>
 <section id="packages">
  <div class="card"><h3>Paczki logów (jedna na dobę)</h3><div id="pinfo" class="m" role="status"></div><table><tbody id="plist"></tbody></table></div>
+</section>
+<section id="alerts2">
+ <div class="card"><h3>Aktywne</h3><table><tbody id="aactive"></tbody></table></div>
+ <div class="card"><h3>Wyciszone</h3><table><tbody id="amuted"></tbody></table></div>
+ <div class="card"><h3>Minione (od startu)</h3><table><tbody id="apast"></tbody></table></div>
 </section>
 <section id="filters">
  <div class="card"><h3>Nowa reguła</h3>
@@ -207,6 +213,7 @@ function show(id){
   if(id==='health'||id==='live')loadObjects();
   if(id==='history')loadHistory();
   if(id==='filters')loadRules();
+  if(id==='alerts2')loadAlerts();
   if(id==='packages')loadPackages();
   if(id==='audit')audit();
   if(id==='map')draw();
@@ -258,6 +265,7 @@ async function poll(){
     renderClus(arr(d.clus));
     const a=$('alerts'); a.replaceChildren();
     for(const x of arr(d.alerts).slice(-5).reverse())a.append(el('div',clock(x.t)+'  '+label(x.path)+': '+x.text,'card warn'));
+    document.querySelector('[data-t="alerts2"]').textContent=d.problems?'Alerty ('+d.problems+')':'Alerty';
     $('status').textContent='na żywo od '+when(d.started); $('status').className='m';
   }catch(e){$('status').textContent='brak połączenia: '+e.message; $('status').className='bad'}
   polling=false;
@@ -366,6 +374,31 @@ $('radd').onclick=()=>{
   }
   saveRules([r,...rules.filter(y=>y.pattern!==r.pattern)]);
 };
+
+/* ---- alerty ---- */
+const LV={error:['Błąd','bad'],warn:['Uwaga','warn'],info:['Drobne','m']};
+async function mute(key,on){
+  await fetch('/analiza/api/mute',{method:'POST',headers:{'Content-Type':'application/json','X-Analiza':'1'},body:JSON.stringify({key,mute:on})});
+  loadAlerts();
+}
+async function loadAlerts(){
+  let d; try{d=await api('alerts')}catch(e){$('aactive').replaceChildren(); row($('aactive'),['Błąd: '+e.message]); return}
+  const fill=(id,list,extra,empty)=>{
+    const b=$(id); b.replaceChildren();
+    for(const a of list){
+      const lv=LV[a.level]||LV.info, box=el('div');
+      box.append(el('div',a.title),el('div',a.text,'m'));
+      if(a.path)box.append(objLink(a.path));
+      row(b,[el('span',lv[0],lv[1]),box,extra(a)]);
+    }
+    if(!list.length)row(b,[empty]);
+  };
+  const btn=(text,key,on)=>{const x=el('button',text); x.onclick=()=>mute(key,on); return x};
+  fill('aactive',arr(d.active),a=>btn('Wycisz',a.key,true),'nic nie wykryto');
+  fill('amuted',arr(d.muted),a=>btn('Przywróć',a.key,false),'brak');
+  fill('apast',arr(d.past).slice().reverse(),a=>clock(a.since)+' – '+clock(a.till),'brak');
+}
+setInterval(()=>{if($('alerts2').classList.contains('on'))loadAlerts()},30000);
 
 /* ---- paczki ---- */
 const size=n=>n<1048576?Math.ceil(n/1024)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
@@ -1089,8 +1122,13 @@ local function zapiszPaczki()
 end
 if ARCHIWUM then setInterval(zapiszPaczki, 10000) end
 
+local volt = {}                         -- napięcia zasilania modułów: ścieżka -> ostatnia wartość (mimo filtrów)
+
 local function onChange(e)
     if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
+    local obj = _registry[e.path]
+    local nazwa = type(obj) == "table" and rawget(obj, "_name")
+    if type(nazwa) == "string" and nazwa:find("PowerSupplyVoltage", 1, true) then volt[e.path] = tonumber(e.value) end
     if skipChange(e) then skipped = skipped + 1 return end
     local now = os.time()
     seq = seq + 1
@@ -1229,8 +1267,107 @@ end
 setTimeout(round, 5000)
 setInterval(round, CO_ILE_MS)
 
+-- Alerty: co minutę z tego, co moduł już wie (bez dodatkowych odczytów z CLU) ---------------------
+local problemy, minione, wyciszone = {}, {}, {}
+local influxError                       -- ostatni błąd wysyłki do InfluxDB (false: działa)
+local LEVEL = { error = 1, warn = 2, info = 3 }
+
+if filtry and type(filtry.muted) == "table" then
+    for _, key in ipairs(filtry.muted) do wyciszone[key] = true end
+end
+
+local function wykryj()
+    local teraz, found = os.time(), {}
+    local function add(key, level, title, text, path)
+        found[key] = { key = key, level = level, title = title, text = text, path = path }
+    end
+
+    for id, h in pairs(health) do
+        if h.streak >= 3 then
+            add("clu-cisza:" .. id, "error", id .. " nie odpowiada", tostring(h.error or "brak odpowiedzi"))
+        end
+        local ile, zle, suma, n = #h.lat, 0, 0, 0
+        for i, ms in ipairs(h.lat) do
+            if ms < 0 then zle = zle + 1
+            elseif i > ile - 10 then suma, n = suma + ms, n + 1 end
+        end
+        if zle > 0 and h.streak < 3 then
+            add("clu-bledy:" .. id, zle >= 5 and "warn" or "info", id .. ": nieudane pytania", zle .. " z ostatnich " .. ile)
+        end
+        local avg = n > 0 and math.floor(suma / n) or 0
+        if avg > 300 then
+            add("clu-wolne:" .. id, avg > 1000 and "warn" or "info", id .. " odpowiada wolno", "średnio " .. avg .. " ms")
+        end
+        if h.restarts > 0 then
+            add("clu-restart:" .. id, "warn", id .. " restartował się", h.restarts .. " raz(y) od startu analizy")
+        end
+    end
+
+    -- zasilanie modułów Grentona to 24 V
+    for path, v in pairs(volt) do
+        if v < 21.6 or v > 26.4 then
+            add("volt:" .. path, "error", "Złe napięcie zasilania", v .. " V (oczekiwane ok. 24 V)", path)
+        elseif v < 22.8 or v > 25.2 then
+            add("volt:" .. path, "info", "Napięcie zasilania odbiega", v .. " V (oczekiwane ok. 24 V)", path)
+        end
+    end
+
+    local seria = {}
+    for _, a in ipairs(alerts) do
+        if teraz - a.t < 86400 then seria[a.path] = a end
+    end
+    for path, a in pairs(seria) do
+        add("seria:" .. path, "warn", "Seria przełączeń", a.text .. " (" .. os.date("%H:%M", a.t) .. ")", path)
+    end
+
+    local h = math.floor(teraz / 3600)
+    for path, st in pairs(stats) do
+        local kind = path:match("%.(%u+)%d+$")
+        if kind == "DOU" or kind == "DIN" or kind == "ROL" then
+            local n = 0
+            for k, ile in pairs(st.hours) do if h - k < 24 then n = n + ile end end
+            if n > 200 then add("czeste:" .. path, "info", "Bardzo częste przełączanie", n .. " zmian w 24 h", path) end
+        end
+    end
+
+    if influxError then add("influx", "warn", "InfluxDB nie przyjmuje danych", tostring(influxError)) end
+    if bladZapisu then add("paczki-blad", "warn", "Błąd zapisu paczek logów", bladZapisu) end
+    if pelne then add("paczki-pelne", "warn", "Paczki logów doszły do limitu", "nowe zdarzenia nie są archiwizowane") end
+
+    for key, a in pairs(found) do a.since = problemy[key] and problemy[key].since or teraz end
+    for key, a in pairs(problemy) do
+        if not found[key] then
+            a.till = teraz
+            minione[#minione + 1] = a
+            if #minione > 100 then table.remove(minione, 1) end
+        end
+    end
+    problemy = found
+end
+
+-- Aktywne, niewyciszone: błędy na górze
+local function alertList()
+    local active, muted = {}, {}
+    for key, a in pairs(problemy) do
+        local out = wyciszone[key] and muted or active
+        out[#out + 1] = a
+    end
+    table.sort(active, function(x, y)
+        if x.level ~= y.level then return LEVEL[x.level] < LEVEL[y.level] end
+        return x.since > y.since
+    end)
+    return active, muted
+end
+
+local function sprawdz()
+    local ok, err = pcall(wykryj)
+    if not ok then log:warn("[Analiza] alerty: " .. tostring(err)) end
+end
+setTimeout(sprawdz, 30000)
+setInterval(sprawdz, 60000)
+
 -- InfluxDB: wysyłka co minutę własnym klientem HTTP -----------------------------------------
-local influxClient, influxBusy, influxError
+local influxClient, influxBusy
 
 local function influxFlush()
     for path, n in pairs(zmiany) do
@@ -1331,7 +1468,9 @@ route("/analiza/api/live", function(req)
     table.sort(list, function(x, y) return x.seq < y.seq end)
     local clus = {}
     for _, id in ipairs(findClus()) do clus[#clus + 1] = health[id] end
-    return json({ seq = seq, events = list, clus = clus, alerts = alerts, now = os.time(), started = started })
+    local pilne = 0
+    for _, a in ipairs((alertList())) do if a.level ~= "info" then pilne = pilne + 1 end end
+    return json({ problems = pilne, seq = seq, events = list, clus = clus, alerts = alerts, now = os.time(), started = started })
 end)
 
 route("/analiza/api/history", function()
@@ -1363,6 +1502,24 @@ route("/analiza/api/rules-save", function(req)
         if not saved then log:warn("[Analiza] zapis filtrów: " .. tostring(err)) end
     end
     return rulesView()
+end, "POST")
+
+route("/analiza/api/alerts", function()
+    sprawdz()
+    local active, muted = alertList()
+    return json({ active = active, muted = muted, past = minione })
+end)
+
+route("/analiza/api/mute", function(req)
+    local function bad() return { status = 400, body = "{}", headers = headers("application/json") } end
+    if not (req.headers and (req.headers["X-Analiza"] or req.headers["x-analiza"]) == "1") then return bad() end
+    local ok, d = pcall(function() return JSON:decode(req.body) end)
+    if not ok or type(d) ~= "table" or type(d.key) ~= "string" or #d.key > 200 then return bad() end
+    wyciszone[d.key] = d.mute == true or nil
+    local keys = {}
+    for key in pairs(wyciszone) do if #keys < 500 then keys[#keys + 1] = key end end
+    if filtry then pcall(function() filtry.muted = keys end) end
+    return json({ ok = true })
 end, "POST")
 
 -- Paczki: tylko lista i pobieranie, celowo bez usuwania
