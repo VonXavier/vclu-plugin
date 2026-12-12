@@ -1,0 +1,15 @@
+{
+  "id": "analiza",
+  "name": "Analiza Grenton",
+  "version": "0.1.0",
+  "description": "Głęboka analiza instalacji Grentona na żywo w przeglądarce: zdarzenia, zdrowie CLU, audyt konfiguracji i mapa powiązań. Kreator generuje moduł",
+  "author": "VonXavier",
+  "api": 2,
+  "requires": { "vclu": ">=1.14.0" },
+  "permissions": {},
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "tags": ["grenton", "clu", "analiza", "audyt", "diagnostyka", "monitoring"],
+  "docs": [ { "title": "README", "file": "README.md" } ]
+}

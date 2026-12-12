@@ -215,6 +215,16 @@
       "path": "plugins/zigbee",
       "tags": ["zigbee", "zigbee2mqtt", "mqtt", "grenton"],
       "requires": { "vclu": ">=1.14.0" }
+    },
+    {
+      "id": "analiza",
+      "name": "Analiza Grenton",
+      "version": "0.1.0",
+      "description": "Głęboka analiza instalacji Grentona na żywo w przeglądarce: zdarzenia, zdrowie CLU, audyt konfiguracji i mapa powiązań. Kreator generuje moduł",
+      "author": "VonXavier",
+      "path": "plugins/analiza",
+      "tags": ["grenton", "analiza", "audyt", "diagnostyka"],
+      "requires": { "vclu": ">=1.14.0" }
     }
   ]
 }
