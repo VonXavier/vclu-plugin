@@ -107,7 +107,7 @@ Metody: `clus()`, `status()`, `backup`, `restore`, `putFile`, `getFile`, `info`,
 ## Narzędzie: OM-klucze.html
 
 Pomaga uzupełnić klucz i IV projektu w ustawieniach pluginu. [Pobierz plik](OM-klucze.html), otwórz go na komputerze
-(Edge lub Chrome) i przeciągnij projekt `.omp` albo paczkę diagnostyczną. Pokaże klucz, IV i adresy CLU z przyciskami
-kopiowania. Działa offline i niczego nie wysyła. Testowane na projekcie `.omp`, na prawdziwej paczce diagnostycznej jeszcze nie.
+(Edge lub Chrome) i przeciągnij projekt `.omp` albo paczkę diagnostyczną. Pokaże klucz i IV oraz listę CLU (Id, nazwa, adres IP)
+z przyciskami kopiowania. Działa offline i niczego nie wysyła. Testowane na projekcie `.omp`, na prawdziwej paczce diagnostycznej jeszcze nie.
 
 Kluczy rozgłoszeniowych w projekcie nie ma. Plików `.omp`, paczek i zrzutów z kluczami nie udostępniaj.

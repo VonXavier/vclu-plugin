@@ -831,6 +831,12 @@ end
 -- Wykrywanie CLU (dscvr)
 --------------------------------------------------------------------------------
 
+-- Id CLU to CLU + numer seryjny dziesiętnie; 9 cyfr zostaje, inaczej numer jest szesnastkowy
+local function cluId(serial)
+    if #serial == 9 and serial:match("^%d+$") then return "CLU" .. serial end
+    return "CLU" .. string.format("%.0f", tonumber(serial, 16))
+end
+
 local function runDiscover(done)
     if not bcastCipher then
         return done(nil, "wykrywanie wymaga klucza i IV rozgłoszeniowego w ustawieniach (bez nich dodaj CLU ręcznie)")
@@ -844,7 +850,7 @@ local function runDiscover(done)
         if not ip then return false end
         if not seen[ip] then
             seen[ip] = true
-            found[#found + 1] = { id = "CLU" .. serial, host = ip, serial = serial, mac = mac, hardware = hw .. "." .. hwver,
+            found[#found + 1] = { id = cluId(serial), host = ip, serial = serial, mac = mac, hardware = hw .. "." .. hwver,
                 firmware = fw .. "." .. fwver }
         end
         return true
