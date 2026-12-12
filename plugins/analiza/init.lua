@@ -1,0 +1,634 @@
+--[[
+    Analiza Grenton (@vonxavier/analiza, Plugin API 2)
+
+    Kreator generuje moduł. Moduł (poza piaskownicą) tylko CZYTA:
+      - zdarzenia z StateBus ("state_changed"): strumień na żywo, liczniki, serie przełączeń;
+      - rejestr obiektów: nazwy i stany;
+      - zdrowie CLU: co N sekund get(0) (Uptime), po kolei, z czasem odpowiedzi;
+      - opcjonalnie om.lua / user.lua z kopii pluginu OM (audyt i mapa).
+    Strona: http://<vCLU>:<port>/analiza  (login admin, hasło z kreatora).
+    Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
+]]
+
+local VERSION = "0.1.0"
+local MIN_PASSWORD = 8
+
+local plugin = Plugin:new("analiza", {
+    name = "Analiza Grenton",
+    version = VERSION,
+    description = "Live analysis of a Grenton installation"
+})
+if type(plugin.moduleCode) ~= "function" then
+    error("@vonxavier/analiza needs vclu 1.14 or newer", 0)
+end
+
+-- Hasło zostaje w pluginie, moduł tylko pyta o zgodność nagłówka
+function plugin:check(header)
+    local pass = plugin:secret("password")
+    if type(pass) ~= "string" or #pass < MIN_PASSWORD then return false end
+    local want = plugin:basicAuth("admin", pass)
+    if type(want) == "table" then want = want.Authorization end
+    return header == want
+end
+
+function plugin:getVersion() return VERSION end
+
+local PAGE = [=====[
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analiza Grenton</title>
+<style>
+ :root{--bg:#141a23;--card:#1e2633;--line:#303b4b;--tx:#e6e9ee;--mut:#98a3b3;--ac:#27c2a5;--warn:#f0c060;--bad:#ff7b72}
+ *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+ header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;z-index:2}
+ header b{margin-right:8px} main{padding:12px;max-width:1200px;margin:0 auto}
+ button{background:var(--line);color:var(--tx);border:0;border-radius:7px;padding:7px 12px;cursor:pointer;font:inherit}
+ button.on{background:var(--ac);color:#08211d;font-weight:600}
+ input{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font:inherit;max-width:100%}
+ section{display:none} section.on{display:block}
+ .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+ .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;overflow:auto}
+ h3{margin:0 0 8px;font-size:15px} table{width:100%;border-collapse:collapse} td,th{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+ th{color:var(--mut);font-weight:500} .m{color:var(--mut);font-size:12px} .warn{color:var(--warn)} .bad{color:var(--bad)} .ok{color:var(--ac)}
+ .link{cursor:pointer;color:var(--ac)} pre{background:var(--bg);padding:10px;border-radius:7px;overflow:auto;max-height:320px;font-size:12px}
+ #graph{overflow:auto} svg text{fill:var(--tx);font:12px "Segoe UI",sans-serif}
+</style>
+</head>
+<body>
+<header>
+ <b>Analiza Grenton</b>
+ <button data-t="live" class="on">Na żywo</button>
+ <button data-t="health">Zdrowie</button>
+ <button data-t="audit">Audyt</button>
+ <button data-t="map">Mapa</button>
+ <span id="status" class="m" role="status">łączę…</span>
+</header>
+<main>
+<section id="live" class="on">
+ <div class="card"><input id="filter" placeholder="filtruj: nazwa, id, źródło"> <button id="pause">Pauza</button> <button id="csv">Zapisz CSV</button></div>
+ <div id="alerts"></div>
+ <div class="card"><h3>Zdarzenia</h3><table><thead><tr><th>Czas</th><th>Obiekt</th><th>Zmiana</th><th>Kto</th></tr></thead><tbody id="events"></tbody></table></div>
+ <div class="card"><h3>Najaktywniejsze (24 h)</h3><table><tbody id="top"></tbody></table></div>
+</section>
+<section id="health">
+ <div class="cards" id="clus"></div>
+ <div class="card"><h3>Wszystkie obiekty</h3><input id="ofilter" placeholder="szukaj"> <table><thead><tr><th>Obiekt</th><th>Stan</th><th>Zmian 24 h</th><th>Ostatnia</th></tr></thead><tbody id="objs"></tbody></table></div>
+</section>
+<section id="audit">
+ <div class="card"><h3>Konfiguracja do analizy</h3>
+  <p>Wczytaj projekt <b>.omp</b> (najpełniej: nazwy, zdarzenia, skrypty) albo pliki <b>om.lua</b> i <b>user.lua</b>. Pliki są czytane w przeglądarce i nigdzie nie są wysyłane.</p>
+  <input type="file" id="file" multiple accept=".omp,.zip,.lua"> <button id="fromom">Pobierz z pluginu OM</button>
+  <div id="src" class="m" role="status"></div></div>
+ <div id="findings"></div>
+</section>
+<section id="map">
+ <div class="card"><input id="mfilter" placeholder="szukaj obiektu lub skryptu" list="nodes"><datalist id="nodes"></datalist>
+  <span class="m">Kliknij węzeł, żeby zobaczyć, co nim steruje (z lewej) i czym on steruje (z prawej).</span></div>
+ <div class="card" id="graph">Najpierw wczytaj konfigurację w zakładce Audyt.</div>
+ <div class="card" id="detail" hidden></div>
+</section>
+</main>
+<script>
+const $=i=>document.getElementById(i), arr=x=>Array.isArray(x)?x:[];
+function el(tag,text,cls){const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e}
+function row(body,cells){const r=body.insertRow(); for(const c of cells){const td=r.insertCell(); if(c instanceof Node)td.append(c); else td.textContent=c??''} return r}
+const clock=t=>t?new Date(t*1000).toLocaleTimeString('pl'):'–';
+const when=t=>t?new Date(t*1000).toLocaleString('pl'):'–';
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>show(b.dataset.t));
+function show(id){
+  document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===id));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));
+  if(id==='health'||id==='live')loadObjects();
+  if(id==='audit')audit();
+  if(id==='map')draw();
+}
+async function api(p){const r=await fetch('/analiza/api/'+p,{cache:'no-store'}); if(!r.ok)throw new Error('HTTP '+r.status); return r.json()}
+
+/* ---- na żywo ---- */
+let since=0, events=[], paused=false, objects={}, started=0;
+const label=p=>{const o=objects[p]; return o&&o.name?o.name+' ('+p+')':p};
+function renderEvents(){
+  const f=$('filter').value.toLowerCase(), b=$('events'); b.replaceChildren();
+  let n=0;
+  for(let i=events.length-1;i>=0&&n<200;i--){
+    const e=events[i], name=label(e.path), who=e.origin+' / '+e.actor;
+    if(f&&!(name+' '+who).toLowerCase().includes(f))continue;
+    row(b,[clock(e.t),name,(e.old??'–')+' → '+(e.value??'–'),who]); n++;
+  }
+  if(!n)row(b,['','czekam na zmiany stanów…','','']);
+}
+let polling=false;
+async function poll(){
+  if(polling)return; polling=true;
+  try{
+    let d=await api('live?since='+since);
+    if(started&&d.started!==started){events=[];d=await api('live?since=0')}
+    started=d.started; since=d.seq||0;
+    events.push(...arr(d.events)); if(events.length>10000)events.splice(0,events.length-10000);
+    if(!paused&&arr(d.events).length)renderEvents();
+    renderClus(arr(d.clus));
+    const a=$('alerts'); a.replaceChildren();
+    for(const x of arr(d.alerts).slice(-5).reverse())a.append(el('div',clock(x.t)+'  '+label(x.path)+': '+x.text,'card warn'));
+    $('status').textContent='na żywo od '+when(d.started); $('status').className='m';
+  }catch(e){$('status').textContent='brak połączenia: '+e.message; $('status').className='bad'}
+  polling=false;
+}
+async function loadObjects(){
+  try{const d=await api('objects'); objects={}; for(const o of arr(d.objects))objects[o.path]=o}catch{return}
+  renderObjects(); if(!paused)renderEvents();
+}
+function renderObjects(){
+  const list=Object.values(objects), f=$('ofilter').value.toLowerCase();
+  const top=$('top'); top.replaceChildren();
+  for(const o of list.filter(o=>o.day).sort((a,b)=>b.day-a.day).slice(0,10))row(top,[label(o.path),o.day+' zmian']);
+  if(!top.rows.length)row(top,['jeszcze bez zmian']);
+  const b=$('objs'); b.replaceChildren();
+  for(const o of list.filter(o=>label(o.path).toLowerCase().includes(f)).sort((a,b)=>a.path.localeCompare(b.path)))
+    row(b,[label(o.path),String(o.value??'–'),o.day,when(o.last)]);
+}
+$('filter').oninput=renderEvents; $('ofilter').oninput=renderObjects;
+$('pause').onclick=e=>{paused=!paused; e.target.textContent=paused?'Wznów':'Pauza'; if(!paused)renderEvents()};
+function save(name,text){const a=el('a'); a.href=URL.createObjectURL(new Blob(['﻿'+text])); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+const csvCell=v=>{let s=String(v??''); if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s; return '"'+s.replace(/"/g,'""')+'"'};
+$('csv').onclick=()=>save('zdarzenia.csv',[['czas','obiekt','nazwa','było','jest','źródło','kto'],
+  ...events.map(e=>[when(e.t),e.path,objects[e.path]?.name,e.old,e.value,e.origin,e.actor])].map(r=>r.map(csvCell).join(';')).join('\r\n'));
+
+/* ---- zdrowie ---- */
+const SVG='http://www.w3.org/2000/svg';
+const mk=(t,a)=>{const e=document.createElementNS(SVG,t); for(const k in a)e.setAttribute(k,a[k]); return e};
+function spark(lat){
+  const s=mk('svg',{viewBox:'0 0 240 40',width:'100%'}), max=Math.max(20,...lat);
+  lat.forEach((v,i)=>{const h=v<0?40:Math.max(2,v/max*38); s.append(mk('rect',{x:i*2,y:40-h,width:1.5,height:h,fill:v<0?'#ff7b72':'#27c2a5'}))});
+  return s;
+}
+function renderClus(list){
+  const box=$('clus'); box.replaceChildren();
+  for(const c of list){
+    const d=el('div',null,'card'), lat=arr(c.lat), good=lat.filter(v=>v>=0);
+    const state=!c.checked?['czekam na pomiar','m']:c.streak>=3?['nie odpowiada','bad']:(c.streak||c.restarts)?['uwaga','warn']:['działa','ok'];
+    d.append(el('h3',c.id+(c.remote===false?' (vCLU)':'')), el('div',state[0],state[1]));
+    const t=el('table'), add=(k,v)=>row(t,[k,v]);
+    add('Start CLU',when(c.boot)); add('Czas pracy',c.uptime!=null?(c.uptime/3600).toFixed(1)+' h':'–');
+    add('Odpowiedź',good.length?c.ms+' ms (śr. '+Math.round(good.reduce((a,b)=>a+b,0)/good.length)+', maks. '+Math.max(...good)+')':'–');
+    add('Udane / nieudane',(c.ok||0)+' / '+(c.fail||0)); add('Restarty',c.restarts||0);
+    if(c.error)add('Błąd',c.error);
+    d.append(t,spark(lat)); box.append(d);
+  }
+  if(!list.length)box.append(el('div','W rejestrze vCLU nie ma jeszcze CLU.','card'));
+}
+
+/* ---- konfiguracja: .omp / om.lua / user.lua ---- */
+const td=new TextDecoder();
+async function unzip(buf){
+  const u8=new Uint8Array(buf), dv=new DataView(buf), out={};
+  let e=u8.length-22; while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('to nie jest archiwum ZIP / plik .omp');
+  let p=dv.getUint32(e+16,true); const count=dv.getUint16(e+10,true); let total=0;
+  for(let k=0;k<count;k++){
+    const method=dv.getUint16(p+10,true), size=dv.getUint32(p+20,true), nl=dv.getUint16(p+28,true), xl=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), off=dv.getUint32(p+42,true);
+    const name=td.decode(u8.subarray(p+46,p+46+nl)); p+=46+nl+xl+cl;
+    /* properties.xml trzyma klucze projektu: nie czytamy go */
+    if(!(name==='system.xml'||/^scripts\/.*\.lua$/.test(name)))continue;
+    const s=off+30+dv.getUint16(off+26,true)+dv.getUint16(off+28,true); let raw=u8.subarray(s,s+size);
+    if(method===8)raw=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    total+=raw.length; if(total>6e7)throw new Error('projekt za duży');
+    out[name]=td.decode(raw);
+  }
+  return out;
+}
+const newModel=()=>({nodes:new Map(),edges:[],scripts:new Map(),broken:[],source:''});
+function node(m,key,props){const n=m.nodes.get(key)||{key,label:key,type:'?',clu:'',events:[]}; Object.assign(n,props); m.nodes.set(key,n); return n}
+const strip=s=>s.replace(/--\[(=*)\[[\s\S]*?\]\1\]/g,'').replace(/--[^\n]*/g,'');
+
+function parseOmp(files){
+  const m=newModel(), doc=new DOMParser().parseFromString(files['system.xml']||'','application/xml');
+  if(!files['system.xml']||doc.querySelector('parsererror'))throw new Error('brak albo uszkodzony system.xml');
+  const ids=new Map(); for(const n of doc.querySelectorAll('[id]'))ids.set(n.getAttribute('id'),n);
+  const get=n=>n&&n.hasAttribute('reference')?ids.get(n.getAttribute('reference')):n;
+  const kid=(n,t)=>{for(const k of n?.children||[])if(k.tagName===t)return get(k); return null};
+  const txt=(n,t)=>kid(n,t)?.textContent.trim()||'';
+  const items=(n,t)=>[...(kid(n,t)?.children||[])].map(get).filter(Boolean);
+  const gone=n=>txt(n,'isRemoved')==='true'||txt(n,'active')==='false';
+  const commands=e=>items(e,'commands').map(x=>x.textContent.trim()).filter(Boolean);
+  const cmds=[], seen=new Set(), cluNames=new Set();
+  for(const c of doc.querySelectorAll('*')){
+    if(c.hasAttribute('reference')||!kid(c,'nameOnCLU')||!kid(c,'iosList')||!kid(c,'modulesList'))continue;
+    const id=txt(c,'nameOnCLU'), clu=txt(c,'name')||id;
+    if(!/^CLU\d+$/.test(id)||seen.has(id)||txt(c,'isRemoved')==='true')continue;
+    seen.add(id); cluNames.add(clu);
+    const events=(n,o,list)=>{for(const e of items(o,list)){const l=commands(e);
+      if(l.length){n.events.push({name:txt(e,'name'),code:l.join('\n')}); cmds.push({from:n.key,event:txt(e,'name'),code:l.join('\n')})}}};
+    const add=(o,type,list)=>{const name=txt(o,'name')||txt(o,'nameOnCLU');
+      events(node(m,clu+'->'+name,{id:txt(o,'nameOnCLU'),type,clu}),o,list)};
+    events(node(m,clu,{id,type:'CLU',clu}),c,'eventsList');
+    for(const o of items(c,'iosList'))if(!gone(o))add(o,txt(o,'type')||'IO','events');
+    for(const o of items(c,'peripheryList'))if(txt(o,'isRemoved')!=='true')add(o,txt(o,'typeName')||'wirtualny','events');
+    for(const s of items(c,'scripts')){
+      if(txt(s,'isRemoved')==='true')continue;
+      const name=txt(s,'name'); if(!name)continue;
+      const key=clu+'->'+name, code=files['scripts/'+clu+'/'+name+'.lua'];
+      node(m,key,{type:'skrypt',clu,code:code||''}); m.scripts.set(key,code||'');
+      if(code!=null)cmds.push({from:key,event:'skrypt',code});
+    }
+  }
+  if(!seen.size)throw new Error('w system.xml nie znalazłem żadnego CLU');
+  for(const c of cmds){
+    for(const r of strip(c.code).matchAll(/([A-Za-z_]\w*)->([A-Za-z_]\w*)(?:->([A-Za-z_]\w*))?/g)){
+      const [,a,b,method]=r, key=a+'->'+b;
+      if(m.nodes.has(key)){
+        /* odczyt wartości w warunku to nie sterowanie */
+        const read=/^(Value|value|get|getValue)$/.test(method||'');
+        m.edges.push({from:read?key:c.from,to:read?c.from:key,event:c.event,method:method||'()',read});
+      }else if(cluNames.has(a)){
+        /* CLU->metoda: metoda samego CLU; CLU->obiekt->metoda bez obiektu to brak */
+        if(method||!/^(set|get|execute|SetDateTime|AddToLog|ClearLog|logInfo|logError|logWarning|logDebug)$/i.test(b))
+          m.broken.push({from:c.from,ref:key+(method?'->'+method:''),event:c.event});
+      }
+    }
+  }
+  return m;
+}
+function parseLua(files){
+  const m=newModel(), names=new Map(), blocks=[];
+  for(const f of files){
+    for(const r of f.text.matchAll(/--[ \t]*NAME_(?:IO|PERIPHERY|CLU)[ \t]+([^\s=]+)[ \t]*=[ \t]*(\w+)/g))names.set(f.clu+'|'+r[2],r[1]);
+    for(const r of f.text.matchAll(/^[ \t]*(\w+)[ \t]*=[ \t]*(?:OBJECT|GATE)[ \t]*:[ \t]*new[ \t]*\([ \t]*(\d+)/gm)){
+      const [,id,cls]=r; if(cls==='1'||cls==='2')continue;
+      const kind={3:'DIN',4:'DOUT'}[cls]||(/^CLU/.test(id)?'CLU':id.replace(/\d+$/,''));
+      node(m,f.clu+':'+id,{id,type:kind,clu:f.clu});
+    }
+  }
+  for(const n of m.nodes.values()){const name=names.get(n.clu+'|'+n.id); n.label=name?n.clu+'->'+name+' ('+n.id+')':n.clu+'->'+n.id}
+  for(const f of files){
+    for(const part of strip(f.text).split(/^(?=[ \t]*(?:local[ \t]+)?function[ \t])/m)){
+      const h=part.match(/^[ \t]*(?:local[ \t]+)?function[ \t]+([\w.:]+)/); if(!h)continue;
+      /* ciało kończy się na ostatnim 'end' od początku linii */
+      const end=[...part.matchAll(/^end\b/gm)].pop();
+      blocks.push({clu:f.clu,name:h[1],body:end?part.slice(0,end.index+3):part});
+    }
+  }
+  for(const f of files)for(const r of strip(f.text).matchAll(/(\w+):add_event\(\s*(\d+)\s*,\s*(\w+)\s*\)/g)){
+    const n=m.nodes.get(f.clu+':'+r[1]), b=blocks.find(b=>b.clu===f.clu&&b.name===r[3]);
+    if(n&&b){b.from=n.key; b.event='zdarzenie '+r[2]; n.events.push({name:b.event,code:b.body})}
+  }
+  for(const b of blocks)if(!b.from){
+    const key=b.clu+':'+b.name+'()'; node(m,key,{type:'skrypt',clu:b.clu,label:b.clu+'->'+b.name,code:b.body}); m.scripts.set(key,b.body); b.from=key; b.event='skrypt';
+  }
+  for(const b of blocks){
+    const code=b.body.slice(b.body.indexOf('\n')+1);
+    for(const r of code.matchAll(/\b([A-Z]{3}\d{3,})\b(?:\s*:\s*(\w+))?/g)){
+      const key=b.clu+':'+r[1];
+      if(m.nodes.has(key)){const read=/^(get|getValue)$/.test(r[2]||''); m.edges.push({from:read?key:b.from,to:read?b.from:key,event:b.event,method:r[2]||'()',read})}
+      else if(r[2])m.broken.push({from:b.from,ref:r[1]+':'+r[2],event:b.event});
+    }
+    for(const r of code.matchAll(/(?<![\w.:])([A-Za-z_]\w*)\s*\(/g)){
+      const key=b.clu+':'+r[1]+'()'; if(m.scripts.has(key))m.edges.push({from:b.from,to:key,event:b.event,method:'()'});
+    }
+  }
+  return m;
+}
+
+/* ---- audyt ---- */
+let model=null;
+function loops(m){
+  const next=new Map(); for(const e of m.edges)if(!e.read){if(!next.has(e.from))next.set(e.from,[]); next.get(e.from).push(e.to)}
+  const state=new Map(), found=new Map();
+  for(const start of next.keys()){
+    if(state.get(start))continue;
+    const stack=[[start,0]]; state.set(start,1);
+    while(stack.length){
+      const top=stack[stack.length-1], [n,i]=top, to=(next.get(n)||[])[i];
+      if(to===undefined){state.set(n,2); stack.pop(); continue}
+      top[1]++;
+      if(state.get(to)===1){const at=stack.findIndex(x=>x[0]===to), c=stack.slice(at).map(x=>x[0]); found.set([...c].sort().join(),c)}
+      else if(!state.get(to)){state.set(to,1); stack.push([to,0])}
+    }
+  }
+  return [...found.values()];
+}
+function findings(m){
+  const out=[], incoming=new Set(m.edges.map(e=>e.to)), linked=new Set(m.edges.flatMap(e=>[e.from,e.to]));
+  const all=[...m.nodes.values()], lab=k=>m.nodes.get(k)?.label||k;
+  const add=(level,title,hint,items)=>{if(items.length)out.push({level,title,hint,items})};
+  add('bad','Odwołania do nieistniejących obiektów lub skryptów','Po zmianie nazwy albo usunięciu obiektu ta komenda nic nie zrobi.',
+    m.broken.map(b=>({key:b.from,text:lab(b.from)+' ['+b.event+'] → '+b.ref})));
+  add('warn','Pętle sterowania','Obiekt lub skrypt przez łańcuch zdarzeń wywołuje sam siebie. Bywa celowe (timer, miganie), sprawdź warunek wyjścia.',
+    loops(m).map(c=>({key:c[0],text:[...c,c[0]].map(lab).join(' → ')})));
+  add('warn','Pętle bez końca w skryptach','„while true” blokuje CLU.',
+    all.filter(n=>n.code&&/while\s*\(?\s*true\s*\)?\s*do/.test(strip(n.code))).map(n=>({key:n.key,text:n.label})));
+  add('info','Wejścia, które nic nie robią','Brak komend w zdarzeniach i żaden skrypt nie czyta ich stanu.',
+    all.filter(n=>n.type==='DIN'&&!n.events.length&&!linked.has(n.key)).map(n=>({key:n.key,text:n.label})));
+  add('info','Wyjścia, którymi nic nie steruje','W skryptach i zdarzeniach CLU. Mogą być sterowane z aplikacji albo z vCLU.',
+    all.filter(n=>n.type==='DOUT'&&!incoming.has(n.key)).map(n=>({key:n.key,text:n.label})));
+  add('info','Skrypty, których nic nie wywołuje','Mogą być wywoływane z aplikacji, z vCLU albo z innego CLU.',
+    [...m.scripts.keys()].filter(k=>!incoming.has(k)).map(k=>({key:k,text:lab(k)})));
+  add('info','Obiekty z domyślną nazwą','Nadaj nazwy, łatwiej będzie diagnozować.',
+    all.filter(n=>/->x\d+_\w+/.test(n.label)).map(n=>({key:n.key,text:n.label})));
+  return out;
+}
+function audit(){
+  const box=$('findings'); box.replaceChildren(); if(!model)return;
+  const all=[...model.nodes.values()], count={}; for(const n of all)count[n.type]=(count[n.type]||0)+1;
+  const sum=el('div',null,'card'); sum.append(el('h3','Podsumowanie'),el('div',Object.entries(count).sort().map(([k,v])=>k+': '+v).join(' · ')),
+    el('div','Powiązań: '+model.edges.length,'m'));
+  const exp=el('button','Zapisz raport'); sum.append(exp); box.append(sum);
+  const list=findings(model);
+  exp.onclick=()=>save('audyt-grenton.txt',['Audyt: '+model.source,...list.flatMap(f=>['',f.title+' ('+f.items.length+')',...f.items.map(i=>'  '+i.text)])].join('\r\n'));
+  if(!list.length)box.append(el('div','Nie znalazłem problemów.','card ok'));
+  for(const f of list){
+    const d=el('details',null,'card'); d.open=f.level!=='info';
+    d.append(el('summary',f.title+' ('+f.items.length+')',f.level==='info'?'':f.level),el('div',f.hint,'m'));
+    for(const i of f.items.slice(0,300)){const a=el('div',i.text,'link'); a.onclick=()=>{focus_=i.key; show('map')}; d.append(a)}
+    box.append(d);
+  }
+}
+function use(m,source){model=m; m.source=source; focus_=null; $('src').textContent='Analizuję: '+source;
+  $('nodes').replaceChildren(...[...m.nodes.values()].map(n=>new Option(n.label))); audit()}
+$('file').onchange=async ev=>{
+  const list=[...ev.target.files]; if(!list.length)return;
+  try{
+    const omp=list.find(f=>/\.(omp|zip)$/i.test(f.name));
+    if(omp)use(parseOmp(await unzip(await omp.arrayBuffer())),omp.name);
+    else use(parseLua(await Promise.all(list.map(async f=>({clu:'CLU',file:f.name,text:await f.text()})))),list.map(f=>f.name).join(', '));
+  }catch(e){$('src').textContent='Błąd: '+e.message}
+  ev.target.value='';
+};
+$('fromom').onclick=async()=>{
+  try{const d=await api('om'); if(d.error)throw new Error(d.error); use(parseLua(arr(d.files)),'kopie pluginu OM')}
+  catch(e){$('src').textContent=e.message}
+};
+
+/* ---- mapa ---- */
+let focus_=null;
+function draw(){
+  const box=$('graph'); if(!model)return; box.replaceChildren(); $('detail').hidden=true;
+  if(!focus_||!model.nodes.has(focus_)){
+    const deg={}; for(const e of model.edges){deg[e.from]=(deg[e.from]||0)+1; deg[e.to]=(deg[e.to]||0)+1}
+    box.append(el('h3','Najbardziej powiązane'));
+    for(const [k,n] of Object.entries(deg).sort((a,b)=>b[1]-a[1]).slice(0,30)){const a=el('div',model.nodes.get(k).label+'  ('+n+')','link'); a.onclick=()=>{focus_=k;draw()}; box.append(a)}
+    if(!Object.keys(deg).length)box.append(el('div','Nie znalazłem powiązań.','m'));
+    return;
+  }
+  /* dwa poziomy w każdą stronę */
+  const cols=new Map([[focus_,0]]);
+  for(const dir of [-1,1]){
+    let front=[focus_];
+    for(let d=1;d<=2;d++){
+      const nextFront=[];
+      for(const e of model.edges){const [a,b]=dir<0?[e.to,e.from]:[e.from,e.to];
+        if(front.includes(a)&&!cols.has(b)){cols.set(b,dir*d); nextFront.push(b)}}
+      front=nextFront;
+    }
+  }
+  const byCol={}; for(const [k,c] of cols)(byCol[c]=byCol[c]||[]).push(k);
+  const used=Object.keys(byCol).map(Number).sort((a,b)=>a-b), pos=new Map(), W=230, GAP=80, H=30;
+  let height=0;
+  used.forEach((c,x)=>byCol[c].slice(0,60).forEach((k,y)=>{pos.set(k,[10+x*(W+GAP),10+y*(H+10)]); height=Math.max(height,y*(H+10)+H+20)}));
+  const svg=mk('svg',{width:used.length*(W+GAP),height});
+  for(const e of model.edges){
+    const a=pos.get(e.from), b=pos.get(e.to); if(!a||!b||e.from===e.to)continue;
+    const fwd=b[0]>a[0], x1=a[0]+(fwd?W:0), x2=b[0]+(fwd?0:W), y1=a[1]+H/2, y2=b[1]+H/2, bend=a[0]===b[0]?-GAP:(x2-x1)/2;
+    const p=mk('path',{d:`M${x1},${y1} C${x1+bend},${y1} ${x2-bend},${y2} ${x2},${y2}`,fill:'none',stroke:e.read?'#5b6b80':'#27c2a5','stroke-width':1.5,opacity:.7});
+    if(e.read)p.setAttribute('stroke-dasharray','4 4');
+    const t=mk('title',{}); t.textContent=e.event+' → '+e.method; p.append(t); svg.append(p,mk('circle',{cx:x2,cy:y2,r:3,fill:e.read?'#5b6b80':'#27c2a5'}));
+  }
+  for(const [k,[x,y]] of pos){
+    const n=model.nodes.get(k), g=mk('g',{}); g.style.cursor='pointer';
+    g.append(mk('rect',{x,y,width:W,height:H,rx:7,fill:k===focus_?'#1f4a45':'#1e2633',stroke:n.type==='skrypt'?'#f0c060':'#303b4b'}));
+    const t=mk('text',{x:x+8,y:y+19}), s=n.label.replace(/^[^-]*->/,''); t.textContent=s.length>30?s.slice(0,29)+'…':s; g.append(t);
+    const tip=mk('title',{}); tip.textContent=n.label+' ['+n.type+']'; g.append(tip);
+    g.onclick=()=>{focus_=k; draw()}; svg.append(g);
+  }
+  box.append(el('div','Linia ciągła: steruje. Przerywana: czyta stan. Żółta ramka: skrypt.','m'),svg);
+  const n=model.nodes.get(focus_), d=$('detail'); d.hidden=false; d.replaceChildren(el('h3',n.label+' ['+n.type+']'));
+  for(const e of n.events)d.append(el('div',e.name,'m'),el('pre',e.code));
+  if(n.code)d.append(el('pre',n.code));
+}
+$('mfilter').onchange=e=>{
+  const v=e.target.value.toLowerCase(); if(!model)return;
+  const all=[...model.nodes.values()], hit=all.find(n=>n.label.toLowerCase()===v)||all.find(n=>n.label.toLowerCase().includes(v));
+  focus_=v&&hit?hit.key:null; draw();
+};
+
+loadObjects(); poll(); setInterval(poll,1500);
+setInterval(()=>{if($('live').classList.contains('on')||$('health').classList.contains('on'))loadObjects()},5000);
+</script>
+</body>
+</html>
+]=====]
+
+local ENGINE = [==[
+
+local log = Logger:getShared()
+local started = os.time()
+
+local events, head, seq = {}, 1, 0      -- bufor kołowy
+local stats = {}                        -- ścieżka -> { n, last, burst... }
+local alerts = {}                       -- serie szybkich przełączeń
+local health = {}                       -- id CLU -> stan
+
+local function scalar(v)
+    local t = type(v)
+    if t == "number" then
+        if v ~= v or v == math.huge or v == -math.huge then return nil end
+        return v
+    end
+    if t == "boolean" then return v end
+    if t == "string" then return v:sub(1, 120) end
+    return nil
+end
+
+local function cluOf(path) return path:match("^(CLU%d+)") end
+
+local function onChange(e)
+    if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
+    local now = os.time()
+    seq = seq + 1
+    events[head] = { seq = seq, t = now, path = e.path, old = scalar(e.old), value = scalar(e.value),
+        origin = tostring(e.origin or "?"), actor = tostring(e.actor or "?") }
+    head = head % HISTORIA + 1
+
+    local s = stats[e.path]
+    if not s then s = { n = 0, from = now, burst = 0, hours = {} } stats[e.path] = s end
+    s.n, s.last = s.n + 1, now
+    local h = math.floor(now / 3600)
+    s.hours[h] = (s.hours[h] or 0) + 1
+    s.hours[h - 24] = nil
+    -- seria: 10 zmian w 10 s na wyjściu/wejściu to zwykle pętla albo drgający styk
+    if now - s.from > 10 then s.from, s.burst = now, 0 end
+    s.burst = s.burst + 1
+    local kind = e.path:match("%.(%u+)%d+$")
+    if s.burst == 10 and (kind == "DIN" or kind == "DOU" or kind == "ROL") then
+        alerts[#alerts + 1] = { t = now, path = e.path, text = "10 zmian w 10 s (pętla albo drgający styk?)" }
+        if #alerts > 50 then table.remove(alerts, 1) end
+    end
+end
+
+StateBus:getShared():on("state_changed", onChange)
+
+local function objects()
+    local out = {}
+    for path, obj in pairs(_registry) do
+        if type(path) == "string" and type(obj) == "table" then
+            local value
+            local ok, v = pcall(StateChange.read, obj)
+            if ok then value = scalar(v) end
+            local s = stats[path]
+            local recent = 0
+            if s then
+                local h = math.floor(os.time() / 3600)
+                for k, n in pairs(s.hours) do if h - k < 24 then recent = recent + n end end
+            end
+            local name = rawget(obj, "_name")
+            out[#out + 1] = { path = path, name = type(name) == "string" and name or "", value = value,
+                n = s and s.n or 0, day = recent, last = s and s.last or nil }
+        end
+    end
+    return out
+end
+
+-- Zdrowie CLU ---------------------------------------------------------------
+local function findClus()
+    local found = {}
+    for path in pairs(_registry) do
+        local id = type(path) == "string" and cluOf(path)
+        if id and not health[id] then
+            health[id] = { id = id, ok = 0, fail = 0, streak = 0, restarts = 0, lat = {} }
+        end
+    end
+    for id in pairs(health) do found[#found + 1] = id end
+    table.sort(found)
+    return found
+end
+
+local function probe(id, done)
+    local h = health[id]
+    local clu = rawget(_G, id) or _registry[id]
+    if not clu then h.error = "brak obiektu CLU w rejestrze" return done() end
+    local t0 = __go_time_ms()
+    local finished = false
+    local function finish(result, err)
+        if finished then return end
+        finished = true
+        local ms = math.floor(__go_time_ms() - t0)
+        local up = tonumber(result)
+        h.checked = os.time()
+        if err == nil and up then
+            local boot = os.time() - up
+            if h.boot and boot - h.boot > 120 then h.restarts = h.restarts + 1 h.lastRestart = boot end
+            h.boot, h.uptime, h.ms, h.error = boot, up, ms, nil
+            h.ok, h.streak = h.ok + 1, 0
+        else
+            h.fail, h.streak = h.fail + 1, h.streak + 1
+            h.error = tostring(err or ("odpowiedź: " .. tostring(result)))
+        end
+        h.lat[#h.lat + 1] = (err == nil and up) and ms or -1
+        if #h.lat > 120 then table.remove(h.lat, 1) end
+        done()
+    end
+    h.remote = clu.executeAsync ~= nil
+    if h.remote then
+        local ok, e = pcall(function() clu:executeAsync(id .. ":get(0)", finish) end)
+        if not ok then finish(nil, e) end
+    else
+        local ok, v = pcall(function() return clu:get(0) end)
+        if ok then finish(v) else finish(nil, v) end
+    end
+end
+
+local function round()
+    local list, i = findClus(), 0
+    local function nextOne()
+        i = i + 1
+        if list[i] then probe(list[i], nextOne) end
+    end
+    nextOne()
+end
+setTimeout(round, 5000)
+setInterval(round, CO_ILE_MS)
+
+-- HTTP ------------------------------------------------------------------------
+local function headers(kind)
+    return { ["Content-Type"] = kind, ["Cache-Control"] = "no-store", ["X-Content-Type-Options"] = "nosniff",
+             ["X-Frame-Options"] = "DENY" }
+end
+
+local function json(data) return { status = 200, body = JSON:encode(data), headers = headers("application/json") } end
+
+local function route(path, handler)
+    HTTPServer:on(path, "GET", function(req)
+        local p = Plugin.getPlugin("@vonxavier/analiza")
+        local auth = req.headers and req.headers["Authorization"] or ""
+        if not p or p:check(auth) ~= true then
+            local h = headers("text/plain; charset=utf-8")
+            h["WWW-Authenticate"] = 'Basic realm="Analiza Grenton", charset="UTF-8"'
+            return { status = 401, body = "Wymagane logowanie", headers = h }
+        end
+        return handler(req)
+    end)
+end
+
+HTTPServer:start(PORT)
+
+route("/analiza", function()
+    local h = headers("text/html; charset=utf-8")
+    h["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
+    return { status = 200, body = PAGE, headers = h }
+end)
+
+route("/analiza/api/live", function(req)
+    local since = tonumber(req.query and req.query.since) or 0
+    local list = {}
+    for i = 0, HISTORIA - 1 do
+        local e = events[(head - 1 + i) % HISTORIA + 1]
+        if e and e.seq > since then list[#list + 1] = e end
+    end
+    local clus = {}
+    for _, id in ipairs(findClus()) do clus[#clus + 1] = health[id] end
+    return json({ seq = seq, events = list, clus = clus, alerts = alerts, now = os.time(), started = started })
+end)
+
+route("/analiza/api/objects", function() return json({ objects = objects() }) end)
+
+-- Pliki CLU z kopii pluginu OM (jeśli zainstalowany i ma kopię)
+route("/analiza/api/om", function()
+    local om = Plugin.getPlugin("@vonxavier/om")
+    if not om then return json({ error = "Plugin OM nie jest zainstalowany. Wczytaj plik .omp albo om.lua i user.lua." }) end
+    local out = {}
+    local ok, err = pcall(function()
+        for _, c in ipairs(om:clus()) do
+            local name = type(c) == "table" and (c.name or c.id) or c
+            for _, file in ipairs({ "OM.LUA", "om.lua", "USER.LUA", "user.lua" }) do
+                local good, raw = pcall(om.getFile, om, name, nil, file)
+                if good and type(raw) == "string" then out[#out + 1] = { clu = tostring(name), file = file, text = raw } end
+            end
+        end
+    end)
+    if not ok then return json({ error = tostring(err) }) end
+    if #out == 0 then return json({ error = "Plugin OM nie ma jeszcze kopii z om.lua / user.lua (zrób „Kopia teraz”)." }) end
+    return json({ files = out })
+end)
+
+log:info("[Analiza] " .. VERSION .. ": port " .. PORT .. " /analiza")
+]==]
+
+plugin:moduleCode(function(cfg)
+    cfg = cfg or {}
+    local function num(v, default, lo, hi)
+        return math.floor(math.max(lo, math.min(hi, tonumber(v) or default)))
+    end
+    return table.concat({
+        "-- Analiza Grenton (plugin @vonxavier/analiza " .. VERSION .. "), wygenerowane przez kreator.",
+        "-- Zmiany: Pluginy → Analiza Grenton → Konfiguruj.",
+        "local PORT = " .. num(cfg.port, 8081, 1024, 65535),
+        "local CO_ILE_MS = " .. num(cfg.interval, 30, 10, 3600) * 1000,
+        "local HISTORIA = " .. num(cfg.history, 2000, 100, 10000),
+        "local PAGE = [=====[\n" .. PAGE .. "]=====]",
+        ENGINE,
+    }, "\n")
+end)
+
+return plugin
