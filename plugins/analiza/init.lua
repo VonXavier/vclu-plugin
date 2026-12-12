@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.6.0"
+local VERSION = "0.7.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -138,6 +138,7 @@ local PAGE = [=====[
  <button data-t="audit">Audyt</button>
  <button data-t="map">Mapa</button>
  <button data-t="filters">Filtry</button>
+ <button data-t="packages">Paczki</button>
  <span id="status" class="m" role="status">łączę…</span>
 </header>
 <main>
@@ -147,6 +148,9 @@ local PAGE = [=====[
  <div class="card"><h3>Zdarzenia: ostatnie 7 dni</h3><div id="h7"></div></div>
  <div class="cards" id="hlat"></div>
  <div class="m" id="hinfo"></div>
+</section>
+<section id="packages">
+ <div class="card"><h3>Paczki logów (jedna na dobę)</h3><div id="pinfo" class="m" role="status"></div><table><tbody id="plist"></tbody></table></div>
 </section>
 <section id="filters">
  <div class="card"><h3>Nowa reguła</h3>
@@ -203,6 +207,7 @@ function show(id){
   if(id==='health'||id==='live')loadObjects();
   if(id==='history')loadHistory();
   if(id==='filters')loadRules();
+  if(id==='packages')loadPackages();
   if(id==='audit')audit();
   if(id==='map')draw();
 }
@@ -361,6 +366,20 @@ $('radd').onclick=()=>{
   }
   saveRules([r,...rules.filter(y=>y.pattern!==r.pattern)]);
 };
+
+/* ---- paczki ---- */
+const size=n=>n<1048576?Math.ceil(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';
+async function loadPackages(){
+  let d; try{d=await api('packages')}catch(e){$('pinfo').textContent='Błąd: '+e.message; return}
+  const list=arr(d.list), b=$('plist'); b.replaceChildren();
+  $('pinfo').textContent=!d.enabled?'Wyłączone. Włącz „Codzienne paczki logów” w Konfiguruj i zapisz moduł.'
+    :'Zajęte '+size(list.reduce((a,p)=>a+p.size,0))+' z '+size(d.limit)+(d.full?' · limit osiągnięty, zapis wstrzymany':'')+(d.error?' · błąd zapisu: '+d.error:'');
+  for(const p of list){
+    const a=el('a','Pobierz','link'); a.href='/analiza/api/package?key='+encodeURIComponent(p.key); a.download='';
+    row(b,[p.key+(p.open?' (dziś, niepełna)':''),size(p.size),a]);
+  }
+  if(d.enabled&&!list.length)row(b,['jeszcze nic nie zapisano']);
+}
 
 /* ---- historia ---- */
 function bars(values,titles,color){
@@ -909,6 +928,87 @@ if filtry then
     if list then setRules(list) end
 end
 
+-- Paczki logów: jeden plik CSV na dobę w katalogu danych vCLU. Moduł ich nigdy nie usuwa ani nie nadpisuje;
+-- po dojściu do limitu przestaje dopisywać. Zapis co 10 s, więc restart gubi najwyżej tyle.
+local PART_MAX = 5 * 1024 * 1024        -- większa doba dzieli się na części, żeby pobieranie nie zapchało pamięci
+local DIR = package.path:match("^([^;]-)[/\\]%?%.lua;")
+local paczki, spis = nil, {}            -- spis: "RRRR-MM-DD" albo "RRRR-MM-DD-2" -> bajty
+local czekaja, pelne, bladZapisu = {}, false, nil
+
+if ARCHIWUM then
+    local ok, p = false, "brak katalogu danych albo persist"
+    if DIR and io and type(persist) == "function" then ok, p = pcall(persist, "analiza_paczki", {}) end
+    if ok then
+        paczki = p
+        if type(paczki.spis) == "table" then spis = paczki.spis end
+    else
+        log:warn("[Analiza] paczki logów wyłączone: " .. tostring(p))
+    end
+end
+
+local function plik(klucz) return DIR .. "/analiza-log-" .. klucz .. ".csv" end
+
+local function komorka(v)
+    local t = tostring(v == nil and "" or v)
+    if t:match("^[=+%-@]") and not tonumber(t) then t = "'" .. t end   -- arkusz nie policzy tego jako formuły
+    return '"' .. t:gsub('"', '""') .. '"'
+end
+
+local function archive(e)
+    if not paczki or pelne then return end
+    local obj = _registry[e.path]
+    local name = type(obj) == "table" and rawget(obj, "_name")
+    local row = { os.date("%Y-%m-%d %H:%M:%S", e.t), e.path, type(name) == "string" and name or "",
+        e.old, e.value, e.origin, e.actor, e.tab }
+    local out = {}
+    for i = 1, 8 do out[i] = komorka(row[i]) end
+    czekaja[#czekaja + 1] = { day = os.date("%Y-%m-%d", e.t), line = table.concat(out, ";") .. "\r\n" }
+    if #czekaja > 20000 then table.remove(czekaja, 1) end
+end
+
+local function zapiszPaczki()
+    if not paczki or #czekaja == 0 then return end
+    local razem = 0
+    for _, n in pairs(spis) do razem = razem + n end
+    if razem >= ARCHIWUM_MAX then
+        pelne, czekaja = true, {}
+        log:warn("[Analiza] paczki logów: osiągnięty limit miejsca, nowe zdarzenia nie są archiwizowane")
+        notify("Paczki logów pełne", "Osiągnięty limit miejsca. Zwiększ go w ustawieniach Analizy.")
+        return
+    end
+    local day, chunk, ile = czekaja[1].day, {}, 0
+    for _, w in ipairs(czekaja) do
+        if w.day ~= day or ile >= 2000 then break end
+        ile = ile + 1
+        chunk[ile] = w.line
+    end
+    local klucz, czesc = day, 1
+    while (spis[klucz] or 0) >= PART_MAX do
+        czesc = czesc + 1
+        klucz = day .. "-" .. czesc
+    end
+    local ok, err = pcall(function()
+        local f = assert(io.open(plik(klucz), "ab"))
+        if f:seek("end") == 0 then
+            assert(f:write("\239\187\191czas;obiekt;nazwa;było;jest;źródło;kto;zakładka\r\n"))
+        end
+        assert(f:write(table.concat(chunk)))
+        spis[klucz] = f:seek("end")
+        f:close()
+    end)
+    if not ok then
+        if bladZapisu ~= tostring(err) then log:warn("[Analiza] paczki logów: " .. tostring(err)) end
+        bladZapisu = tostring(err)
+        return
+    end
+    bladZapisu = nil
+    paczki.spis = spis
+    local rest = {}
+    for i = ile + 1, #czekaja do rest[#rest + 1] = czekaja[i] end
+    czekaja = rest
+end
+if ARCHIWUM then setInterval(zapiszPaczki, 10000) end
+
 local function onChange(e)
     if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
     if skipChange(e) then skipped = skipped + 1 return end
@@ -919,6 +1019,7 @@ local function onChange(e)
     hourly[bucket] = (hourly[bucket] or 0) + 1
     local wpis = { seq = seq, t = now, path = e.path, old = scalar(e.old), value = scalar(e.value),
         origin = tostring(e.origin or "?"), actor = tostring(e.actor or "?"), tab = tabOf(e.path) }
+    archive(wpis)
     if wpis.tab then
         toTab(wpis)
     else
@@ -1184,6 +1285,27 @@ route("/analiza/api/rules-save", function(req)
     return rulesView()
 end, "POST")
 
+-- Paczki: tylko lista i pobieranie, celowo bez usuwania
+route("/analiza/api/packages", function()
+    local list, today = {}, os.date("%Y-%m-%d")
+    for klucz, n in pairs(spis) do
+        list[#list + 1] = { key = klucz, size = n, open = klucz:sub(1, 10) == today }
+    end
+    table.sort(list, function(x, y) return x.key > y.key end)
+    return json({ enabled = paczki ~= nil, full = pelne, limit = ARCHIWUM_MAX, list = list, error = bladZapisu })
+end)
+
+route("/analiza/api/package", function(req)
+    local klucz = tostring(req.query and req.query.key or "")
+    local f = spis[klucz] and io.open(plik(klucz), "rb")    -- tylko nazwy ze spisu, żadnych ścieżek z zapytania
+    if not f then return { status = 404, body = "Nie ma takiej paczki", headers = headers("text/plain; charset=utf-8") } end
+    local body = f:read("*a")
+    f:close()
+    local h = headers("text/csv; charset=utf-8")
+    h["Content-Disposition"] = 'attachment; filename="analiza-' .. klucz .. '.csv"'
+    return { status = 200, body = body, headers = h }
+end)
+
 -- Pliki CLU z kopii pluginu OM (jeśli zainstalowany i ma kopię)
 route("/analiza/api/om", function()
     local om = Plugin.getPlugin("@vonxavier/om")
@@ -1234,6 +1356,8 @@ plugin:moduleCode(function(cfg)
         "local PAMIEC = " .. tostring(cfg.persist ~= false),
         "local POWIADOMIENIA = " .. tostring(cfg.notify ~= false),
         "local INFLUX = " .. tostring(cfg.influx == true),
+        "local ARCHIWUM = " .. tostring(cfg.archive == true),
+        "local ARCHIWUM_MAX = " .. num(cfg.archiveMax, 500, 10, 100000) * 1024 * 1024,
         "local DO_KOGO = \"" .. (cfg.notifyAdmins == true and "admins" or "all") .. "\"",
         "local PAGE = [=====[\n" .. PAGE .. "]=====]",
         ENGINE,
