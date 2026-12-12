@@ -10,7 +10,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 
 | Wtyczka | Co robi |
 |---|---|
-| [Analiza Grenton](plugins/analiza/README.md) | Analiza instalacji na żywo w przeglądarce: zdarzenia, zdrowie CLU, audyt konfiguracji i mapa powiązań. Nieprzetestowana. |
+| [Analiza Grenton](plugins/analiza/README.md) | Analiza instalacji na żywo w przeglądarce: zdarzenia, zdrowie CLU, audyt konfiguracji i mapa powiązań. |
 | [Automatyczny Dashboard](plugins/auto-dashboard/README.md) | Sam buduje dashboard ze świateł, ściemniaczy, rolet i czujników w vCLU, także dla aplikacji vclu. |
 | [Auto & Edit Dashboard](plugins/auto-edit-dashboard/README.md) | Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność, motywy, zdjęcie domu, pogoda i kamery. |
 | [Dashboard Total](plugins/dashboard-total/README.md) | Natywny dashboard vCLU: edycja w aplikacji, pokoje, sceny, plany, energia, wykresy i plan domu. |

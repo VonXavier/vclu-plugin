@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.1.2"
+local VERSION = "0.1.3"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -573,9 +573,6 @@ end
 
 -- Serwer HTTP modułów jest jeden. Uruchamiamy go sami; inny moduł nie jest potrzebny.
 local wystartowal, powod = HTTPServer:start(PORT)
-if not wystartowal then
-    log:warn("[Analiza] serwer HTTP: " .. tostring(powod) .. ". Jeśli uruchomił go wcześniej inny moduł, strona jest na jego porcie")
-end
 
 route("/analiza", function()
     local h = headers("text/html; charset=utf-8")
@@ -616,7 +613,13 @@ route("/analiza/api/om", function()
     return json({ files = out })
 end)
 
-log:info("[Analiza] " .. VERSION .. ": http://" .. tostring(__vclu_ip or "<adres vCLU>") .. ":" .. PORT .. "/analiza")
+if wystartowal then
+    log:info("[Analiza] " .. VERSION .. ": http://" .. tostring(__vclu_ip or "<adres vCLU>") .. ":" .. PORT .. "/analiza")
+else
+    -- serwer już działa (inny moduł albo przed przeładowaniem): jego portu moduł nie zna
+    log:warn("[Analiza] " .. VERSION .. ": strona /analiza działa na porcie już uruchomionego serwera HTTP (" .. tostring(powod)
+        .. "). Może to być inny port niż " .. PORT .. ", np. galerii kamer")
+end
 ]==]
 
 plugin:moduleCode(function(cfg)
