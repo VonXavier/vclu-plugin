@@ -4,22 +4,88 @@
     "password": {
       "type": "secret",
       "required": true,
-      "label": { "pl": "Hasło do strony", "en": "Page password" },
-      "description": { "pl": "Co najmniej 8 znaków. Strona pokazuje, co dzieje się w domu, więc bez hasła nie działa. Login: admin", "en": "At least 8 characters. The page shows what happens at home, so it needs a password. Login: admin" }
+      "label": {
+        "pl": "Hasło do strony",
+        "en": "Page password"
+      },
+      "description": {
+        "pl": "Co najmniej 8 znaków. Strona pokazuje, co dzieje się w domu, więc bez hasła nie działa. Login: admin",
+        "en": "At least 8 characters. The page shows what happens at home, so it needs a password. Login: admin"
+      }
     },
     "port": {
-      "type": "number", "default": 8081, "min": 1024, "max": 65535,
-      "label": { "pl": "Port serwera HTTP", "en": "HTTP server port" },
-      "description": { "pl": "Wspólny z innymi stronami z modułów (np. www dash)", "en": "Shared with other module pages" }
+      "type": "number",
+      "default": 8081,
+      "min": 1024,
+      "max": 65535,
+      "label": {
+        "pl": "Port serwera HTTP",
+        "en": "HTTP server port"
+      },
+      "description": {
+        "pl": "Wspólny z innymi stronami z modułów (np. www dash)",
+        "en": "Shared with other module pages"
+      }
     },
     "interval": {
-      "type": "number", "default": 30, "min": 10, "max": 3600, "unit": "s",
-      "label": { "pl": "Co ile sekund badać CLU", "en": "Check CLUs every" }
+      "type": "number",
+      "default": 30,
+      "min": 10,
+      "max": 3600,
+      "unit": "s",
+      "label": {
+        "pl": "Co ile sekund badać CLU",
+        "en": "Check CLUs every"
+      }
     },
     "history": {
-      "type": "number", "default": 2000, "min": 100, "max": 10000,
-      "label": { "pl": "Ile ostatnich zdarzeń pamiętać", "en": "Events kept" },
-      "description": { "pl": "W pamięci vCLU, restart je czyści", "en": "In memory, cleared by a restart" }
+      "type": "number",
+      "default": 2000,
+      "min": 100,
+      "max": 10000,
+      "label": {
+        "pl": "Ile ostatnich zdarzeń pamiętać",
+        "en": "Events kept"
+      },
+      "description": {
+        "pl": "W pamięci vCLU, restart je czyści",
+        "en": "In memory, cleared by a restart"
+      }
+    },
+    "persist": {
+      "type": "boolean",
+      "default": true,
+      "label": {
+        "pl": "Zapisuj historię",
+        "en": "Keep history"
+      },
+      "description": {
+        "pl": "Wykresy 7 dni i ostatnie 300 zdarzeń przetrwają restart vCLU",
+        "en": "7-day charts and the last 300 events survive a restart"
+      }
+    },
+    "notify": {
+      "type": "boolean",
+      "default": true,
+      "label": {
+        "pl": "Powiadomienia w aplikacji vclu",
+        "en": "Notifications in the vclu app"
+      },
+      "description": {
+        "pl": "CLU nie odpowiada, wróciło, zrestartowało się albo seria przełączeń. Jeśli masz Strażnika CLU, powiadomienia o CLU będą podwójne",
+        "en": "CLU silent, back, restarted, or a switching burst"
+      }
+    },
+    "notifyAdmins": {
+      "type": "boolean",
+      "default": false,
+      "showIf": {
+        "notify": true
+      },
+      "label": {
+        "pl": "Tylko administratorzy",
+        "en": "Admins only"
+      }
     }
   }
 }

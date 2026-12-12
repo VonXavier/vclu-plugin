@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.1.3"
+local VERSION = "0.2.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -32,6 +32,42 @@ function plugin:check(header)
 end
 
 function plugin:getVersion() return VERSION end
+
+-- Kafelek na liście Dashboardów vCLU. Port: ten z ustawień (moduł nie zna portu serwera uruchomionego przez inny moduł)
+local port = 8081
+local function host(v)
+    v = tostring(v or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("^https?://", ""):gsub("[:/].*$", "")
+    if #v > 0 and #v <= 100 and v:match("^[%w%.%-]+$") and v ~= "0.0.0.0" then return v end
+end
+
+local function buildDashboard()
+    if type(plugin.dashboard) ~= "function" then return end
+    local ip = host(plugin:kvGet("ip"))
+    local d = plugin:dashboard("panel"):icon("activity"):auth("session"):section("Analiza Grenton", "activity")
+    if ip then
+        d:link("open", "Otwórz analizę", "box-arrow-up-right", "http://" .. ip .. ":" .. port .. "/analiza")
+    else
+        d:status("open", "Zapisz moduł w Konfiguruj", "info-circle", function() return "brak adresu" end)
+    end
+    d:build()
+end
+
+local function tile()
+    local ok, err = pcall(buildDashboard)
+    if not ok then plugin:log("warn", "kafelek w Dashboardach: " .. tostring(err)) end
+end
+
+plugin:onInit(function(cfg)
+    port = math.floor(tonumber(cfg and cfg.port) or 8081)
+    tile()
+end)
+
+function plugin:setAddress(ip)
+    ip = host(ip)
+    if not ip or ip == plugin:kvGet("ip") then return end
+    plugin:kvSet("ip", ip)
+    tile()
+end
 
 local PAGE = [=====[
 <!DOCTYPE html>
@@ -62,11 +98,19 @@ local PAGE = [=====[
  <b>Analiza Grenton</b>
  <button data-t="live" class="on">Na żywo</button>
  <button data-t="health">Zdrowie</button>
+ <button data-t="history">Historia</button>
  <button data-t="audit">Audyt</button>
  <button data-t="map">Mapa</button>
  <span id="status" class="m" role="status">łączę…</span>
 </header>
 <main>
+<div class="card" id="object" hidden></div>
+<section id="history">
+ <div class="card"><h3>Zdarzenia: ostatnie 24 godziny</h3><div id="h24"></div></div>
+ <div class="card"><h3>Zdarzenia: ostatnie 7 dni</h3><div id="h7"></div></div>
+ <div class="cards" id="hlat"></div>
+ <div class="m" id="hinfo"></div>
+</section>
 <section id="live" class="on">
  <div class="card"><input id="filter" placeholder="filtruj: nazwa, id, źródło"> <button id="pause">Pauza</button> <button id="csv">Zapisz CSV</button></div>
  <div id="alerts"></div>
@@ -102,6 +146,7 @@ function show(id){
   document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===id));
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));
   if(id==='health'||id==='live')loadObjects();
+  if(id==='history')loadHistory();
   if(id==='audit')audit();
   if(id==='map')draw();
 }
@@ -116,7 +161,7 @@ function renderEvents(){
   for(let i=events.length-1;i>=0&&n<200;i--){
     const e=events[i], name=label(e.path), who=e.origin+' / '+e.actor;
     if(f&&!(name+' '+who).toLowerCase().includes(f))continue;
-    row(b,[clock(e.t),name,(e.old??'–')+' → '+(e.value??'–'),who]); n++;
+    row(b,[clock(e.t),objLink(e.path),(e.old??'–')+' → '+(e.value??'–'),who]); n++;
   }
   if(!n)row(b,['','czekam na zmiany stanów…','','']);
 }
@@ -128,7 +173,7 @@ async function poll(){
     if(started&&d.started!==started){events=[];d=await api('live?since=0')}
     started=d.started; since=d.seq||0;
     events.push(...arr(d.events)); if(events.length>10000)events.splice(0,events.length-10000);
-    if(!paused&&arr(d.events).length)renderEvents();
+    if(!paused&&arr(d.events).length){renderEvents(); renderObject()}
     renderClus(arr(d.clus));
     const a=$('alerts'); a.replaceChildren();
     for(const x of arr(d.alerts).slice(-5).reverse())a.append(el('div',clock(x.t)+'  '+label(x.path)+': '+x.text,'card warn'));
@@ -143,11 +188,11 @@ async function loadObjects(){
 function renderObjects(){
   const list=Object.values(objects), f=$('ofilter').value.toLowerCase();
   const top=$('top'); top.replaceChildren();
-  for(const o of list.filter(o=>o.day).sort((a,b)=>b.day-a.day).slice(0,10))row(top,[label(o.path),o.day+' zmian']);
+  for(const o of list.filter(o=>o.day).sort((a,b)=>b.day-a.day).slice(0,10))row(top,[objLink(o.path),o.day+' zmian']);
   if(!top.rows.length)row(top,['jeszcze bez zmian']);
   const b=$('objs'); b.replaceChildren();
   for(const o of list.filter(o=>label(o.path).toLowerCase().includes(f)).sort((a,b)=>a.path.localeCompare(b.path)))
-    row(b,[label(o.path),String(o.value??'–'),o.day,when(o.last)]);
+    row(b,[objLink(o.path),String(o.value??'–'),o.day,when(o.last)]);
 }
 $('filter').oninput=renderEvents; $('ofilter').oninput=renderObjects;
 $('pause').onclick=e=>{paused=!paused; e.target.textContent=paused?'Wznów':'Pauza'; if(!paused)renderEvents()};
@@ -155,6 +200,57 @@ function save(name,text){const a=el('a'); a.href=URL.createObjectURL(new Blob(['
 const csvCell=v=>{let s=String(v??''); if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s; return '"'+s.replace(/"/g,'""')+'"'};
 $('csv').onclick=()=>save('zdarzenia.csv',[['czas','obiekt','nazwa','było','jest','źródło','kto'],
   ...events.map(e=>[when(e.t),e.path,objects[e.path]?.name,e.old,e.value,e.origin,e.actor])].map(r=>r.map(csvCell).join(';')).join('\r\n'));
+
+/* ---- pojedynczy obiekt ---- */
+let chosen=null;
+function objLink(p){const a=el('span',label(p),'link'); a.onclick=()=>{chosen=p; renderObject(); $('object').scrollIntoView({block:'start'})}; return a}
+const isOn=v=>v===true||Number(v)>0;
+function dur(s){s=Math.round(s); return s<60?s+' s':s<3600?Math.floor(s/60)+' min':(s/3600).toFixed(1)+' h'}
+function renderObject(){
+  const box=$('object'); box.hidden=!chosen; if(!chosen)return; box.replaceChildren();
+  const list=events.filter(e=>e.path===chosen), o=objects[chosen];
+  const close=el('button','Zamknij'); close.onclick=()=>{chosen=null; renderObject()};
+  box.append(el('h3',label(chosen)),close);
+  const t=el('table'), add=(k,v)=>row(t,[k,v]);
+  add('Stan',String(o?.value??'–')); add('Zmian w zapamiętanej historii',list.length);
+  if(list.length){
+    add('Od',when(list[0].t));
+    let total=0, from=null;
+    for(const e of list){if(isOn(e.value)){if(from===null)from=e.t}else if(from!==null){total+=e.t-from; from=null}}
+    if(from!==null)total+=Date.now()/1000-from;
+    add('Czas włączenia (stan > 0)',dur(total));
+    const who={}; for(const e of list){const k=e.origin+' / '+e.actor; who[k]=(who[k]||0)+1}
+    add('Kto przełączał',Object.entries(who).sort((a,b)=>b[1]-a[1]).map(([k,n])=>k+': '+n).join(', '));
+  }
+  box.append(t);
+  const h=el('table'); for(const e of list.slice(-50).reverse())row(h,[when(e.t),(e.old??'–')+' → '+(e.value??'–'),e.origin+' / '+e.actor]);
+  box.append(h);
+}
+
+/* ---- historia ---- */
+function bars(values,titles,color){
+  const s=mk('svg',{viewBox:'0 0 '+values.length*6+' 80',width:'100%',height:120,preserveAspectRatio:'none'}), max=Math.max(1,...values);
+  values.forEach((v,i)=>{const h=v?Math.max(2,v/max*78):0, r=mk('rect',{x:i*6,y:80-h,width:4,height:h,fill:color||'#27c2a5'});
+    const t=mk('title',{}); t.textContent=titles[i]; r.append(t); s.append(r)});
+  return s;
+}
+async function loadHistory(){
+  let d; try{d=await api('history')}catch(e){$('hinfo').textContent='Błąd: '+e.message; return}
+  const now=Math.floor(d.now/3600), hours=n=>Array.from({length:n},(_,i)=>now-n+1+i), at=h=>new Date(h*3600000).toLocaleString('pl');
+  for(const [id,n] of [['h24',24],['h7',168]]){
+    const hs=hours(n), v=hs.map(h=>(d.hourly||{})['h'+h]||0);
+    $(id).replaceChildren(bars(v,hs.map((h,i)=>at(h)+': '+v[i])),el('div','razem '+v.reduce((a,b)=>a+b,0)+', najwięcej w godzinie '+Math.max(0,...v),'m'));
+  }
+  const box=$('hlat'); box.replaceChildren();
+  for(const [clu,m] of Object.entries(d.latency||{})){
+    const hs=hours(168), ms=hs.map(h=>{const x=m['h'+h]; return x&&x.n?x.s/x.n:0}), fail=hs.map(h=>m['h'+h]?.f||0);
+    const c=el('div',null,'card');
+    c.append(el('h3',clu),el('div','Średni czas odpowiedzi, 7 dni','m'),bars(ms,hs.map((h,i)=>at(h)+': '+Math.round(ms[i])+' ms')),
+      el('div','Nieudane pytania: '+fail.reduce((a,b)=>a+b,0),'m'),bars(fail,hs.map((h,i)=>at(h)+': '+fail[i]),'#ff7b72'));
+    box.append(c);
+  }
+  $('hinfo').textContent=d.saved?'Historia jest zapisywana co minutę i przetrwa restart.':'Zapisywanie historii jest wyłączone: restart ją czyści.';
+}
 
 /* ---- zdrowie ---- */
 const SVG='http://www.w3.org/2000/svg';
@@ -429,6 +525,75 @@ local events, head, seq = {}, 1, 0      -- bufor kołowy
 local stats = {}                        -- ścieżka -> { n, last, burst... }
 local alerts = {}                       -- serie szybkich przełączeń
 local health = {}                       -- id CLU -> stan
+local hourly = {}                       -- "h<godzina>" -> liczba zdarzeń (7 dni)
+local latency = {}                      -- id CLU -> "h<godzina>" -> { s, n, f }
+local boots = {}                        -- id CLU -> czas startu (unix)
+local notified = {}                     -- ścieżka -> kiedy ostatnio powiadomiono o serii
+local ZAPISANE = 300                    -- tyle ostatnich zdarzeń przetrwa restart (limit magazynu)
+
+local pamiec
+if PAMIEC and type(persist) == "function" then
+    local ok, p = pcall(persist, "analiza_grenton", {})
+    if ok then pamiec = p else log:warn("[Analiza] historia nie będzie zapisywana: " .. tostring(p)) end
+end
+if pamiec then
+    if type(pamiec.hourly) == "table" then hourly = pamiec.hourly end
+    if type(pamiec.latency) == "table" then latency = pamiec.latency end
+    if type(pamiec.boots) == "table" then boots = pamiec.boots end
+    if type(pamiec.events) == "table" then
+        for _, e in ipairs(pamiec.events) do
+            if type(e) == "table" and type(e.path) == "string" then
+                seq = seq + 1
+                e.seq = seq
+                events[head] = e
+                head = head % HISTORIA + 1
+            end
+        end
+    end
+end
+
+local function prune(map)
+    local oldest = math.floor(os.time() / 3600) - 167
+    local old = {}
+    for k in pairs(map) do
+        if (tonumber(tostring(k):sub(2)) or 0) < oldest then old[#old + 1] = k end
+    end
+    for _, k in ipairs(old) do map[k] = nil end
+end
+
+local function save()
+    prune(hourly)
+    for _, m in pairs(latency) do prune(m) end
+    if not pamiec then return end
+    local last = {}
+    for i = 0, HISTORIA - 1 do
+        local e = events[(head - 1 + i) % HISTORIA + 1]
+        if e then last[#last + 1] = e end
+    end
+    while #last > ZAPISANE do table.remove(last, 1) end
+    local ok, err = pcall(function()
+        pamiec.events = last
+        pamiec.hourly = hourly
+        pamiec.latency = latency
+        pamiec.boots = boots
+    end)
+    if not ok then log:warn("[Analiza] zapis historii: " .. tostring(err)) end
+end
+setInterval(save, 60000)
+
+local function notify(title, body)
+    if not POWIADOMIENIA then return end
+    if not (Cloud and Cloud.notify) then return log:warn("[Analiza] brak Cloud.notify: sparuj vCLU z chmurą") end
+    local ok, _, err = pcall(Cloud.notify, { title = title, body = body, to = DO_KOGO })
+    if not ok or err then log:warn("[Analiza] powiadomienie nie wyszło: " .. tostring(err or _)) end
+end
+
+local function nameOf(path)
+    local obj = _registry[path]
+    local name = type(obj) == "table" and rawget(obj, "_name")
+    if type(name) == "string" and name ~= "" then return name .. " (" .. path .. ")" end
+    return path
+end
 
 local function scalar(v)
     local t = type(v)
@@ -447,6 +612,8 @@ local function onChange(e)
     if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
     local now = os.time()
     seq = seq + 1
+    local bucket = "h" .. math.floor(now / 3600)
+    hourly[bucket] = (hourly[bucket] or 0) + 1
     events[head] = { seq = seq, t = now, path = e.path, old = scalar(e.old), value = scalar(e.value),
         origin = tostring(e.origin or "?"), actor = tostring(e.actor or "?") }
     head = head % HISTORIA + 1
@@ -464,6 +631,10 @@ local function onChange(e)
     if s.burst == 10 and (kind == "DIN" or kind == "DOU" or kind == "ROL") then
         alerts[#alerts + 1] = { t = now, path = e.path, text = "10 zmian w 10 s (pętla albo drgający styk?)" }
         if #alerts > 50 then table.remove(alerts, 1) end
+        if now - (notified[e.path] or 0) > 3600 then
+            notified[e.path] = now
+            notify("Seria przełączeń", nameOf(e.path) .. ": 10 zmian w 10 s")
+        end
     end
 end
 
@@ -516,14 +687,28 @@ local function probe(id, done)
         local ms = math.floor(__go_time_ms() - t0)
         local up = tonumber(result)
         h.checked = os.time()
+        local hours = latency[id] or {}
+        latency[id] = hours
+        local bucket = "h" .. math.floor(os.time() / 3600)
+        local slot = hours[bucket] or { s = 0, n = 0, f = 0 }
+        hours[bucket] = slot
+        if err == nil and up then slot.s, slot.n = slot.s + ms, slot.n + 1 else slot.f = slot.f + 1 end
         if err == nil and up then
             local boot = os.time() - up
-            if h.boot and boot - h.boot > 120 then h.restarts = h.restarts + 1 h.lastRestart = boot end
+            local before = h.boot or tonumber(boots[id])
+            if h.remote and before and boot - before > 120 then
+                h.restarts = h.restarts + 1
+                h.lastRestart = boot
+                notify("Restart CLU", id .. " wystartowało o " .. os.date("%H:%M:%S", boot))
+            end
+            if h.streak >= 3 then notify("CLU wróciło", id .. " znowu odpowiada") end
+            boots[id] = boot
             h.boot, h.uptime, h.ms, h.error = boot, up, ms, nil
             h.ok, h.streak = h.ok + 1, 0
         else
             h.fail, h.streak = h.fail + 1, h.streak + 1
             h.error = tostring(err or ("odpowiedź: " .. tostring(result)))
+            if h.remote and h.streak == 3 then notify("CLU nie odpowiada", id .. ": 3 pytania bez odpowiedzi") end
         end
         h.lat[#h.lat + 1] = (err == nil and up) and ms or -1
         if #h.lat > 120 then table.remove(h.lat, 1) end
@@ -592,6 +777,10 @@ route("/analiza/api/live", function(req)
     return json({ seq = seq, events = list, clus = clus, alerts = alerts, now = os.time(), started = started })
 end)
 
+route("/analiza/api/history", function()
+    return json({ now = os.time(), hourly = hourly, latency = latency, saved = pamiec ~= nil })
+end)
+
 route("/analiza/api/objects", function() return json({ objects = objects() }) end)
 
 -- Pliki CLU z kopii pluginu OM (jeśli zainstalowany i ma kopię)
@@ -614,7 +803,13 @@ route("/analiza/api/om", function()
 end)
 
 if wystartowal then
-    log:info("[Analiza] " .. VERSION .. ": http://" .. tostring(__vclu_ip or "<adres vCLU>") .. ":" .. PORT .. "/analiza")
+    local own = Plugin.getPlugin("@vonxavier/analiza")
+if own then
+    local ok, err = pcall(function() own:setAddress(__vclu_ip) end)
+    if not ok then log:warn("[Analiza] kafelek w Dashboardach: " .. tostring(err)) end
+end
+
+log:info("[Analiza] " .. VERSION .. ": http://" .. tostring(__vclu_ip or "<adres vCLU>") .. ":" .. PORT .. "/analiza")
 else
     -- serwer już działa (inny moduł albo przed przeładowaniem): jego portu moduł nie zna
     log:warn("[Analiza] " .. VERSION .. ": strona /analiza działa na porcie już uruchomionego serwera HTTP (" .. tostring(powod)
@@ -635,6 +830,9 @@ plugin:moduleCode(function(cfg)
         "local PORT = " .. num(cfg.port, 8081, 1024, 65535),
         "local CO_ILE_MS = " .. num(cfg.interval, 30, 10, 3600) * 1000,
         "local HISTORIA = " .. num(cfg.history, 2000, 100, 10000),
+        "local PAMIEC = " .. tostring(cfg.persist ~= false),
+        "local POWIADOMIENIA = " .. tostring(cfg.notify ~= false),
+        "local DO_KOGO = \"" .. (cfg.notifyAdmins == true and "admins" or "all") .. "\"",
         "local PAGE = [=====[\n" .. PAGE .. "]=====]",
         ENGINE,
         "end)",
