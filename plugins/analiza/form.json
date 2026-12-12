@@ -169,24 +169,6 @@
         "pl": "Moduł zapisuje na serwerze jeden plik CSV na dobę. Pobierasz go w zakładce Paczki; nie da się go tam usunąć",
         "en": "One CSV file per day on the server, download only"
       }
-    },
-    "archiveMax": {
-      "type": "number",
-      "default": 500,
-      "min": 10,
-      "max": 100000,
-      "unit": "MB",
-      "showIf": {
-        "archive": true
-      },
-      "label": {
-        "pl": "Limit miejsca na paczki",
-        "en": "Disk limit for packages"
-      },
-      "description": {
-        "pl": "Po jego osiągnięciu zapis staje; nic nie jest kasowane",
-        "en": "Writing stops at the limit; nothing is deleted"
-      }
     }
   }
 }
