@@ -162,12 +162,12 @@
       "type": "boolean",
       "default": false,
       "label": {
-        "pl": "Codzienne paczki logów",
-        "en": "Daily log packages"
+        "pl": "Codzienne paczki logów (UWAGA: do 10 GB na dysku, bez usuwania)",
+        "en": "Daily log packages (WARNING: up to 10 GB of disk, no deleting)"
       },
       "description": {
-        "pl": "Moduł zapisuje na serwerze jeden plik CSV na dobę. Pobierasz go w zakładce Paczki; nie da się go tam usunąć",
-        "en": "One CSV file per day on the server, download only"
+        "pl": "Włączając zgadzasz się, że moduł zapisze na dysku serwera vCLU do 10 GB plików CSV. Strona pozwala je tylko pobrać, nie usunąć. Po 10 GB zapis nowych zdarzeń staje. Upewnij się, że masz tyle wolnego miejsca",
+        "en": "The module writes up to 10 GB of CSV files on the vCLU server disk. They can be downloaded, not deleted, from the page. At 10 GB writing stops. Make sure you have the space"
       }
     }
   }

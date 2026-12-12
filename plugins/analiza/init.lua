@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.7.2"
+local VERSION = "0.7.3"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -368,7 +368,7 @@ $('radd').onclick=()=>{
 };
 
 /* ---- paczki ---- */
-const size=n=>n<1048576?Math.ceil(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';
+const size=n=>n<1048576?Math.ceil(n/1024)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
 async function download(p,button){
   button.disabled=true;
   try{
@@ -388,7 +388,7 @@ async function loadPackages(){
   let d; try{d=await api('packages')}catch(e){$('pinfo').textContent='Błąd: '+e.message; return}
   const list=arr(d.list), b=$('plist'); b.replaceChildren();
   $('pinfo').textContent=!d.enabled?'Wyłączone. Włącz „Codzienne paczki logów” w Konfiguruj i zapisz moduł.'
-    :'Zajęte razem '+size(list.reduce((a,p)=>a+p.size,0))+(d.error?' · błąd zapisu: '+d.error:'');
+    :'Zajęte razem '+size(list.reduce((a,p)=>a+p.size,0))+' z '+size(d.limit)+(d.full?' · PEŁNE: nowe zdarzenia nie są zapisywane':'')+(d.error?' · błąd zapisu: '+d.error:'');
   for(const p of list){
     const a=el('button','Pobierz'); a.onclick=()=>download(p,a);
     row(b,[p.key+(p.open?' (dziś, niepełna)':''),size(p.size),a]);
@@ -944,8 +944,10 @@ if filtry then
 end
 
 -- Paczki logów: jeden plik CSV na dobę w katalogu danych vCLU. Moduł ich nigdy nie usuwa ani nie nadpisuje;
--- po 100 MB otwiera następną paczkę. Liczba paczek nie ma limitu. Zapis co 10 s, więc restart gubi najwyżej tyle.
+-- po 100 MB otwiera następną paczkę. Razem najwyżej 10 GB. Zapis co 10 s, więc restart gubi najwyżej tyle.
 local PART_MAX = 100 * 1024 * 1024      -- rozmiar paczki, po nim następna
+local RAZEM_MAX = 10 * 1024 * 1024 * 1024   -- wszystkie paczki; po tym zapis staje
+local pelne = false
 local CHUNK = 4 * 1024 * 1024           -- pobieranie w kawałkach, żeby nie czytać całej paczki do pamięci
 local DIR = package.path:match("^([^;]-)[/\\]%?%.lua;")
 local paczki, spis = nil, {}            -- spis: "RRRR-MM-DD" albo "RRRR-MM-DD-2" -> bajty
@@ -984,6 +986,24 @@ end
 
 local function zapiszPaczki()
     if not paczki or #czekaja == 0 then return end
+    local razem = 0
+    for _, n in pairs(spis) do razem = razem + n end
+    if razem >= RAZEM_MAX then
+        -- ktoś mógł usunąć pliki z serwera: te znikają ze spisu i zwalniają miejsce
+        local brak = {}
+        for klucz, n in pairs(spis) do
+            local f = io.open(plik(klucz), "rb")
+            if f then f:close() else brak[#brak + 1] = klucz razem = razem - n end
+        end
+        for _, klucz in ipairs(brak) do spis[klucz] = nil end
+        if #brak > 0 then paczki.spis = spis end
+        if razem >= RAZEM_MAX then
+            if not pelne then log:warn("[Analiza] paczki logów zajęły 10 GB: nowe zdarzenia nie są archiwizowane") end
+            pelne, czekaja = true, {}
+            return
+        end
+    end
+    pelne = false
     local day, chunk, ile = czekaja[1].day, {}, 0
     for _, w in ipairs(czekaja) do
         if w.day ~= day or ile >= 2000 then break end
@@ -1300,7 +1320,7 @@ route("/analiza/api/packages", function()
         list[#list + 1] = { key = klucz, size = n, open = klucz:sub(1, 10) == today }
     end
     table.sort(list, function(x, y) return x.key > y.key end)
-    return json({ enabled = paczki ~= nil, list = list, error = bladZapisu })
+    return json({ enabled = paczki ~= nil, full = pelne, limit = RAZEM_MAX, list = list, error = bladZapisu })
 end)
 
 route("/analiza/api/package", function(req)
