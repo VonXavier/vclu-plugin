@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.7.3"
+local VERSION = "0.8.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -388,7 +388,7 @@ async function loadPackages(){
   let d; try{d=await api('packages')}catch(e){$('pinfo').textContent='Błąd: '+e.message; return}
   const list=arr(d.list), b=$('plist'); b.replaceChildren();
   $('pinfo').textContent=!d.enabled?'Wyłączone. Włącz „Codzienne paczki logów” w Konfiguruj i zapisz moduł.'
-    :'Zajęte razem '+size(list.reduce((a,p)=>a+p.size,0))+' z '+size(d.limit)+(d.full?' · PEŁNE: nowe zdarzenia nie są zapisywane':'')+(d.error?' · błąd zapisu: '+d.error:'');
+    :'Zajęte razem '+size(list.reduce((a,p)=>a+p.size,0))+' z '+size(d.limit)+(d.days?' · trzymane dni: '+d.days:'')+(d.replace?' · po limicie usuwane najstarsze':' · po limicie zapis staje')+(d.full?' · PEŁNE: nowe zdarzenia nie są zapisywane':'')+(d.error?' · błąd zapisu: '+d.error:'');
   for(const p of list){
     const a=el('button','Pobierz'); a.onclick=()=>download(p,a);
     row(b,[p.key+(p.open?' (dziś, niepełna)':''),size(p.size),a]);
@@ -943,10 +943,9 @@ if filtry then
     if list then setRules(list) end
 end
 
--- Paczki logów: jeden plik CSV na dobę w katalogu danych vCLU. Moduł ich nigdy nie usuwa ani nie nadpisuje;
--- po 100 MB otwiera następną paczkę. Razem najwyżej 10 GB. Zapis co 10 s, więc restart gubi najwyżej tyle.
+-- Paczki logów: jeden plik CSV na dobę w katalogu danych vCLU, po 100 MB następna paczka. Ze strony nie da się
+-- ich usunąć; najstarsze kasuje tylko moduł według ustawień (dni, limit miejsca). Zapis co 10 s, więc restart gubi najwyżej tyle.
 local PART_MAX = 100 * 1024 * 1024      -- rozmiar paczki, po nim następna
-local RAZEM_MAX = 10 * 1024 * 1024 * 1024   -- wszystkie paczki; po tym zapis staje
 local pelne = false
 local CHUNK = 4 * 1024 * 1024           -- pobieranie w kawałkach, żeby nie czytać całej paczki do pamięci
 local DIR = package.path:match("^([^;]-)[/\\]%?%.lua;")
@@ -984,26 +983,79 @@ local function archive(e)
     if #czekaja > 20000 then table.remove(czekaja, 1) end
 end
 
-local function zapiszPaczki()
-    if not paczki or #czekaja == 0 then return end
+-- Klucze paczek od najstarszej
+local function kolejnosc()
+    local keys = {}
+    for klucz in pairs(spis) do keys[#keys + 1] = klucz end
+    table.sort(keys, function(x, y)
+        local dx, dy = x:sub(1, 10), y:sub(1, 10)
+        if dx ~= dy then return dx < dy end
+        return (tonumber(x:sub(12)) or 1) < (tonumber(y:sub(12)) or 1)
+    end)
+    return keys
+end
+
+-- Usuwa tylko pliki ze spisu modułu
+local function usun(klucz, powod)
+    local ok, err = os.remove(plik(klucz))
+    if not ok then
+        local f = io.open(plik(klucz), "rb")
+        if f then
+            f:close()
+            if bladZapisu ~= tostring(err) then log:warn("[Analiza] nie mogę usunąć paczki: " .. tostring(err)) end
+            bladZapisu = tostring(err)
+            return false
+        end
+    else
+        log:info("[Analiza] usunięta paczka " .. klucz .. " (" .. powod .. ")")
+    end
+    spis[klucz] = nil
+    return true
+end
+
+local function zajete()
     local razem = 0
     for _, n in pairs(spis) do razem = razem + n end
-    if razem >= RAZEM_MAX then
-        -- ktoś mógł usunąć pliki z serwera: te znikają ze spisu i zwalniają miejsce
-        local brak = {}
-        for klucz, n in pairs(spis) do
-            local f = io.open(plik(klucz), "rb")
-            if f then f:close() else brak[#brak + 1] = klucz razem = razem - n end
-        end
-        for _, klucz in ipairs(brak) do spis[klucz] = nil end
-        if #brak > 0 then paczki.spis = spis end
-        if razem >= RAZEM_MAX then
-            if not pelne then log:warn("[Analiza] paczki logów zajęły 10 GB: nowe zdarzenia nie są archiwizowane") end
-            pelne, czekaja = true, {}
-            return
+    return razem
+end
+
+-- Retencja: starsze niż DNI dni, potem limit miejsca
+local function porzadki()
+    local zmiana = false
+    if DNI > 0 then
+        local od = os.date("%Y-%m-%d", os.time() - (DNI - 1) * 86400)
+        for _, klucz in ipairs(kolejnosc()) do
+            if klucz:sub(1, 10) < od and usun(klucz, "starsza niż " .. DNI .. " dni") then zmiana = true end
         end
     end
-    pelne = false
+    local razem = zajete()
+    if razem >= RAZEM_MAX then
+        local keys = kolejnosc()
+        for i, klucz in ipairs(keys) do
+            local n = spis[klucz]
+            if ZASTAP then
+                -- najnowszej nie ruszamy, do niej właśnie piszemy
+                if razem >= RAZEM_MAX and i < #keys and usun(klucz, "limit miejsca") then
+                    razem, zmiana = razem - n, true
+                end
+            else
+                -- pliki skasowane ręcznie na serwerze zwalniają miejsce
+                local f = io.open(plik(klucz), "rb")
+                if f then f:close() else spis[klucz] = nil razem, zmiana = razem - n, true end
+            end
+        end
+    end
+    if zmiana then paczki.spis = spis end
+    local full = razem >= RAZEM_MAX
+    if full and not pelne then log:warn("[Analiza] paczki logów doszły do limitu: nowe zdarzenia nie są archiwizowane") end
+    pelne = full
+end
+
+local function zapiszPaczki()
+    if not paczki then return end
+    porzadki()
+    if pelne then czekaja = {} end
+    if #czekaja == 0 then return end
     local day, chunk, ile = czekaja[1].day, {}, 0
     for _, w in ipairs(czekaja) do
         if w.day ~= day or ile >= 2000 then break end
@@ -1320,7 +1372,7 @@ route("/analiza/api/packages", function()
         list[#list + 1] = { key = klucz, size = n, open = klucz:sub(1, 10) == today }
     end
     table.sort(list, function(x, y) return x.key > y.key end)
-    return json({ enabled = paczki ~= nil, full = pelne, limit = RAZEM_MAX, list = list, error = bladZapisu })
+    return json({ enabled = paczki ~= nil, full = pelne, limit = RAZEM_MAX, days = DNI, replace = ZASTAP, list = list, error = bladZapisu })
 end)
 
 route("/analiza/api/package", function(req)
@@ -1384,6 +1436,9 @@ plugin:moduleCode(function(cfg)
         "local POWIADOMIENIA = " .. tostring(cfg.notify ~= false),
         "local INFLUX = " .. tostring(cfg.influx == true),
         "local ARCHIWUM = " .. tostring(cfg.archive == true),
+        "local RAZEM_MAX = " .. num(cfg.archiveMaxGb, 10, 1, 1000) * 1024 * 1024 * 1024,
+        "local DNI = " .. num(cfg.archiveDays, 0, 0, 3650),
+        "local ZASTAP = " .. tostring(cfg.archiveFull ~= "stop"),
         "local DO_KOGO = \"" .. (cfg.notifyAdmins == true and "admins" or "all") .. "\"",
         "local PAGE = [=====[\n" .. PAGE .. "]=====]",
         ENGINE,
