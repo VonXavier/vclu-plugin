@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.11.0
+# Analiza Grenton (@vonxavier/analiza) 0.12.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -72,7 +72,9 @@ przyczyny i co sprawdzić. Alert można wyciszyć. Napięcia są sprawdzane tak�
 
 Do 20 obiektów (dodawanych w zakładce lub z karty obiektu) z dokładniejszą diagnostyką: odstępy między zmianami,
 szybkie zmiany, min/średnia/maks., czas w stanach, kto zmieniał, godziny, wykres, ostatnie 100 zmian i CSV (300).
-Filtry na to nie wpływają. Lista zostaje po restarcie, zebrane dane nie.
+Filtry na to nie wpływają. Przy włączonych paczkach logów (od 0.12.0) zmiany trafiają też do
+`analiza-log-RRRR-MM-DD-obs.csv` (te same limity i pobieranie), a zebrane statystyki do `analiza-obserwacja.json`,
+więc przetrwają restart. Bez paczek zostaje po restarcie tylko lista.
 
 ## Paczki logów (opcja)
 
