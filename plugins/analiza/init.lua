@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.12.0"
+local VERSION = "0.12.1"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -395,7 +395,7 @@ async function setWatch(path,on){
     $('winfo').textContent=''; loadWatch(); return true;
   }catch(e){$('winfo').textContent='Błąd: '+e.message; show('watch'); return false}
 }
-const dur=x=>x==null?'–':x<90?(+x).toFixed(1)+' s':x<5400?(x/60).toFixed(1)+' min':(x/3600).toFixed(1)+' h';
+const gapText=x=>x==null?'–':x<90?(+x).toFixed(1)+' s':x<5400?(x/60).toFixed(1)+' min':(x/3600).toFixed(1)+' h';
 function plot(log){
   const pts=log.map(e=>[e.t,Number(e.value===true?1:e.value===false?0:e.value)]).filter(p=>Number.isFinite(p[1]));
   if(pts.length<2)return null;
@@ -425,12 +425,12 @@ async function loadWatch(){
     const card=el('div',null,'card'), cur=objects[w.path];
     card.append(el('h3',label(w.path)));
     const lines=['Obserwacja od '+new Date(w.since*1000).toLocaleString('pl-PL')+' · zmian: '+w.n,
-      'Odstęp między zmianami: najkrótszy '+dur(w.minGap)+', średni '+dur(w.avgGap)+', najdłuższy '+dur(w.maxGap),
+      'Odstęp między zmianami: najkrótszy '+gapText(w.minGap)+', średni '+gapText(w.avgGap)+', najdłuższy '+gapText(w.maxGap),
       'Szybkie zmiany (co mniej niż 2 s): '+(w.quick||0)];
     if(cur&&cur.value!==undefined)lines.unshift('Teraz: '+cur.value);
     if(w.min!=null)lines.push('Wartość: min '+w.min+', średnia '+(+w.avg).toFixed(2)+', maks. '+w.max);
     const states=Object.entries(w.dur||{}), total=states.reduce((a,x)=>a+x[1],0);
-    if(states.length&&states.length<8&&total)lines.push('Czas w stanach: '+states.map(([k,v])=>k+' → '+dur(v)+' ('+Math.round(v/total*100)+'%)').join(', '));
+    if(states.length&&states.length<8&&total)lines.push('Czas w stanach: '+states.map(([k,v])=>k+' → '+gapText(v)+' ('+Math.round(v/total*100)+'%)').join(', '));
     const who=Object.entries(w.who||{}).sort((a,b)=>b[1]-a[1]).slice(0,5);
     if(who.length)lines.push('Kto zmieniał: '+who.map(([k,v])=>k+': '+v).join(', '));
     const hours=Object.entries(w.hours||{}).map(([k,v])=>[Number(k.slice(1)),v]).sort((a,b)=>a[0]-b[0]);
