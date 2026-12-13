@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.13.2
+# Analiza Grenton (@vonxavier/analiza) 0.14.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -115,3 +115,9 @@ Z włączonymi paczkami moduł zapisuje też pliki w katalogu danych vCLU.
 Plugin nie prosi o uprawnienia. Wygenerowany moduł działa jak każdy moduł vCLU, czyli poza piaskownicą pluginów:
 czyta rejestr i zdarzenia, pyta CLU o `get(0)` i wystawia stronę za hasłem po HTTP (bez szyfrowania, używaj w sieci
 domowej albo przez VPN). Historia (opcjonalnie) trafia do magazynu vCLU; bez tej opcji znika po restarcie.
+
+## Obserwacja CLU i wolne odpowiedzi (0.14.0)
+
+W „Pod obserwacją” można wpisać samo id CLU: zapisywany jest każdy pomiar czasu odpowiedzi (ostatnie 300),
+z wykresem, CSV i liczbą restartów. Alert „odpowiada wolno” korzysta z mediany 10 ostatnich odpowiedzi,
+więc jedna lub dwie długie go nie wywołują; przy 3 z 10 powyżej 1 s pojawia się „miewa długie odpowiedzi”.
