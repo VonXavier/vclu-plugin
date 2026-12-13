@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.13.0"
+local VERSION = "0.13.1"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -1313,6 +1313,8 @@ if filtry and type(filtry.watch) == "table" then
 end
 setInterval(zapiszStan, 60000)
 
+local zakresy = {}                      -- ścieżka -> godzina -> { min, maks. }
+
 local function zapamietajZakres(e)
     local h = math.floor(os.time() / 3600)
     for _, raw in ipairs({ e.old or false, e.value or false }) do
@@ -1381,7 +1383,6 @@ end
 
 StateBus:getShared():on("state_changed", onChange)
 
-local zakresy = {}                      -- ścieżka -> godzina -> { min, maks. }
 -- min i maks. z ostatnich 24 h (nil, gdy obiekt nie ma wartości liczbowych)
 local function zakresZ24h(path)
     local r = zakresy[path]
