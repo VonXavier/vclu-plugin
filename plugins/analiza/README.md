@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.10.0
+# Analiza Grenton (@vonxavier/analiza) 0.11.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -67,6 +67,12 @@ Zakładka **Alerty** sprawdza co minutę:
 
 Pod **Szczegóły** (od 0.10.0) są pomiary, ostatnie zmiany obiektu, ruch w 5 minut przed alertem, możliwe
 przyczyny i co sprawdzić. Alert można wyciszyć. Napięcia są sprawdzane także dla obiektów wykluczonych filtrami. Lista minionych czyści się po restarcie.
+
+## Pod obserwacją (0.11.0)
+
+Do 20 obiektów (dodawanych w zakładce lub z karty obiektu) z dokładniejszą diagnostyką: odstępy między zmianami,
+szybkie zmiany, min/średnia/maks., czas w stanach, kto zmieniał, godziny, wykres, ostatnie 100 zmian i CSV (300).
+Filtry na to nie wpływają. Lista zostaje po restarcie, zebrane dane nie.
 
 ## Paczki logów (opcja)
 
