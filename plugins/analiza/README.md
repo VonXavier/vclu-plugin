@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.13.1
+# Analiza Grenton (@vonxavier/analiza) 0.13.2
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -66,7 +66,7 @@ Zakładka **Alerty** sprawdza co minutę:
 | Drobne | pojedyncze nieudane pytania, odpowiedź ponad 300 ms, zasilanie poza 22,8–25,2 V, ponad 200 przełączeń w 24 h |
 
 Pod **Szczegóły** (od 0.10.0) są pomiary, ostatnie zmiany obiektu, ruch w 5 minut przed alertem, możliwe
-przyczyny i co sprawdzić. Alert można wyciszyć. Napięcia są sprawdzane także dla obiektów wykluczonych filtrami. Lista minionych czyści się po restarcie.
+przyczyny i co sprawdzić. Seria przełączeń to skoki tam i z powrotem; równy ruch rolety nie jest alarmem. Alert można wyciszyć. Napięcia są sprawdzane także dla obiektów wykluczonych filtrami. Lista minionych czyści się po restarcie.
 
 ## Pod obserwacją (0.11.0)
 
