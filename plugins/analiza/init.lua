@@ -440,7 +440,7 @@ async function loadWatch(){
     for(const e of arr(w.log).slice(-100).reverse())det.append(el('div',clock(e.t)+'  '+e.old+' → '+e.value+'  ('+e.who+')','m'));
     const csv=el('button','Zapisz CSV'), off=el('button','Przestań obserwować'), more=el('button','Karta obiektu');
     csv.onclick=()=>watchCsv(w); off.onclick=()=>setWatch(w.path,false);
-    const bar=el('div',null,'row'); bar.append(csv,off,more); more.onclick=()=>{chosen=w.path; renderObject()};
+    const bar=el('div',null,'row'); bar.append(csv,off,more); more.onclick=()=>{chosen=w.path; renderObject(); $('object').scrollIntoView({block:'start'})};
     card.append(det,bar); box.append(card);
   }
 }
