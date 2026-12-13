@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.10.0"
+local VERSION = "0.11.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -135,6 +135,7 @@ local PAGE = [=====[
  <b>Analiza Grenton</b>
  <button data-t="live" class="on">Na żywo</button>
  <button data-t="alerts2">Alerty</button>
+ <button data-t="watch">Pod obserwacją</button>
  <button data-t="health">Zdrowie</button>
  <button data-t="history">Historia</button>
  <button data-t="audit">Audyt</button>
@@ -158,6 +159,12 @@ local PAGE = [=====[
  <div class="card"><h3>Aktywne</h3><table><tbody id="aactive"></tbody></table></div>
  <div class="card"><h3>Wyciszone</h3><table><tbody id="amuted"></tbody></table></div>
  <div class="card"><h3>Minione (od startu)</h3><table><tbody id="apast"></tbody></table></div>
+</section>
+<section id="watch">
+ <div class="card"><h3>Dodaj do obserwacji</h3>
+  <input id="wpath" placeholder="pełne id obiektu" list="wnodes"><datalist id="wnodes"></datalist> <button id="wadd">Obserwuj</button>
+  <div id="winfo" class="m" role="status"></div></div>
+ <div id="wlist"></div>
 </section>
 <section id="filters">
  <div class="card"><h3>Nowa reguła</h3>
@@ -214,6 +221,7 @@ function show(id){
   if(id==='health'||id==='live')loadObjects();
   if(id==='history')loadHistory();
   if(id==='filters')loadRules();
+  if(id==='watch')loadWatch();
   if(id==='alerts2')loadAlerts();
   if(id==='packages')loadPackages();
   if(id==='audit')audit();
@@ -310,7 +318,9 @@ function renderObject(){
   mv.onclick=async()=>{const tab=pick.value.trim(); if(!tab){pick.focus(); return}
     await loadRules(); await saveRules([{pattern:id,mode:'move',tab},...rules.filter(r=>r.pattern!==id)]); chosen=null; renderObject(); show('live')};
   const movebox=el('div',null,'row'); movebox.append(pick,opts,mv);
-  box.append(el('h3',label(chosen)),close,' ',skip,' ',cond,movebox);
+  const eye=el('button','Obserwuj');
+  eye.onclick=async()=>{if(await setWatch(id,true)){chosen=null; renderObject(); show('watch')}};
+  box.append(el('h3',label(chosen)),close,' ',eye,' ',skip,' ',cond,movebox);
   const t=el('table'), add=(k,v)=>row(t,[k,v]);
   add('Stan',String(o?.value??'–')); add('Zmian w zapamiętanej historii',list.length);
   if(list.length){
@@ -375,6 +385,67 @@ $('radd').onclick=()=>{
   }
   saveRules([r,...rules.filter(y=>y.pattern!==r.pattern)]);
 };
+
+/* ---- pod obserwacją ---- */
+const wopen=new Set();
+async function setWatch(path,on){
+  try{
+    const r=await fetch('/analiza/api/watch-set',{method:'POST',headers:{'Content-Type':'application/json','X-Analiza':'1'},body:JSON.stringify({path,on})});
+    const d=await r.json().catch(()=>({})); if(!r.ok)throw new Error(d.error||'HTTP '+r.status);
+    $('winfo').textContent=''; loadWatch(); return true;
+  }catch(e){$('winfo').textContent='Błąd: '+e.message; show('watch'); return false}
+}
+const dur=x=>x==null?'–':x<90?(+x).toFixed(1)+' s':x<5400?(x/60).toFixed(1)+' min':(x/3600).toFixed(1)+' h';
+function plot(log){
+  const pts=log.map(e=>[e.t,Number(e.value===true?1:e.value===false?0:e.value)]).filter(p=>Number.isFinite(p[1]));
+  if(pts.length<2)return null;
+  const ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg'), line=document.createElementNS(ns,'polyline');
+  const t0=pts[0][0], t1=pts[pts.length-1][0], ys=pts.map(p=>p[1]), lo=Math.min(...ys), hi=Math.max(...ys);
+  const X=t=>(t-t0)/(t1-t0||1)*300, Y=v=>55-(v-lo)/(hi-lo||1)*50;
+  let out=[], prev=null;
+  for(const [t,v] of pts){ if(prev!==null)out.push(X(t)+','+Y(prev)); out.push(X(t)+','+Y(v)); prev=v }
+  line.setAttribute('points',out.join(' ')); line.setAttribute('fill','none'); line.setAttribute('stroke','currentColor');
+  svg.setAttribute('viewBox','0 0 300 60'); svg.setAttribute('width','100%'); svg.append(line);
+  return svg;
+}
+function watchCsv(w){
+  const q=v=>{let t=String(v??''); if(/^[=+\-@]/.test(t)&&isNaN(t))t="'"+t; return '"'+t.replace(/"/g,'""')+'"'};
+  const text='\ufeffczas;było;jest;kto\r\n'+arr(w.log).map(e=>[new Date(e.t*1000).toLocaleString('pl-PL'),e.old,e.value,e.who].map(q).join(';')).join('\r\n');
+  const a=el('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'})); a.download='obserwacja-'+w.path+'.csv'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+async function loadWatch(){
+  let d; try{d=await api('watch')}catch(e){$('winfo').textContent='Błąd: '+e.message; return}
+  $('wnodes').replaceChildren(...Object.keys(objects).sort().map(p=>{const o=el('option'); o.value=p; o.label=label(p); return o}));
+  const list=arr(d.list), box=$('wlist'); box.replaceChildren();
+  if(!list.length)box.append(el('div','Nic nie jest obserwowane. Dodaj obiekt powyżej albo przyciskiem na karcie obiektu.','card m'));
+  for(const w of list){
+    const card=el('div',null,'card'), cur=objects[w.path];
+    card.append(el('h3',label(w.path)));
+    const lines=['Obserwacja od '+new Date(w.since*1000).toLocaleString('pl-PL')+' · zmian: '+w.n,
+      'Odstęp między zmianami: najkrótszy '+dur(w.minGap)+', średni '+dur(w.avgGap)+', najdłuższy '+dur(w.maxGap),
+      'Szybkie zmiany (co mniej niż 2 s): '+(w.quick||0)];
+    if(cur&&cur.value!==undefined)lines.unshift('Teraz: '+cur.value);
+    if(w.min!=null)lines.push('Wartość: min '+w.min+', średnia '+(+w.avg).toFixed(2)+', maks. '+w.max);
+    const states=Object.entries(w.dur||{}), total=states.reduce((a,x)=>a+x[1],0);
+    if(states.length&&states.length<8&&total)lines.push('Czas w stanach: '+states.map(([k,v])=>k+' → '+dur(v)+' ('+Math.round(v/total*100)+'%)').join(', '));
+    const who=Object.entries(w.who||{}).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    if(who.length)lines.push('Kto zmieniał: '+who.map(([k,v])=>k+': '+v).join(', '));
+    const hours=Object.entries(w.hours||{}).map(([k,v])=>[Number(k.slice(1)),v]).sort((a,b)=>a[0]-b[0]);
+    if(hours.length)lines.push('Zmiany wg godzin: '+hours.map(([h,v])=>new Date(h*3600000).getHours()+':00 → '+v).join(', '));
+    for(const t of lines)card.append(el('div',t,'m'));
+    const graph=plot(arr(w.log)); if(graph)card.append(graph);
+    const det=el('details'); det.open=wopen.has(w.path); det.ontoggle=()=>det.open?wopen.add(w.path):wopen.delete(w.path);
+    det.append(el('summary','Ostatnie zmiany'));
+    for(const e of arr(w.log).slice(-100).reverse())det.append(el('div',clock(e.t)+'  '+e.old+' → '+e.value+'  ('+e.who+')','m'));
+    const csv=el('button','Zapisz CSV'), off=el('button','Przestań obserwować'), more=el('button','Karta obiektu');
+    csv.onclick=()=>watchCsv(w); off.onclick=()=>setWatch(w.path,false);
+    const bar=el('div',null,'row'); bar.append(csv,off,more); more.onclick=()=>{chosen=w.path; renderObject()};
+    card.append(det,bar); box.append(card);
+  }
+}
+$('wadd').onclick=()=>{const p=$('wpath').value.trim(); if(p)setWatch(p,true).then(ok=>{if(ok)$('wpath').value=''})};
+setInterval(()=>{if($('watch').classList.contains('on'))loadWatch()},5000);
 
 /* ---- alerty ---- */
 const LV={error:['Błąd','bad'],warn:['Uwaga','warn'],info:['Drobne','m']};
@@ -1150,8 +1221,61 @@ if ARCHIWUM then setInterval(zapiszPaczki, 10000) end
 local volt = {}                         -- napięcia zasilania modułów: ścieżka -> ostatnia wartość (mimo filtrów)
 local voltRange = {}                    -- ścieżka -> { najniższe, najwyższe } od startu
 
+-- Pod obserwacją: wybrane obiekty mają własny, dokładniejszy zapis (przed filtrami) ----------------
+local WATCH_MAX, WATCH_LOG = 20, 300
+local watch = {}                        -- ścieżka -> dane od początku obserwacji
+
+local function nowaObserwacja()
+    return { since = os.time(), n = 0, log = {}, who = {}, hours = {}, dur = {}, keys = 0, quick = 0 }
+end
+
+local function observe(e)
+    local w = watch[e.path]
+    if not w then return end
+    local ms, now = __go_time_ms(), os.time()
+    local value, old = scalar(e.value), scalar(e.old)
+    w.n = w.n + 1
+    if w.lastMs then
+        local gap = (ms - w.lastMs) / 1000
+        w.minGap = math.min(w.minGap or gap, gap)
+        w.maxGap = math.max(w.maxGap or gap, gap)
+        w.gaps = (w.gaps or 0) + gap
+        if gap < 2 then w.quick = w.quick + 1 end
+        local k = tostring(old)                 -- ile czasu obiekt był w poprzednim stanie
+        if not w.dur[k] and w.keys < 8 then w.dur[k], w.keys = 0, w.keys + 1 end
+        if w.dur[k] then w.dur[k] = w.dur[k] + gap end
+    end
+    w.lastMs = ms
+    local v = tonumber(value)
+    if v then
+        w.min, w.max = math.min(w.min or v, v), math.max(w.max or v, v)
+        w.sum, w.count = (w.sum or 0) + v, (w.count or 0) + 1
+    end
+    local who = tostring(e.origin or "?") .. " / " .. tostring(e.actor or "?")
+    w.who[who] = (w.who[who] or 0) + 1
+    local bucket = math.floor(now / 3600)
+    w.hours["h" .. bucket] = (w.hours["h" .. bucket] or 0) + 1
+    for k in pairs(w.hours) do
+        if bucket - tonumber(k:sub(2)) >= 24 then w.hours[k] = nil end
+    end
+    w.log[#w.log + 1] = { t = now, old = old, value = value, who = who }
+    if #w.log > WATCH_LOG then table.remove(w.log, 1) end
+end
+
+local function zapiszObserwowane()
+    if not filtry then return end
+    local list = {}
+    for path in pairs(watch) do list[#list + 1] = path end
+    pcall(function() filtry.watch = list end)
+end
+
+if filtry and type(filtry.watch) == "table" then
+    for _, path in ipairs(filtry.watch) do watch[path] = nowaObserwacja() end
+end
+
 local function onChange(e)
     if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
+    observe(e)
     local obj = _registry[e.path]
     local nazwa = type(obj) == "table" and rawget(obj, "_name")
     if type(nazwa) == "string" and nazwa:find("PowerSupplyVoltage", 1, true) then volt[e.path] = tonumber(e.value)
@@ -1665,6 +1789,40 @@ route("/analiza/api/mute", function(req)
     local keys = {}
     for key in pairs(wyciszone) do if #keys < 500 then keys[#keys + 1] = key end end
     if filtry then pcall(function() filtry.muted = keys end) end
+    return json({ ok = true })
+end, "POST")
+
+route("/analiza/api/watch", function()
+    local list = {}
+    for path, w in pairs(watch) do
+        list[#list + 1] = { path = path, since = w.since, n = w.n, min = w.min, max = w.max,
+            avg = w.count and w.sum / w.count or nil, minGap = w.minGap, maxGap = w.maxGap,
+            avgGap = w.gaps and w.gaps / (w.n - 1) or nil, quick = w.quick, who = w.who, hours = w.hours,
+            dur = w.dur, log = w.log }
+    end
+    table.sort(list, function(x, y) return x.path < y.path end)
+    return json({ list = list, max = WATCH_MAX, saved = filtry ~= nil, now = os.time() })
+end)
+
+route("/analiza/api/watch-set", function(req)
+    local function bad(text)
+        return { status = 400, body = JSON:encode({ error = text }), headers = headers("application/json") }
+    end
+    if not (req.headers and (req.headers["X-Analiza"] or req.headers["x-analiza"]) == "1") then return bad("brak nagłówka") end
+    local ok, d = pcall(function() return JSON:decode(req.body) end)
+    if not ok or type(d) ~= "table" or type(d.path) ~= "string" or #d.path > 200 then return bad("błędne żądanie") end
+    if d.on == true then
+        if not watch[d.path] then
+            if type(_registry[d.path]) ~= "table" then return bad("nie ma takiego obiektu (podaj pełne id)") end
+            local n = 0
+            for _ in pairs(watch) do n = n + 1 end
+            if n >= WATCH_MAX then return bad("najwyżej " .. WATCH_MAX .. " obiektów") end
+            watch[d.path] = nowaObserwacja()
+        end
+    else
+        watch[d.path] = nil
+    end
+    zapiszObserwowane()
     return json({ ok = true })
 end, "POST")
 
