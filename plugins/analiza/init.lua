@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.13.1"
+local VERSION = "0.13.2"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -457,8 +457,8 @@ const HELP={
   'clu-bledy':['Zgubione pakiety, chwilowy brak sieci lub restart CLU','Sprawdź zasilanie i połączenie CLU ze switchem, czy w tym czasie były restarty'],
   'clu-cisza':['CLU wyłączone, zawieszone albo odcięte od sieci; możliwa też zmiana adresu IP lub klucza projektu','Sprawdź diody CLU, ping, a potem połączenie z Object Managera'],
   'clu-restart':['Zanik zasilania, wysłanie konfiguracji z Object Managera albo zawieszenie skryptu','Porównaj godziny restartów z własnymi zmianami; bez nich sprawdź zasilacz'],
-  seria:['Drgający styk, czujnik na granicy progu, skrypt wywołujący sam siebie. Przy rolecie może to być zwykłe raportowanie pozycji w ruchu',
-    'Zobacz w ostatnich zmianach, czy wartość rośnie lub maleje (ruch), czy skacze tam i z powrotem (usterka)'],
+  seria:['Drgający styk, czujnik na granicy progu, skrypt wywołujący sam siebie',
+    'Zobacz w ostatnich zmianach, między jakimi wartościami skacze i kto je wywołuje'],
   czeste:['Czujnik obecności w używanym pomieszczeniu przełącza się często i to bywa normalne','Jeśli zmiany są też w nocy lub gdy nikogo nie ma, sprawdź czułość i czas podtrzymania, potem wycisz albo filtruj'],
   volt:['Słaby lub przeciążony zasilacz 24 V, spadek napięcia na długim przewodzie, luźny zacisk','Zmierz napięcie przy module i przy zasilaczu, sprawdź zaciski'],
   influx:['Zły adres, token lub bucket, albo serwer InfluxDB nie działa','Sprawdź ustawienia i log InfluxDB'],
@@ -1368,10 +1368,23 @@ local function onChange(e)
     s.hours[h] = (s.hours[h] or 0) + 1
     s.hours[h - 24] = nil
     -- seria: 10 zmian w 10 s na wyjściu/wejściu to zwykle pętla albo drgający styk
-    if now - s.from > 10 then s.from, s.burst = now, 0 end
+    if now - s.from > 10 then s.from, s.burst, s.flips, s.zgloszona = now, 0, 0, false end
     s.burst = s.burst + 1
+    -- zmiany w jedną stronę to ruch (pozycja rolety, ściemnianie), alarmują tylko skoki tam i z powrotem
+    local function liczba(v) if v == true then return 1 elseif v == false then return 0 end return tonumber(v) end
+    local teraz, przed = liczba(e.value), liczba(e.old)
+    if teraz and przed then
+        local dir = teraz > przed and 1 or teraz < przed and -1 or nil
+        if dir then
+            if s.dir and dir ~= s.dir then s.flips = (s.flips or 0) + 1 end
+            s.dir = dir
+        end
+    else
+        s.flips = (s.flips or 0) + 1
+    end
     local kind = e.path:match("%.(%u+)%d+$")
-    if s.burst == 10 and (kind == "DIN" or kind == "DOU" or kind == "ROL") then
+    if not s.zgloszona and s.burst >= 10 and (s.flips or 0) >= 5 and (kind == "DIN" or kind == "DOU" or kind == "ROL") then
+        s.zgloszona = true
         alerts[#alerts + 1] = { t = now, path = e.path, text = "10 zmian w 10 s (pętla albo drgający styk?)" }
         if #alerts > 50 then table.remove(alerts, 1) end
         if now - (notified[e.path] or 0) > 3600 then
@@ -1654,7 +1667,7 @@ local function wykryj()
     local h = math.floor(teraz / 3600)
     for path, st in pairs(stats) do
         local kind = path:match("%.(%u+)%d+$")
-        if kind == "DOU" or kind == "DIN" or kind == "ROL" then
+        if kind == "DOU" or kind == "DIN" then
             local n = 0
             for k, ile in pairs(st.hours) do if h - k < 24 then n = n + ile end end
             if n > 200 then add("czeste:" .. path, "info", "Bardzo częste przełączanie", n .. " zmian w 24 h", path) end
