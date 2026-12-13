@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.9.0"
+local VERSION = "0.10.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -125,6 +125,7 @@ local PAGE = [=====[
  h3{margin:0 0 8px;font-size:15px} table{width:100%;border-collapse:collapse} td,th{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
  th{color:var(--mut);font-weight:500} .m{color:var(--mut);font-size:12px} .warn{color:var(--warn)} .bad{color:var(--bad)} .ok{color:var(--ac)}
  .link{cursor:pointer;color:var(--ac)} pre{background:var(--bg);padding:10px;border-radius:7px;overflow:auto;max-height:320px;font-size:12px}
+ #alerts2 td:first-child,#alerts2 button{white-space:nowrap} details{margin-top:6px} summary{cursor:pointer}
  .types,.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} th{white-space:nowrap} #events td:first-child{white-space:nowrap}
  #graph{overflow:auto} svg text{fill:var(--tx);font:12px "Segoe UI",sans-serif}
 </style>
@@ -377,6 +378,29 @@ $('radd').onclick=()=>{
 
 /* ---- alerty ---- */
 const LV={error:['Błąd','bad'],warn:['Uwaga','warn'],info:['Drobne','m']};
+const HELP={
+  'clu-wolne':['CLU było zajęte (skrypty, dużo zdarzeń), sieć jest przeciążona lub słaba, albo vCLU dopiero wystartował',
+    'Porównaj z medianą. Jeśli wraca: sprawdź kabel i switch, ping do CLU, skrypty uruchamiane w godzinie alertu'],
+  'clu-bledy':['Zgubione pakiety, chwilowy brak sieci lub restart CLU','Sprawdź zasilanie i połączenie CLU ze switchem, czy w tym czasie były restarty'],
+  'clu-cisza':['CLU wyłączone, zawieszone albo odcięte od sieci; możliwa też zmiana adresu IP lub klucza projektu','Sprawdź diody CLU, ping, a potem połączenie z Object Managera'],
+  'clu-restart':['Zanik zasilania, wysłanie konfiguracji z Object Managera albo zawieszenie skryptu','Porównaj godziny restartów z własnymi zmianami; bez nich sprawdź zasilacz'],
+  seria:['Drgający styk, czujnik na granicy progu, skrypt wywołujący sam siebie. Przy rolecie może to być zwykłe raportowanie pozycji w ruchu',
+    'Zobacz w ostatnich zmianach, czy wartość rośnie lub maleje (ruch), czy skacze tam i z powrotem (usterka)'],
+  czeste:['Czujnik obecności w używanym pomieszczeniu przełącza się często i to bywa normalne','Jeśli zmiany są też w nocy lub gdy nikogo nie ma, sprawdź czułość i czas podtrzymania, potem wycisz albo filtruj'],
+  volt:['Słaby lub przeciążony zasilacz 24 V, spadek napięcia na długim przewodzie, luźny zacisk','Zmierz napięcie przy module i przy zasilaczu, sprawdź zaciski'],
+  influx:['Zły adres, token lub bucket, albo serwer InfluxDB nie działa','Sprawdź ustawienia i log InfluxDB'],
+  'paczki-blad':['Brak miejsca lub uprawnień do zapisu','Sprawdź df -h na serwerze vCLU'],
+  'paczki-pelne':['Paczki zajęły ustawiony limit','Zwiększ limit albo wybierz usuwanie najstarszych']
+};
+const opened=new Set();
+function explain(a){
+  const help=HELP[a.key.split(':')[0]], d=el('details'); d.open=opened.has(a.key);
+  d.ontoggle=()=>d.open?opened.add(a.key):opened.delete(a.key);
+  d.append(el('summary','Szczegóły'));
+  for(const line of arr(a.details))d.append(el('div',line,'m'));
+  if(help)d.append(el('div','Możliwe przyczyny: '+help[0]),el('div','Co sprawdzić: '+help[1]));
+  return d;
+}
 async function mute(key,on){
   await fetch('/analiza/api/mute',{method:'POST',headers:{'Content-Type':'application/json','X-Analiza':'1'},body:JSON.stringify({key,mute:on})});
   loadAlerts();
@@ -389,6 +413,7 @@ async function loadAlerts(){
       const lv=LV[a.level]||LV.info, box=el('div');
       box.append(el('div',a.title),el('div',a.text,'m'));
       if(a.path)box.append(objLink(a.path));
+      box.append(explain(a));
       row(b,[el('span',lv[0],lv[1]),box,extra(a)]);
     }
     if(!list.length)row(b,[empty]);
@@ -1123,12 +1148,18 @@ end
 if ARCHIWUM then setInterval(zapiszPaczki, 10000) end
 
 local volt = {}                         -- napięcia zasilania modułów: ścieżka -> ostatnia wartość (mimo filtrów)
+local voltRange = {}                    -- ścieżka -> { najniższe, najwyższe } od startu
 
 local function onChange(e)
     if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
     local obj = _registry[e.path]
     local nazwa = type(obj) == "table" and rawget(obj, "_name")
-    if type(nazwa) == "string" and nazwa:find("PowerSupplyVoltage", 1, true) then volt[e.path] = tonumber(e.value) end
+    if type(nazwa) == "string" and nazwa:find("PowerSupplyVoltage", 1, true) then volt[e.path] = tonumber(e.value)
+        local v, r = volt[e.path], voltRange[e.path]
+        if v then
+            if not r then voltRange[e.path] = { v, v } else r[1], r[2] = math.min(r[1], v), math.max(r[2], v) end
+        end
+    end
     if skipChange(e) then skipped = skipped + 1 return end
     local now = os.time()
     seq = seq + 1
@@ -1226,6 +1257,9 @@ local function probe(id, done)
             if h.remote and before and boot - before > 120 then
                 h.restarts = h.restarts + 1
                 h.lastRestart = boot
+                h.restartTimes = h.restartTimes or {}
+                table.insert(h.restartTimes, os.date("%d.%m %H:%M:%S", boot))
+                if #h.restartTimes > 10 then table.remove(h.restartTimes, 1) end
                 notify("Restart CLU", id .. " wystartowało o " .. os.date("%H:%M:%S", boot))
             end
             if h.streak >= 3 then notify("CLU wróciło", id .. " znowu odpowiada") end
@@ -1274,6 +1308,106 @@ local LEVEL = { error = 1, warn = 2, info = 3 }
 
 if filtry and type(filtry.muted) == "table" then
     for _, key in ipairs(filtry.muted) do wyciszone[key] = true end
+end
+
+-- Szczegóły alertu ----------------------------------------------------------------------------
+local function nazwaObiektu(path)
+    local obj = _registry[path]
+    local name = type(obj) == "table" and rawget(obj, "_name")
+    return type(name) == "string" and name ~= "" and name or path
+end
+
+-- zebrane zdarzenia od najnowszego (z widoku głównego i zakładek)
+local function zdarzenia()
+    local all = {}
+    for i = 0, HISTORIA - 1 do
+        local e = events[(head - 1 + i) % HISTORIA + 1]
+        if e then all[#all + 1] = e end
+    end
+    for _, list in pairs(moved) do
+        for _, e in ipairs(list) do all[#all + 1] = e end
+    end
+    table.sort(all, function(x, y) return x.seq > y.seq end)
+    return all
+end
+
+-- co się działo w 5 minutach przed pojawieniem się alertu
+local function tlo(all)
+    local od, ile, per = os.time() - 300, 0, {}
+    for _, e in ipairs(all) do
+        if e.t >= od then
+            ile = ile + 1
+            per[e.path] = (per[e.path] or 0) + 1
+        end
+    end
+    local top = {}
+    for path, n in pairs(per) do top[#top + 1] = { path = path, n = n } end
+    table.sort(top, function(x, y) return x.n > y.n end)
+    local out = { "Zdarzeń w 5 minut przed alertem: " .. ile }
+    for i = 1, math.min(3, #top) do out[#out + 1] = "· " .. nazwaObiektu(top[i].path) .. ": " .. top[i].n end
+    return out
+end
+
+local function faktyClu(h)
+    local ostatnie, dobre, wszystkie = {}, {}, {}
+    for i, ms in ipairs(h.lat) do
+        if i > #h.lat - 10 then
+            ostatnie[#ostatnie + 1] = ms < 0 and "błąd" or tostring(ms)
+            if ms >= 0 then dobre[#dobre + 1] = ms end
+        end
+        if ms >= 0 then wszystkie[#wszystkie + 1] = ms end
+    end
+    local out = { "Ostatnie odpowiedzi (ms, od najstarszej): " .. table.concat(ostatnie, ", ") }
+    if #dobre > 0 then
+        table.sort(dobre)
+        out[#out + 1] = "Z tych: najszybsza " .. dobre[1] .. " ms, najwolniejsza " .. dobre[#dobre] .. " ms"
+    end
+    if #wszystkie > 0 then
+        table.sort(wszystkie)
+        out[#out + 1] = "Typowo (mediana z " .. #wszystkie .. " pytań): " .. wszystkie[math.ceil(#wszystkie / 2)] .. " ms"
+    end
+    if h.uptime then out[#out + 1] = "CLU pracuje od " .. string.format("%.1f", h.uptime / 3600) .. " h" end
+    if h.restartTimes then out[#out + 1] = "Restarty o: " .. table.concat(h.restartTimes, ", ") end
+    if h.error then out[#out + 1] = "Ostatni błąd: " .. tostring(h.error) end
+    return out
+end
+
+local function faktyObiektu(path, all)
+    local out, ile = {}, 0
+    local st = stats[path]
+    if st then
+        local h, n = math.floor(os.time() / 3600), 0
+        for k, v in pairs(st.hours) do if h - k < 24 then n = n + v end end
+        out[#out + 1] = "Zmian w 24 h: " .. n
+    end
+    out[#out + 1] = "Ostatnie zmiany:"
+    for _, e in ipairs(all) do
+        if e.path == path then
+            ile = ile + 1
+            out[#out + 1] = "· " .. os.date("%H:%M:%S", e.t) .. "  " .. tostring(e.old) .. " → " .. tostring(e.value)
+                .. "  (" .. e.origin .. " / " .. e.actor .. ")"
+            if ile >= 8 then break end
+        end
+    end
+    if ile == 0 then out[#out] = "Brak zmian tego obiektu w buforze zdarzeń" end
+    return out
+end
+
+local function szczegoly(a, all)
+    local out = {}
+    local kind, rest = a.key:match("^([^:]+):?(.*)$")
+    if kind:sub(1, 4) == "clu-" and health[rest] then
+        out = faktyClu(health[rest])
+    elseif kind == "seria" or kind == "czeste" then
+        out = faktyObiektu(rest, all)
+    elseif kind == "volt" and voltRange[rest] then
+        out = { "Od startu: najniższe " .. voltRange[rest][1] .. " V, najwyższe " .. voltRange[rest][2] .. " V" }
+    end
+    if a.since - started < 600 then
+        out[#out + 1] = "Alert pojawił się w pierwszych 10 minutach po starcie analizy: może być przejściowy"
+    end
+    for _, line in ipairs(a.tlo or {}) do out[#out + 1] = line end
+    return out
 end
 
 local function wykryj()
@@ -1334,7 +1468,19 @@ local function wykryj()
     if bladZapisu then add("paczki-blad", "warn", "Błąd zapisu paczek logów", bladZapisu) end
     if pelne then add("paczki-pelne", "warn", "Paczki logów doszły do limitu", "nowe zdarzenia nie są archiwizowane") end
 
-    for key, a in pairs(found) do a.since = problemy[key] and problemy[key].since or teraz end
+    local all = zdarzenia()
+    local teraz_tlo
+    for key, a in pairs(found) do
+        local prev = problemy[key]
+        a.since = prev and prev.since or teraz
+        if prev then
+            a.tlo = prev.tlo
+        else
+            teraz_tlo = teraz_tlo or tlo(all)
+            a.tlo = teraz_tlo
+        end
+        a.details = szczegoly(a, all)
+    end
     for key, a in pairs(problemy) do
         if not found[key] then
             a.till = teraz
