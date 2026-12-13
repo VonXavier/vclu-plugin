@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.13.2"
+local VERSION = "0.14.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -162,7 +162,7 @@ local PAGE = [=====[
 </section>
 <section id="watch">
  <div class="card"><h3>Dodaj do obserwacji</h3>
-  <input id="wpath" placeholder="pełne id obiektu" list="wnodes"><datalist id="wnodes"></datalist> <button id="wadd">Obserwuj</button>
+  <input id="wpath" placeholder="id obiektu lub CLU" list="wnodes"><datalist id="wnodes"></datalist> <button id="wadd">Obserwuj</button>
   <div id="winfo" class="m" role="status"></div></div>
  <div id="wlist"></div>
 </section>
@@ -271,6 +271,7 @@ async function poll(){
     /* limit osobno dla każdej zakładki, żeby częste zmiany nie wypychały pozostałych */
     if(events.length>12000){const n={}; events=events.reverse().filter(e=>(n[e.tab||'']=(n[e.tab||'']||0)+1)<=(e.tab?200:10000)).reverse()}
     if(!paused&&arr(d.events).length){renderEvents(); if(!$('object').contains(document.activeElement))renderObject()}
+    cluIds=arr(d.clus).map(c=>c.id);
     renderClus(arr(d.clus));
     const a=$('alerts'); a.replaceChildren();
     for(const x of arr(d.alerts).slice(-5).reverse())a.append(el('div',clock(x.t)+'  '+label(x.path)+': '+x.text,'card warn'));
@@ -388,6 +389,7 @@ $('radd').onclick=()=>{
 
 /* ---- pod obserwacją ---- */
 const wopen=new Set();
+let cluIds=[];
 async function setWatch(path,on){
   try{
     const r=await fetch('/analiza/api/watch-set',{method:'POST',headers:{'Content-Type':'application/json','X-Analiza':'1'},body:JSON.stringify({path,on})});
@@ -416,7 +418,7 @@ function watchCsv(w){
 }
 async function loadWatch(){
   let d; try{d=await api('watch')}catch(e){$('winfo').textContent='Błąd: '+e.message; return}
-  $('wnodes').replaceChildren(...Object.keys(objects).sort().map(p=>{const o=el('option'); o.value=p; o.label=label(p); return o}));
+  $('wnodes').replaceChildren(...[...new Set([...cluIds,...Object.keys(objects)])].sort().map(p=>{const o=el('option'); o.value=p; o.label=label(p); return o}));
   const list=arr(d.list), box=$('wlist'); box.replaceChildren();
   box.append(el('div',d.files?'Zmiany trafiają do osobnych paczek (zakładka Paczki, „obserwacja”), a zebrane dane przetrwają restart.'
     :'Dane są tylko w pamięci i znikną po restarcie. Włącz „Codzienne paczki logów” w Konfiguruj, żeby zapisywać je do plików.','card m'));
@@ -429,20 +431,31 @@ async function loadWatch(){
       'Szybkie zmiany (co mniej niż 2 s): '+(w.quick||0)];
     if(cur&&cur.value!==undefined)lines.unshift('Teraz: '+cur.value);
     if(w.min!=null)lines.push('Wartość: min '+w.min+', średnia '+(+w.avg).toFixed(2)+', maks. '+w.max);
+    if(w.clu){
+      const all=arr(w.log), ok=all.map(e=>Number(e.value)).filter(Number.isFinite).sort((a,b)=>a-b);
+      lines.length=0;
+      lines.push('Obserwacja CLU od '+new Date(w.since*1000).toLocaleString('pl-PL')+' · pomiarów: '+w.n);
+      if(all.length)lines.push('Ostatnia odpowiedź: '+all[all.length-1].value+' ms');
+      if(ok.length)lines.push('Ostatnie '+all.length+' pomiarów: typowo '+ok[Math.ceil(ok.length/2)-1]+' ms, najszybsza '+ok[0]+' ms, najwolniejsza '+ok[ok.length-1]+' ms',
+        'Powyżej 500 ms: '+ok.filter(v=>v>500).length+' · bez odpowiedzi: '+(all.length-ok.length));
+      lines.push('Restarty od startu analizy: '+(w.restarts||0));
+      for(const t of lines)card.append(el('div',t,'m'));
+      lines.length=0; w.dur={}; w.who={}; w.hours={}; w.min=null;
+    }
     const states=Object.entries(w.dur||{}), total=states.reduce((a,x)=>a+x[1],0);
     if(states.length&&states.length<8&&total)lines.push('Czas w stanach: '+states.map(([k,v])=>k+' → '+gapText(v)+' ('+Math.round(v/total*100)+'%)').join(', '));
     const who=Object.entries(w.who||{}).sort((a,b)=>b[1]-a[1]).slice(0,5);
     if(who.length)lines.push('Kto zmieniał: '+who.map(([k,v])=>k+': '+v).join(', '));
     const hours=Object.entries(w.hours||{}).map(([k,v])=>[Number(k.slice(1)),v]).sort((a,b)=>a[0]-b[0]);
     if(hours.length)lines.push('Zmiany wg godzin: '+hours.map(([h,v])=>new Date(h*3600000).getHours()+':00 → '+v).join(', '));
-    for(const t of lines)card.append(el('div',t,'m'));
+    if(!w.clu)for(const t of lines)card.append(el('div',t,'m'));
     const graph=plot(arr(w.log)); if(graph)card.append(graph);
     const det=el('details'); det.open=wopen.has(w.path); det.ontoggle=()=>det.open?wopen.add(w.path):wopen.delete(w.path);
     det.append(el('summary','Ostatnie zmiany'));
     for(const e of arr(w.log).slice(-100).reverse())det.append(el('div',clock(e.t)+'  '+e.old+' → '+e.value+'  ('+e.who+')','m'));
     const csv=el('button','Zapisz CSV'), off=el('button','Przestań obserwować'), more=el('button','Karta obiektu');
     csv.onclick=()=>watchCsv(w); off.onclick=()=>setWatch(w.path,false);
-    const bar=el('div',null,'row'); bar.append(csv,off,more); more.onclick=()=>{chosen=w.path; renderObject(); $('object').scrollIntoView({block:'start'})};
+    const bar=el('div',null,'row'); bar.append(csv,off); if(!w.clu)bar.append(more); more.onclick=()=>{chosen=w.path; renderObject(); $('object').scrollIntoView({block:'start'})};
     card.append(det,bar); box.append(card);
   }
 }
@@ -1486,6 +1499,11 @@ local function probe(id, done)
             punkt("analiza_clu", { clu = id },
                 { ms = good and ms or 0, failed = good and 0 or 1, uptime = good and up or 0 })
         end
+        if watch[id] then
+            local prev = h.lat[#h.lat]
+            observe({ path = id, old = prev and (prev < 0 and "błąd" or prev) or "-",
+                value = (err == nil and up) and ms or "błąd", origin = "analiza", actor = "pomiar" })
+        end
         h.lat[#h.lat + 1] = (err == nil and up) and ms or -1
         if #h.lat > 120 then table.remove(h.lat, 1) end
         done()
@@ -1630,17 +1648,26 @@ local function wykryj()
         if h.streak >= 3 then
             add("clu-cisza:" .. id, "error", id .. " nie odpowiada", tostring(h.error or "brak odpowiedzi"))
         end
-        local ile, zle, suma, n = #h.lat, 0, 0, 0
+        local ile, zle, czasy, dlugie = #h.lat, 0, {}, 0
         for i, ms in ipairs(h.lat) do
             if ms < 0 then zle = zle + 1
-            elseif i > ile - 10 then suma, n = suma + ms, n + 1 end
+            elseif i > ile - 10 then
+                czasy[#czasy + 1] = ms
+                if ms > 1000 then dlugie = dlugie + 1 end
+            end
         end
         if zle > 0 and h.streak < 3 then
             add("clu-bledy:" .. id, zle >= 5 and "warn" or "info", id .. ": nieudane pytania", zle .. " z ostatnich " .. ile)
         end
-        local avg = n > 0 and math.floor(suma / n) or 0
-        if avg > 300 then
-            add("clu-wolne:" .. id, avg > 1000 and "warn" or "info", id .. " odpowiada wolno", "średnio " .. avg .. " ms")
+        -- mediana, żeby pojedyncze długie odpowiedzi nie wyglądały jak wolne CLU
+        table.sort(czasy)
+        local med = #czasy >= 5 and czasy[math.ceil(#czasy / 2)] or 0
+        if med > 300 then
+            add("clu-wolne:" .. id, med > 1000 and "warn" or "info", id .. " odpowiada wolno",
+                "typowo " .. med .. " ms (mediana z " .. #czasy .. " ostatnich)")
+        elseif dlugie >= 3 then
+            add("clu-wolne:" .. id, "info", id .. " miewa długie odpowiedzi",
+                dlugie .. " z " .. #czasy .. " ostatnich powyżej 1 s")
         end
         if h.restarts > 0 then
             add("clu-restart:" .. id, "warn", id .. " restartował się", h.restarts .. " raz(y) od startu analizy")
@@ -1884,7 +1911,8 @@ route("/analiza/api/watch", function()
         list[#list + 1] = { path = path, since = w.since, n = w.n, min = w.min, max = w.max,
             avg = w.count and w.sum / w.count or nil, minGap = w.minGap, maxGap = w.maxGap,
             avgGap = w.gaps and w.gaps / (w.n - 1) or nil, quick = w.quick, who = w.who, hours = w.hours,
-            dur = w.dur, log = w.log }
+            dur = w.dur, log = w.log, clu = health[path] ~= nil or nil,
+            restarts = health[path] and health[path].restarts or nil }
     end
     table.sort(list, function(x, y) return x.path < y.path end)
     return json({ list = list, max = WATCH_MAX, saved = filtry ~= nil, files = paczki ~= nil, now = os.time() })
@@ -1899,7 +1927,10 @@ route("/analiza/api/watch-set", function(req)
     if not ok or type(d) ~= "table" or type(d.path) ~= "string" or #d.path > 200 then return bad("błędne żądanie") end
     if d.on == true then
         if not watch[d.path] then
-            if type(_registry[d.path]) ~= "table" then return bad("nie ma takiego obiektu (podaj pełne id)") end
+            findClus()
+            if type(_registry[d.path]) ~= "table" and not health[d.path] then
+                return bad("nie ma takiego obiektu ani CLU (podaj pełne id)")
+            end
             local n = 0
             for _ in pairs(watch) do n = n + 1 end
             if n >= WATCH_MAX then return bad("najwyżej " .. WATCH_MAX .. " obiektów") end
