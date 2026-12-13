@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.11.0"
+local VERSION = "0.12.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -418,6 +418,8 @@ async function loadWatch(){
   let d; try{d=await api('watch')}catch(e){$('winfo').textContent='Błąd: '+e.message; return}
   $('wnodes').replaceChildren(...Object.keys(objects).sort().map(p=>{const o=el('option'); o.value=p; o.label=label(p); return o}));
   const list=arr(d.list), box=$('wlist'); box.replaceChildren();
+  box.append(el('div',d.files?'Zmiany trafiają do osobnych paczek (zakładka Paczki, „obserwacja”), a zebrane dane przetrwają restart.'
+    :'Dane są tylko w pamięci i znikną po restarcie. Włącz „Codzienne paczki logów” w Konfiguruj, żeby zapisywać je do plików.','card m'));
   if(!list.length)box.append(el('div','Nic nie jest obserwowane. Dodaj obiekt powyżej albo przyciskiem na karcie obiektu.','card m'));
   for(const w of list){
     const card=el('div',null,'card'), cur=objects[w.path];
@@ -520,7 +522,7 @@ async function loadPackages(){
     :'Zajęte razem '+size(list.reduce((a,p)=>a+p.size,0))+' z '+size(d.limit)+(d.days?' · trzymane dni: '+d.days:'')+(d.replace?' · po limicie usuwane najstarsze':' · po limicie zapis staje')+(d.full?' · PEŁNE: nowe zdarzenia nie są zapisywane':'')+(d.error?' · błąd zapisu: '+d.error:'');
   for(const p of list){
     const a=el('button','Pobierz'); a.onclick=()=>download(p,a);
-    row(b,[p.key+(p.open?' (dziś, niepełna)':''),size(p.size),a]);
+    row(b,[p.key.replace('-obs',' obserwacja')+(p.open?' (dziś, niepełna)':''),size(p.size),a]);
   }
   if(d.enabled&&!list.length)row(b,['jeszcze nic nie zapisano']);
 }
@@ -1100,7 +1102,7 @@ local function komorka(v)
     return '"' .. t:gsub('"', '""') .. '"'
 end
 
-local function archive(e)
+local function archive(e, seria)        -- seria: nil (wszystko) albo "obs"
     if not paczki then return end
     local obj = _registry[e.path]
     local name = type(obj) == "table" and rawget(obj, "_name")
@@ -1108,7 +1110,7 @@ local function archive(e)
         e.old, e.value, e.origin, e.actor, e.tab }
     local out = {}
     for i = 1, 8 do out[i] = komorka(row[i]) end
-    czekaja[#czekaja + 1] = { day = os.date("%Y-%m-%d", e.t), line = table.concat(out, ";") .. "\r\n" }
+    czekaja[#czekaja + 1] = { day = os.date("%Y-%m-%d", e.t) .. (seria and "-" .. seria or ""), line = table.concat(out, ";") .. "\r\n" }
     if #czekaja > 20000 then table.remove(czekaja, 1) end
 end
 
@@ -1119,7 +1121,7 @@ local function kolejnosc()
     table.sort(keys, function(x, y)
         local dx, dy = x:sub(1, 10), y:sub(1, 10)
         if dx ~= dy then return dx < dy end
-        return (tonumber(x:sub(12)) or 1) < (tonumber(y:sub(12)) or 1)
+        return (tonumber(x:sub(11):match("(%d+)$")) or 1) < (tonumber(y:sub(11):match("(%d+)$")) or 1)
     end)
     return keys
 end
@@ -1224,6 +1226,7 @@ local voltRange = {}                    -- ścieżka -> { najniższe, najwyższe
 -- Pod obserwacją: wybrane obiekty mają własny, dokładniejszy zapis (przed filtrami) ----------------
 local WATCH_MAX, WATCH_LOG = 20, 300
 local watch = {}                        -- ścieżka -> dane od początku obserwacji
+local watchDirty = false
 
 local function nowaObserwacja()
     return { since = os.time(), n = 0, log = {}, who = {}, hours = {}, dur = {}, keys = 0, quick = 0 }
@@ -1260,9 +1263,44 @@ local function observe(e)
     end
     w.log[#w.log + 1] = { t = now, old = old, value = value, who = who }
     if #w.log > WATCH_LOG then table.remove(w.log, 1) end
+    watchDirty = true
+    archive({ t = now, path = e.path, old = old, value = value,
+        origin = tostring(e.origin or "?"), actor = tostring(e.actor or "?") }, "obs")
+end
+
+-- Zebrane dane w osobnym pliku, żeby przetrwały restart (tylko przy włączonych paczkach logów)
+local function zapiszStan()
+    if not paczki or not watchDirty then return end
+    local ok, err = pcall(function()
+        local tmp = DIR .. "/analiza-obserwacja.tmp"
+        local f = assert(io.open(tmp, "wb"))
+        assert(f:write(JSON:encode(watch)))
+        f:close()
+        assert(os.rename(tmp, DIR .. "/analiza-obserwacja.json"))
+    end)
+    if ok then watchDirty = false else log:warn("[Analiza] zapis obserwacji: " .. tostring(err)) end
+end
+
+local function wczytajStan()
+    if not paczki then return end
+    local f = io.open(DIR .. "/analiza-obserwacja.json", "rb")
+    if not f then return end
+    local text = f:read("*a")
+    f:close()
+    local ok, data = pcall(function() return JSON:decode(text) end)
+    if not ok or type(data) ~= "table" then return log:warn("[Analiza] nie można odczytać danych obserwacji") end
+    for path in pairs(watch) do
+        local w = data[path]
+        if type(w) == "table" and type(w.log) == "table" and type(w.who) == "table"
+            and type(w.hours) == "table" and type(w.dur) == "table" then
+            w.lastMs = nil                  -- przerwy na restart nie liczymy jako odstępu
+            watch[path] = w
+        end
+    end
 end
 
 local function zapiszObserwowane()
+    watchDirty = true
     if not filtry then return end
     local list = {}
     for path in pairs(watch) do list[#list + 1] = path end
@@ -1271,7 +1309,9 @@ end
 
 if filtry and type(filtry.watch) == "table" then
     for _, path in ipairs(filtry.watch) do watch[path] = nowaObserwacja() end
+    wczytajStan()
 end
+setInterval(zapiszStan, 60000)
 
 local function onChange(e)
     if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
@@ -1801,7 +1841,7 @@ route("/analiza/api/watch", function()
             dur = w.dur, log = w.log }
     end
     table.sort(list, function(x, y) return x.path < y.path end)
-    return json({ list = list, max = WATCH_MAX, saved = filtry ~= nil, now = os.time() })
+    return json({ list = list, max = WATCH_MAX, saved = filtry ~= nil, files = paczki ~= nil, now = os.time() })
 end)
 
 route("/analiza/api/watch-set", function(req)
