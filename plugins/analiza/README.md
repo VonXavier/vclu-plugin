@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.12.1
+# Analiza Grenton (@vonxavier/analiza) 0.13.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -75,6 +75,11 @@ szybkie zmiany, min/średnia/maks., czas w stanach, kto zmieniał, godziny, wykr
 Filtry na to nie wpływają. Przy włączonych paczkach logów (od 0.12.0) zmiany trafiają też do
 `analiza-log-RRRR-MM-DD-obs.csv` (te same limity i pobieranie), a zebrane statystyki do `analiza-obserwacja.json`,
 więc przetrwają restart. Bez paczek zostaje po restarcie tylko lista.
+
+## Najaktywniejsze
+
+Od 0.13.0 przy każdej pozycji jest zakres wartości z ostatnich 24 h (min i maks.), liczony od startu modułu,
+łącznie ze zmianami pominiętymi przez filtry z zakresem.
 
 ## Paczki logów (opcja)
 

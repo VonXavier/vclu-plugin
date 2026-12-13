@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.12.1"
+local VERSION = "0.13.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -287,7 +287,7 @@ function renderObjects(){
   renderTypes();
   const list=Object.values(objects).filter(o=>ofType(o.path)), f=$('ofilter').value.toLowerCase();
   const top=$('top'); top.replaceChildren();
-  for(const o of list.filter(o=>o.day&&!o.tab).sort((a,b)=>b.day-a.day).slice(0,10))row(top,[objLink(o.path),o.day+' zmian']);
+  for(const o of list.filter(o=>o.day&&!o.tab).sort((a,b)=>b.day-a.day).slice(0,10))row(top,[objLink(o.path),o.day+' zmian',o.min==null?'':'min '+o.min+' · maks. '+o.max]);
   if(!top.rows.length)row(top,['jeszcze bez zmian']);
   const b=$('objs'); b.replaceChildren();
   for(const o of list.filter(o=>label(o.path).toLowerCase().includes(f)).sort((a,b)=>a.path.localeCompare(b.path)))
@@ -1313,9 +1313,28 @@ if filtry and type(filtry.watch) == "table" then
 end
 setInterval(zapiszStan, 60000)
 
+local function zapamietajZakres(e)
+    local h = math.floor(os.time() / 3600)
+    for _, raw in ipairs({ e.old or false, e.value or false }) do
+        local v = tonumber(raw)
+        if v and v - v == 0 then
+            local r = zakresy[e.path]
+            if not r then r = {} zakresy[e.path] = r end
+            local b = r[h]
+            if not b then
+                r[h] = { v, v }
+                r[h - 24] = nil
+            else
+                b[1], b[2] = math.min(b[1], v), math.max(b[2], v)
+            end
+        end
+    end
+end
+
 local function onChange(e)
     if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
     observe(e)
+    zapamietajZakres(e)
     local obj = _registry[e.path]
     local nazwa = type(obj) == "table" and rawget(obj, "_name")
     if type(nazwa) == "string" and nazwa:find("PowerSupplyVoltage", 1, true) then volt[e.path] = tonumber(e.value)
@@ -1362,6 +1381,18 @@ end
 
 StateBus:getShared():on("state_changed", onChange)
 
+local zakresy = {}                      -- ścieżka -> godzina -> { min, maks. }
+-- min i maks. z ostatnich 24 h (nil, gdy obiekt nie ma wartości liczbowych)
+local function zakresZ24h(path)
+    local r = zakresy[path]
+    if not r then return nil, nil end
+    local h, lo, hi = math.floor(os.time() / 3600), nil, nil
+    for k, v in pairs(r) do
+        if h - k < 24 then lo, hi = math.min(lo or v[1], v[1]), math.max(hi or v[2], v[2]) end
+    end
+    return lo, hi
+end
+
 local function objects()
     local out = {}
     for path, obj in pairs(_registry) do
@@ -1376,7 +1407,8 @@ local function objects()
                 for k, n in pairs(s.hours) do if h - k < 24 then recent = recent + n end end
             end
             local name = rawget(obj, "_name")
-            out[#out + 1] = { path = path, name = type(name) == "string" and name or "", value = value,
+            local lo, hi = zakresZ24h(path)
+            out[#out + 1] = { path = path, name = type(name) == "string" and name or "", value = value, min = lo, max = hi,
                 n = s and s.n or 0, day = recent, last = s and s.last or nil, tab = tabOf(path) }
         end
     end
