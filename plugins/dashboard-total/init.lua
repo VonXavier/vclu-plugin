@@ -5,7 +5,7 @@
 
 local plugin = Plugin:new("dashboard-total", {
   name = "Dashboard Total",
-  version = "0.1.0"
+  version = "0.4.0"
 })
 
 local TEMPLATE = [==[
@@ -269,6 +269,9 @@ local function addWidget(s, w)
     if size == "wide" then opts.span = 2 elseif size == "large" then opts.size, opts.span = "large", 2 end
   end
   local icon = st.icons[w.path]
+  -- kolor obiektu, a w jego braku kolor sekcji (od 0.4.0)
+  local col = (not w.nocolor) and ((st.colors or {})[w.path] or (st.colors or {})["g:" .. groupName(w)]) or nil
+  if col then opts = opts or {}; opts.color = col end
 
   if w.kind == "toggle" then
     -- wrażliwy przełącznik (brama, zamek) działa dopiero po przytrzymaniu, nie po stuknięciu
@@ -328,6 +331,10 @@ local function addSections(b, idx)
       local s = b:section(g, st.sicons[g] or "grid")
       for _, w in ipairs(visible) do
         local ok, err = pcall(addWidget, s, w)
+        if not ok and ((st.colors or {})[w.path] or (st.colors or {})["g:" .. groupName(w)]) then
+          w.nocolor = true -- ten rodzaj kafla nie przyjmuje koloru
+          ok, err = pcall(addWidget, s, w)
+        end
         if not ok then Logger:getShared():warn("dashboard-total: " .. w.path .. ": " .. tostring(err)) end
       end
     end
@@ -370,6 +377,8 @@ st.scenes = st.scenes or {}
 st.plans = st.plans or {}
 st.energy = st.energy or {}
 st.mets = st.mets or {}
+st.colors = st.colors or {}
+st.chips = st.chips or {}
 
 local function log(msg) Logger:getShared():warn("dashboard-total: " .. tostring(msg)) end
 
@@ -578,6 +587,45 @@ local function addChips(b)
     if #names == 0 then return "Nikogo w domu" end
     return table.concat(names, ", ")
   end)
+end
+
+-- Własne czipy (od 0.4.0): odczyt jednego typu w obszarze albo w całym domu, kolor według progów
+local CHIP_UNITS = { temperature = "°C", humidity = "%" }
+local function chipValue(c)
+  local vals = {}
+  for _, e in ipairs(exposedList()) do
+    if e.type == c.type and (not c.area or e.area == c.area) then
+      local v = valueOf(e)
+      if type(v) == "number" then vals[#vals + 1] = v end
+    end
+  end
+  if #vals == 0 then return nil end
+  local r = vals[1]
+  if c.agg == "max" then for _, v in ipairs(vals) do if v > r then r = v end end
+  elseif c.agg == "min" then for _, v in ipairs(vals) do if v < r then r = v end end
+  else
+    r = 0
+    for _, v in ipairs(vals) do r = r + v end
+    r = r / #vals
+  end
+  return r
+end
+local function addCustomChips(b)
+  if #st.chips == 0 then return end
+  local hd = b:header()
+  for i, c in ipairs(st.chips) do
+    hd:chip("dt_c" .. i, c.icon or "thermometer-half", function()
+      local v = chipValue(c)
+      if v == nil then return nil end
+      local color
+      if c.lo and v < c.lo then color = "info"
+      elseif c.hi and v > c.hi then color = "danger"
+      elseif c.lo or c.hi then color = "success" end
+      local unit = CHIP_UNITS[c.type] or ""
+      return { text = (c.name and c.name ~= "" and (c.name .. " ") or "") .. string.format("%.1f", v) .. (unit ~= "" and (" " .. unit) or ""),
+        color = color }
+    end)
+  end
 end
 
 -- ----- Dodatki na stronie głównej -----
@@ -883,10 +931,162 @@ local function editorEnergy(b, list)
   end
 end
 
+local COLORS = {
+  { value = "-", label = "- (domyślny)" }, { value = "accent", label = "Akcent" },
+  { value = "success", label = "Zielony" }, { value = "warning", label = "Żółty" },
+  { value = "danger", label = "Czerwony" }, { value = "info", label = "Niebieski" },
+  { value = "primary", label = "Główny" },
+}
+local function editorColors(b)
+  local s = b:section("Kolory", "palette")
+  local function key(kind)
+    local it = current()
+    if not it then return nil end
+    return kind == "obj" and it.path or ("g:" .. groupName(it))
+  end
+  local function pick(kind)
+    return function(v)
+      local k = key(kind)
+      if not k then return false, "Najpierw wybierz obiekt" end
+      st.colors[k] = (v ~= "-") and v or nil
+      st:save()
+    end
+  end
+  local function get(kind)
+    return function()
+      local k = key(kind)
+      if not k then return nil end
+      return st.colors[k] or "-"
+    end
+  end
+  s:select("col_obj", "Kolor wybranego obiektu", "droplet", COLORS, get("obj"), pick("obj"))
+  s:select("col_grp", "Kolor całej sekcji wybranego obiektu", "palette", COLORS, get("grp"), pick("grp"))
+  s:status("col_note", "Kolor", "info-circle", function() return "Działa na kaflach, które go obsługują" end, "")
+end
+
+local function editorChips(b, list, areas)
+  local s = b:section("Własne czipy", "tags")
+  local types, seen = {}, {}
+  for _, e in ipairs(list) do
+    if numeric(e) and not seen[e.type] then
+      seen[e.type] = true
+      types[#types + 1] = { value = e.type, label = tostring(e.type) }
+    end
+  end
+  if #types == 0 then
+    s:status("chip_none", "Czipy", "info-circle", function() return "Brak liczbowych odczytów" end, "")
+    return
+  end
+  local areaOpts = { { value = "*", label = "Cały dom" } }
+  for _, a in ipairs(areas) do areaOpts[#areaOpts + 1] = { value = a, label = a } end
+  s:select("chip_type", "Rodzaj odczytu", "thermometer-half", types,
+    function() return ed.chipType end, function(v) ed.chipType = v end)
+  s:select("chip_area", "Obszar", "door-open", areaOpts,
+    function() return ed.chipArea or "*" end, function(v) ed.chipArea = v end)
+  s:select("chip_agg", "Wartość", "calculator", {
+      { value = "avg", label = "Średnia" }, { value = "max", label = "Najwyższa" }, { value = "min", label = "Najniższa" } },
+    function() return ed.chipAgg or "avg" end, function(v) ed.chipAgg = v end)
+  local function num(k)
+    return function(text)
+      text = trim(text)
+      if text == "" or text == "-" then ed[k] = nil; return end
+      local v = tonumber((text:gsub(",", ".")))
+      if not v then return false, "Podaj liczbę albo - aby usunąć próg" end
+      ed[k] = v
+    end
+  end
+  s:input("chip_lo", "Próg niski (poniżej: niebieski), - usuwa", "arrow-down", num("chipLo"), { maxLength = 8 })
+  s:input("chip_hi", "Próg wysoki (powyżej: czerwony), - usuwa", "arrow-up", num("chipHi"), { maxLength = 8 })
+  s:input("chip_add", "Dodaj czip (nazwa, np. Salon)", "plus-circle", function(text)
+    if not ed.chipType then return false, "Najpierw wybierz rodzaj odczytu" end
+    if #st.chips >= 8 then return false, "Maksymalnie 8 własnych czipów" end
+    st.chips[#st.chips + 1] = { name = trim(text), type = ed.chipType, agg = ed.chipAgg or "avg",
+      area = (ed.chipArea and ed.chipArea ~= "*") and ed.chipArea or nil, lo = ed.chipLo, hi = ed.chipHi }
+    st:save()
+  end, { maxLength = 20 })
+  if #st.chips > 0 then
+    local cur = {}
+    for i, c in ipairs(st.chips) do
+      cur[#cur + 1] = { value = tostring(i), label = (c.name ~= "" and c.name or c.type) .. " (" .. (c.area or "dom") .. ", " .. c.type .. ")" }
+    end
+    s:select("chip_del", "Usuń czip", "trash", cur, function() return nil end, function(v)
+      table.remove(st.chips, tonumber(v) or 0)
+      st:save()
+    end)
+  end
+end
+
+-- Przenoszenie wielu obiektów: lista z zaznaczaniem
+ed.sel = {}
+local function selCount()
+  local n = 0
+  for _ in pairs(ed.sel) do n = n + 1 end
+  return n
+end
+local function editorMove(b)
+  local _, order = layout()
+  local sections, filter = {}, { { value = "*", label = "Wszystkie sekcje" } }
+  for _, g in ipairs(order) do
+    sections[#sections + 1] = { value = g, label = g }
+    filter[#filter + 1] = { value = g, label = g }
+  end
+  local pageOpts = { { value = "0", label = "Główna" } }
+  for i = 1, MAXP do
+    if st.pages[i] then pageOpts[#pageOpts + 1] = { value = tostring(i), label = st.pages[i].name } end
+  end
+  local s = b:section("Przenoszenie wielu obiektów", "check2-square")
+  s:select("mv_filter", "Pokaż w liście", "funnel", filter,
+    function() return ed.mvFilter or "*" end, function(v) ed.mvFilter = v end)
+  s:list("mv_list", "Zaznacz obiekty", function()
+    local g2, o2 = layout()
+    local out = {}
+    for _, g in ipairs(o2) do
+      if not ed.mvFilter or ed.mvFilter == "*" or ed.mvFilter == g then
+        for _, it in ipairs(g2[g]) do
+          out[#out + 1] = { id = it.path, label = label(it), note = g .. (st.hidden[it.path] and " (ukryty)" or ""),
+            done = ed.sel[it.path] == true }
+        end
+      end
+    end
+    return out
+  end, { onToggle = function(id, done) ed.sel[id] = done or nil end, maxItems = 1000, icon = "check2-square" })
+  s:status("mv_count", "Zaznaczono", "check2-square", function() return selCount() end, "")
+  local function each(fn)
+    if selCount() == 0 then return false, "Najpierw zaznacz obiekty na liście" end
+    for path in pairs(ed.sel) do fn(path) end
+    ed.sel = {}
+    st:save()
+  end
+  local function toSection(name)
+    return each(function(path)
+      st.groups[path] = name
+      st.alias[name] = nil
+      st.order[path] = nil
+    end)
+  end
+  s:select("mv_section", "Przenieś zaznaczone do sekcji", "folder-symlink", sections,
+    function() return nil end, function(v) return toSection(v) end)
+  s:input("mv_new", "Przenieś zaznaczone do nowej sekcji", "folder-plus", function(text)
+    text = trim(text)
+    if text == "" then return false, "Wpisz nazwę sekcji" end
+    return toSection(text)
+  end, { maxLength = 40 })
+  s:select("mv_page", "Przenieś zaznaczone na stronę", "box-arrow-right", pageOpts,
+    function() return nil end, function(v)
+      return each(function(path)
+        local n = tonumber(v)
+        st.page[path] = (n and n > 0 and st.pages[n]) and n or nil
+      end)
+    end)
+  s:button("mv_hide", "Ukryj zaznaczone", "eye-slash", function() return each(function(path) st.hidden[path] = true end) end)
+  s:button("mv_show", "Pokaż zaznaczone", "eye", function() return each(function(path) st.hidden[path] = nil end) end)
+  s:button("mv_clear", "Wyczyść zaznaczenie", "x-circle", function() ed.sel = {} end)
+end
+
 local function editorExtras(b)
   local list = exposedList()
   local areas = areasOf(list)
-  for _, fn in ipairs({ editorScenes, editorEnergy }) do
+  for _, fn in ipairs({ editorScenes, editorEnergy, editorColors, editorChips, editorMove }) do
     local ok, err = pcall(fn, b, list, areas)
     if not ok then log("edytor: " .. tostring(err)) end
   end
@@ -915,6 +1115,10 @@ Dashboard.dynamic("dashtotal", function(b)
   if not st.look.noChips then
     local ok, err = pcall(addChips, b)
     if not ok then log("czipy: " .. tostring(err)) end
+  end
+  do
+    local ok, err = pcall(addCustomChips, b)
+    if not ok then log("własne czipy: " .. tostring(err)) end
   end
 
   if st.look.photo then
@@ -1211,7 +1415,7 @@ Dashboard.dynamic("dashtotal_cfg", function(b)
     setGroup(nil)
   end, { confirm = "Przywrócić ustawienia automatyczne tego obiektu?" })
   r:button("reset_all", "Przywróć wszystko", "trash", function()
-    for _, key in ipairs({ "names", "groups", "alias", "hidden", "order", "sorder", "size", "icons", "sicons", "look", "pages", "page", "scenes", "plans", "energy", "mets" }) do st[key] = {} end
+    for _, key in ipairs({ "names", "groups", "alias", "hidden", "order", "sorder", "size", "icons", "sicons", "look", "pages", "page", "scenes", "plans", "energy", "mets", "colors", "chips" }) do st[key] = {} end
   end, { confirm = "Usunąć WSZYSTKIE poprawki?" })
 end)
 ]==]

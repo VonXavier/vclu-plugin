@@ -1,4 +1,4 @@
-# Dashboard Total (@vonxavier/dashboard-total) 0.3.0
+# Dashboard Total (@vonxavier/dashboard-total) 0.4.0
 
 Jeden natywny dashboard vCLU (bez własnej strony HTML): działa w aplikacji vclu i w panelu vCLU (`/d/dashtotal`),
 a wszystko da się zmieniać palcem w zakładce **Układ**. Łączy silnik pluginu Auto & Edit Dashboard
@@ -39,6 +39,15 @@ gdy vCLU zna jej kąt (potrzebna wersja vCLU z suwakiem lameli na kaflu).
 Jeśli istnieje globalna funkcja `DomDodatki(b)`, strona główna wywołuje ją pod sekcją pogody.
 Można w niej dodać własne sekcje (`b:section(...)`). Błąd w funkcji trafia do logu i nie psuje dashboardu.
 
+## Kolory (od 0.4.0)
+W Układ → **Kolory** wybierz obiekt i ustaw kolor jego kafla albo całej sekcji (kolor obiektu ma pierwszeństwo). Kolor działa na kaflach, które go obsługują; pozostałe zostają bez zmian.
+
+## Własne czipy (od 0.4.0)
+W Układ → **Własne czipy** dodaj czip z odczytem (temperatura, wilgotność lub inny liczbowy): wybierz rodzaj, obszar albo cały dom, wartość (średnia, najwyższa, najniższa) i progi. Poniżej progu niskiego czip jest niebieski, powyżej wysokiego czerwony, pomiędzy zielony. Do 8 czipów.
+
+## Przenoszenie wielu obiektów (od 0.4.0)
+W Układ → **Przenoszenie wielu obiektów** zaznaczasz obiekty na liście (można zawęzić ją do jednej sekcji), a potem przenosisz je naraz do sekcji, do nowej sekcji albo na stronę, albo ukrywasz lub pokazujesz.
+
 ## Sceny i plany (zakładka Układ)
 - **Sceny**: ustaw światła jak chcesz, wybierz zakres (cały dom albo jeden obszar), wpisz nazwę. Scena zapamiętuje stan świateł, ściemniaczy i włączników.
 - **Plany**: wybierz scenę (albo „Zgaś wszystkie światła”), dni, wpisz godzinę `GG:MM`. Plan działa na czasie lokalnym vCLU i uruchamia się raz na minutę.
@@ -63,6 +72,7 @@ W **Wykresy** dodaj odczyt (do 40); vCLU zbiera go co minutę i rysuje wykres 2 
 - Ukrycie obiektu to porządek na ekranie, nie zabezpieczenie.
 
 ## Zmiany
+- 0.4.0: kolory kafli i sekcji, własne czipy z kolorem według progów, przenoszenie wielu obiektów z listy z zaznaczaniem.
 - 0.3.0: miejsce na własne sekcje: `DomDodatki(b)`. Niesprawdzona na żywym vCLU.
 - 0.2.0: suwak lameli na kaflu rolety, stan ruchu i ustawianie pozycji. Niesprawdzona na żywym vCLU.
 - 0.1.0: pierwsza wersja.
