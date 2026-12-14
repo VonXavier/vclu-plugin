@@ -926,6 +926,10 @@ Dashboard.dynamic("dashtotal", function(b)
     local s = b:section("Pogoda", "cloud-sun", { columns = 1 })
     s:forecast("forecast", "Pogoda", weather, { days = 4, hours = 12 })
   end
+  if type(DomDodatki) == "function" then
+    local ok, err = pcall(DomDodatki, b)
+    if not ok then log("DomDodatki: " .. tostring(err)) end
+  end
   local zk = shopMode() == "section" and shopPlugin()
   if zk then addShop(b, zk) end
 
