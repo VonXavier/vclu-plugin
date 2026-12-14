@@ -263,12 +263,20 @@ local function addWidget(s, w)
       switchOff = function() o:switchOff() end,
     }, opts)
   elseif w.kind == "cover" then
-    s:cover(id, text, icon or "arrows-expand", {
+    local fns = {
       getPosition = function() return o:getPosition() end,
       open  = function() o:open() end,
       close = function() o:close() end,
       stop  = function() o:stop() end,
-    }, opts)
+    }
+    if o.getState then fns.getState = function() return o:getState() end end
+    if o.setPosition then fns.set = function(p) o:setPosition(p) end end
+    -- suwak lameli 0..90°, gdy roleta je obsługuje
+    if o.getTilt and o.setTilt then
+      fns.getTilt = function() return o:getTilt() end
+      fns.setTilt = function(t) o:setTilt(t) end
+    end
+    s:cover(id, text, icon or "arrows-expand", fns, opts)
   else
     s:status(id, text, icon or "activity", function() return o:getValue() end, "", opts)
   end

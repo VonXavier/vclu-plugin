@@ -1,4 +1,4 @@
-# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.4.0
+# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.5.0
 
 Automatyczny dashboard z edycją w aplikacji vclu. Dashboardy (zakładki u góry):
 
@@ -33,6 +33,10 @@ Gdy zainstalowany jest plugin **Lista zakupów** (`zakupy`), każda jego lista p
 usuwaniem i dopisywaniem. W **Wygląd → Lista zakupów** wybierasz: zakładka na górze (domyślnie),
 sekcja na głównej (jak pogoda) albo wyłączona. Powiadomienia o nowych pozycjach obsługuje sam plugin zakupów.
 
+## Rolety
+Kafel rolety ma przyciski góra, stop i dół oraz suwak pozycji. Roleta z lamelami dostaje też suwak kąta 0–90°,
+gdy vCLU zna jej kąt (potrzebna wersja vCLU z suwakiem lameli na kaflu).
+
 ## Dostęp
 - Edytor nigdy nie jest publiczny: PIN edytora albo logowanie do vCLU.
 - Widok: PIN widoku, a bez niego logowanie do vCLU (opcja „wymagaj logowania”; wyłączona = widok otwarty w sieci domowej).
@@ -48,6 +52,7 @@ sekcja na głównej (jak pogoda) albo wyłączona. Powiadomienia o nowych pozycj
 - Ukrycie obiektu to porządek na ekranie, nie zabezpieczenie.
 
 ## Zmiany
+- 0.5.0: suwak lameli na kaflu rolety, stan ruchu i ustawianie pozycji. Niesprawdzona na żywym vCLU.
 - 0.4.0: przenoszenie sekcji między stronami, zmiana kolejności stron. Niesprawdzona na żywym vCLU.
 - 0.3.0: własne strony (podział obiektów na zakładki), lista zakupów jako zakładka lub sekcja. Niesprawdzona na żywym vCLU.
 - 0.2.0: motywy, zdjęcie domu, tapeta, pogoda, kamery, rozmiary i ikony kafli, zakładki widok/układ.
