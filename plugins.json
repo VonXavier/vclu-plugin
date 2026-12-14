@@ -77,6 +77,16 @@
       "requires": { "vclu": ">=1.14.0" }
     },
     {
+      "id": "energetyczny-kompas",
+      "name": "Energetyczny Kompas",
+      "version": "0.1.0",
+      "description": "Dane z Energetycznego Kompasu PSE: zalecenie zużywaj/oszczędzaj na bieżącą i następną godzinę, wiatr, fotowoltaika i zapotrzebowanie jako czujniki i sygnały dla Grentona",
+      "author": "VonXavier",
+      "path": "plugins/energetyczny-kompas",
+      "tags": ["energia", "pse", "kompas", "oze"],
+      "requires": { "vclu": ">=1.13.0" }
+    },
+    {
       "id": "ifttt",
       "name": "IFTTT",
       "version": "0.2.4",
