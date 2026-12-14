@@ -1,4 +1,4 @@
-# Dashboard Total (@vonxavier/dashboard-total) 0.2.0
+# Dashboard Total (@vonxavier/dashboard-total) 0.3.0
 
 Jeden natywny dashboard vCLU (bez własnej strony HTML): działa w aplikacji vclu i w panelu vCLU (`/d/dashtotal`),
 a wszystko da się zmieniać palcem w zakładce **Układ**. Łączy silnik pluginu Auto & Edit Dashboard
@@ -35,6 +35,10 @@ skopiowane przy pierwszym starcie. Stary plugin możesz potem odinstalować.
 Kafel rolety ma przyciski góra, stop i dół oraz suwak pozycji. Roleta z lamelami dostaje też suwak kąta 0–90°,
 gdy vCLU zna jej kąt (potrzebna wersja vCLU z suwakiem lameli na kaflu).
 
+## Własne dodatki
+Jeśli istnieje globalna funkcja `DomDodatki(b)`, strona główna wywołuje ją pod sekcją pogody.
+Można w niej dodać własne sekcje (`b:section(...)`). Błąd w funkcji trafia do logu i nie psuje dashboardu.
+
 ## Sceny i plany (zakładka Układ)
 - **Sceny**: ustaw światła jak chcesz, wybierz zakres (cały dom albo jeden obszar), wpisz nazwę. Scena zapamiętuje stan świateł, ściemniaczy i włączników.
 - **Plany**: wybierz scenę (albo „Zgaś wszystkie światła”), dni, wpisz godzinę `GG:MM`. Plan działa na czasie lokalnym vCLU i uruchamia się raz na minutę.
@@ -59,5 +63,6 @@ W **Wykresy** dodaj odczyt (do 40); vCLU zbiera go co minutę i rysuje wykres 2 
 - Ukrycie obiektu to porządek na ekranie, nie zabezpieczenie.
 
 ## Zmiany
+- 0.3.0: miejsce na własne sekcje: `DomDodatki(b)`. Niesprawdzona na żywym vCLU.
 - 0.2.0: suwak lameli na kaflu rolety, stan ruchu i ustawianie pozycji. Niesprawdzona na żywym vCLU.
 - 0.1.0: pierwsza wersja.
