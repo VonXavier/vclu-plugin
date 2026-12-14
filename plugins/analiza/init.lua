@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.14.0"
+local VERSION = "0.15.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -135,6 +135,9 @@ local PAGE = [=====[
  <b>Analiza Grenton</b>
  <button data-t="live" class="on">Na żywo</button>
  <button data-t="alerts2">Alerty</button>
+ <button data-t="report">Raport</button>
+ <button data-t="work">Czas pracy</button>
+ <button data-t="timeline">Oś czasu</button>
  <button data-t="watch">Pod obserwacją</button>
  <button data-t="health">Zdrowie</button>
  <button data-t="history">Historia</button>
@@ -155,7 +158,30 @@ local PAGE = [=====[
 <section id="packages">
  <div class="card"><h3>Paczki logów (jedna na dobę)</h3><div id="pinfo" class="m" role="status"></div><table><tbody id="plist"></tbody></table></div>
 </section>
+<section id="report">
+ <div id="repinfo" class="m" role="status"></div>
+ <div id="replist"></div>
+</section>
+<section id="work">
+ <div class="card"><h3>Czas pracy wyjść, ściemniaczy i LED</h3><select id="wday"></select> <span id="workinfo" class="m" role="status"></span>
+  <table><thead><tr><th>Obiekt</th><th>Czas włączenia</th><th>Załączeń</th></tr></thead><tbody id="worklist"></tbody></table></div>
+</section>
+<section id="timeline">
+ <div class="card"><h3>Wspólna oś czasu (do 6 obiektów)</h3>
+  <input id="tpath" placeholder="id lub nazwa obiektu" list="tnodes"><datalist id="tnodes"></datalist> <button id="tadd">Dodaj</button>
+  <select id="trange"><option value="600">10 minut</option><option value="3600" selected>1 godzina</option><option value="21600">6 godzin</option><option value="86400">24 godziny</option></select>
+  <div class="row" id="tchips"></div><div id="tinfo" class="m" role="status"></div></div>
+ <div class="card" id="tgraph"></div>
+ <div class="card"><h3>Co po czym</h3><table><tbody id="tlist"></tbody></table></div>
+</section>
 <section id="alerts2">
+ <div class="card"><h3>Własny alarm</h3>
+  <input id="apath" placeholder="pełne id obiektu" list="anodes"><datalist id="anodes"></datalist>
+  <select id="aop"><option value="on">włączony</option><option value="off">wyłączony</option><option value="below">poniżej</option><option value="above">powyżej</option></select>
+  <input id="aval" type="number" step="any" placeholder="próg">
+  dłużej niż <input id="amin" type="number" min="0" placeholder="minut">
+  <label><input type="checkbox" id="anotify"> powiadom</label> <button id="aadd">Dodaj</button>
+  <div id="ainfo" class="m" role="status"></div><table><tbody id="alist"></tbody></table></div>
  <div class="card"><h3>Aktywne</h3><table><tbody id="aactive"></tbody></table></div>
  <div class="card"><h3>Wyciszone</h3><table><tbody id="amuted"></tbody></table></div>
  <div class="card"><h3>Minione (od startu)</h3><table><tbody id="apast"></tbody></table></div>
@@ -192,9 +218,11 @@ local PAGE = [=====[
 </section>
 <section id="health">
  <div class="cards" id="clus"></div>
+ <div class="card"><h3>Czarna skrzynka (restarty i brak odpowiedzi)</h3><div id="boxlist" class="m"></div></div>
  <div class="card"><h3>Wszystkie obiekty</h3><div class="types"></div><input id="ofilter" placeholder="szukaj"> <table><thead><tr><th>Obiekt</th><th>Stan</th><th>Zmian 24 h</th><th>Ostatnia</th></tr></thead><tbody id="objs"></tbody></table></div>
 </section>
 <section id="audit">
+ <div class="card"><h3>Zmiany obiektów (to, co widzi vCLU)</h3><div id="chlist" class="m"></div></div>
  <div class="card"><h3>Konfiguracja do analizy</h3>
   <p>Wczytaj projekt <b>.omp</b> (najpełniej: nazwy, zdarzenia, skrypty) albo pliki <b>om.lua</b> i <b>user.lua</b>. Pliki są czytane w przeglądarce i nigdzie nie są wysyłane.</p>
   <input type="file" id="file" multiple accept=".omp,.zip,.lua"> <button id="fromom">Pobierz z pluginu OM</button>
@@ -219,6 +247,12 @@ function show(id){
   document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===id));
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));
   if(id==='health'||id==='live')loadObjects();
+  if(id==='health')loadBox();
+  if(id==='report')loadReport();
+  if(id==='work')loadWork();
+  if(id==='timeline')drawTimeline();
+  if(id==='alerts2')loadAlarms();
+  if(id==='audit')loadChanges();
   if(id==='history')loadHistory();
   if(id==='filters')loadRules();
   if(id==='watch')loadWatch();
@@ -321,7 +355,8 @@ function renderObject(){
   const movebox=el('div',null,'row'); movebox.append(pick,opts,mv);
   const eye=el('button','Obserwuj');
   eye.onclick=async()=>{if(await setWatch(id,true)){chosen=null; renderObject(); show('watch')}};
-  box.append(el('h3',label(chosen)),close,' ',eye,' ',skip,' ',cond,movebox);
+  const tl=el('button','Na oś czasu'); tl.onclick=()=>{addLine(id); chosen=null; renderObject(); show('timeline')};
+  box.append(el('h3',label(chosen)),close,' ',eye,' ',tl,' ',skip,' ',cond,movebox);
   const t=el('table'), add=(k,v)=>row(t,[k,v]);
   add('Stan',String(o?.value??'–')); add('Zmian w zapamiętanej historii',list.length);
   if(list.length){
@@ -465,6 +500,8 @@ setInterval(()=>{if($('watch').classList.contains('on'))loadWatch()},5000);
 /* ---- alerty ---- */
 const LV={error:['Błąd','bad'],warn:['Uwaga','warn'],info:['Drobne','m']};
 const HELP={
+  alarm:['Spełniony jest warunek, który sam ustawiłeś','Sprawdź, czy to zamierzone; alarm znika sam, gdy warunek przestaje być spełniony'],
+  martwy:['Czujnik stracił zasilanie lub połączenie, zawiesił się, albo po prostu nic się nie dzieje','Porównaj wskazanie z rzeczywistością i sprawdź moduł czujnika'],
   'clu-wolne':['CLU było zajęte (skrypty, dużo zdarzeń), sieć jest przeciążona lub słaba, albo vCLU dopiero wystartował',
     'Porównaj z medianą. Jeśli wraca: sprawdź kabel i switch, ping do CLU, skrypty uruchamiane w godzinie alertu'],
   'clu-bledy':['Zgubione pakiety, chwilowy brak sieci lub restart CLU','Sprawdź zasilanie i połączenie CLU ze switchem, czy w tym czasie były restarty'],
@@ -510,6 +547,142 @@ async function loadAlerts(){
   fill('apast',arr(d.past).slice().reverse(),a=>clock(a.since)+' – '+clock(a.till),'brak');
 }
 setInterval(()=>{if($('alerts2').classList.contains('on'))loadAlerts()},30000);
+
+/* ---- raport, czas pracy, skrzynka, zmiany ---- */
+const hm=s=>s<60?Math.round(s)+' s':s<3600?Math.round(s/60)+' min':Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min';
+const topN=(map,n)=>Object.entries(map||{}).sort((a,b)=>b[1]-a[1]).slice(0,n);
+const repOpen=new Set();
+async function loadReport(){
+  let d; try{d=await api('report')}catch(e){$('repinfo').textContent='Błąd: '+e.message; return}
+  $('repinfo').textContent=d.saved?'Ostatnie 30 dni. Liczone od włączenia tej wersji.':'Zapis historii jest wyłączony: raport zniknie po restarcie.';
+  const box=$('replist'); box.replaceChildren();
+  for(const day of Object.keys(d.days||{}).sort().reverse()){
+    const r=d.days[day], det=el('details',null,'card');
+    det.open=day===d.today||repOpen.has(day); det.ontoggle=()=>det.open?repOpen.add(day):repOpen.delete(day);
+    const alerts=Object.entries(r.alerts||{});
+    det.append(el('summary',day+(day===d.today?' (dziś)':'')+' · zdarzeń '+r.events+' · alertów '+alerts.reduce((a,x)=>a+x[1],0)));
+    det.append(el('div','Restarty CLU: '+(r.restarts||0)+' · nieudane pytania do CLU: '+(r.fails||0)+' · zmiany obiektów: '+(r.changes||0)));
+    const part=(title,lines)=>{if(!lines.length)return; det.append(el('h3',title)); for(const t of lines)det.append(el('div',t,'m'))};
+    part('Alerty',alerts.map(([k,n])=>k+': '+n));
+    part('Najaktywniejsze',topN(r.top,5).map(([p,n])=>label(p)+': '+n+' zmian'));
+    const work=Object.entries((d.work||{})[day]||{}).sort((a,b)=>b[1].s-a[1].s).slice(0,5);
+    part('Najdłużej włączone',work.map(([p,w])=>label(p)+': '+hm(w.s)+', załączeń '+w.n));
+    box.append(det);
+  }
+  if(!box.children.length)box.append(el('div','Jeszcze nic nie zebrano.','card m'));
+}
+let workData={};
+async function loadWork(){
+  try{const d=await api('report'); workData=d.work||{}}catch(e){$('workinfo').textContent='Błąd: '+e.message; return}
+  const sel=$('wday'), days=Object.keys(workData).sort().reverse(), prev=sel.value;
+  sel.replaceChildren(...days.map(x=>{const o=el('option',x); o.value=x; return o}));
+  if(days.includes(prev))sel.value=prev;
+  renderWork();
+}
+function renderWork(){
+  const b=$('worklist'); b.replaceChildren();
+  const list=Object.entries(workData[$('wday').value]||{}).sort((a,b)=>b[1].s-a[1].s);
+  for(const [p,w] of list)row(b,[objLink(p),hm(w.s),w.n]);
+  if(!list.length)row(b,['jeszcze nic']);
+  $('workinfo').textContent='14 dni wstecz; czas, gdy analiza nie działała, nie jest liczony';
+}
+$('wday').onchange=renderWork;
+const boxOpen=new Set();
+async function loadBox(){
+  let d; try{d=await api('blackbox')}catch(e){$('boxlist').textContent='Błąd: '+e.message; return}
+  const list=arr(d.list).slice().reverse(), box=$('boxlist'); box.replaceChildren();
+  if(!list.length)box.textContent='Nic nie zarejestrowano. Zapis powstaje sam przy restarcie CLU lub 3 pytaniach bez odpowiedzi.';
+  for(const x of list){
+    const det=el('details'), key=x.t+x.clu; det.open=boxOpen.has(key); det.ontoggle=()=>det.open?boxOpen.add(key):boxOpen.delete(key);
+    det.append(el('summary',when(x.at)+' · '+x.clu+' · '+x.powod+' · zdarzeń przed: '+x.ile));
+    det.append(el('div','Czasy odpowiedzi (ms, -1 = brak): '+arr(x.czasy).join(', ')));
+    const csv=el('button','Zapisz CSV');
+    csv.onclick=()=>save('skrzynka-'+x.clu+'.csv',[['czas','obiekt','nazwa','było','jest','kto'],...arr(x.events).map(e=>[when(e.t),e.p,objects[e.p]?.name,e.o,e.v,e.k])].map(r=>r.map(csvCell).join(';')).join('\r\n'));
+    det.append(csv);
+    for(const e of arr(x.events).slice(-60).reverse())det.append(el('div',clock(e.t)+'  '+label(e.p)+'  '+e.o+' → '+e.v+'  ('+e.k+')'));
+    box.append(det);
+  }
+}
+async function loadChanges(){
+  let d; try{d=await api('changes')}catch(e){$('chlist').textContent='Błąd: '+e.message; return}
+  const list=arr(d.list).slice().reverse(), box=$('chlist'); box.replaceChildren();
+  if(!list.length)box.textContent='Brak zmian od pierwszego spisu (spis powstaje po ok. 90 s, porównanie co 10 minut).';
+  for(const z of list)box.append(el('div',when(z.t)+'  '+z.co+': '+(z.name||'bez nazwy')+' ('+z.path+')'+(z.old!==undefined?' · było: '+(z.old||'bez nazwy'):'')));
+}
+
+/* ---- własne alarmy ---- */
+let alarms=[];
+const OPS={on:'włączony',off:'wyłączony',below:'poniżej',above:'powyżej'};
+function renderAlarms(){
+  const b=$('alist'); b.replaceChildren();
+  for(const a of alarms){
+    const del=el('button','Usuń'); del.onclick=()=>saveAlarms(alarms.filter(x=>x!==a));
+    row(b,[objLink(a.path),OPS[a.op]+(a.value!==undefined?' '+a.value:'')+' dłużej niż '+a.minutes+' min'+(a.notify?' · z powiadomieniem':''),del]);
+  }
+}
+async function loadAlarms(){
+  $('anodes').replaceChildren(...Object.keys(objects).sort().map(p=>{const o=el('option'); o.value=p; o.label=label(p); return o}));
+  try{const d=await api('alarms'); alarms=arr(d.list)}catch(e){$('ainfo').textContent='Błąd: '+e.message; return}
+  renderAlarms();
+}
+async function saveAlarms(list){
+  try{
+    const r=await fetch('/analiza/api/alarms-save',{method:'POST',headers:{'Content-Type':'application/json','X-Analiza':'1'},body:JSON.stringify({list})});
+    const d=await r.json().catch(()=>({})); if(!r.ok)throw new Error(d.error||'HTTP '+r.status);
+    alarms=arr(d.list); $('ainfo').textContent=d.saved?'Zapisane. Czas liczy się od teraz.':'Działa do restartu (zapis niedostępny).'; renderAlarms(); return true;
+  }catch(e){$('ainfo').textContent='Błąd: '+e.message; return false}
+}
+$('aadd').onclick=()=>{
+  const path=$('apath').value.trim(), op=$('aop').value;
+  if(!path||$('amin').value===''){$('ainfo').textContent='Podaj obiekt i liczbę minut.'; return}
+  saveAlarms([...alarms,{path,op,value:$('aval').value===''?undefined:Number($('aval').value),minutes:Number($('amin').value),notify:$('anotify').checked}])
+    .then(ok=>{if(ok)$('apath').value=''});
+};
+
+/* ---- oś czasu ---- */
+let lines=[];
+try{lines=arr(JSON.parse(localStorage.getItem('analiza.lines'))).slice(0,6)}catch{}
+function keepLines(){try{localStorage.setItem('analiza.lines',JSON.stringify(lines))}catch{}}
+function addLine(p){
+  if(!lines.includes(p)){if(lines.length>=6)lines.shift(); lines.push(p); keepLines()}
+}
+$('tadd').onclick=()=>{
+  const v=$('tpath').value.trim().toLowerCase(); if(!v)return;
+  const all=Object.values(objects);
+  const hit=all.find(o=>o.path.toLowerCase()===v||o.name.toLowerCase()===v)||all.find(o=>label(o.path).toLowerCase().includes(v));
+  if(!hit){$('tinfo').textContent='Nie ma takiego obiektu.'; return}
+  addLine(hit.path); $('tpath').value=''; drawTimeline();
+};
+$('trange').onchange=()=>drawTimeline();
+const num=v=>v===true?1:v===false?0:Number(v);
+function drawTimeline(){
+  $('tnodes').replaceChildren(...Object.keys(objects).sort().map(p=>{const o=el('option'); o.value=p; o.label=label(p); return o}));
+  $('tchips').replaceChildren(...lines.map(p=>{const b=el('button',label(p)+' ✕'); b.onclick=()=>{lines=lines.filter(x=>x!==p); keepLines(); drawTimeline()}; return b}));
+  const range=Number($('trange').value), now=Date.now()/1000, t0=now-range, box=$('tgraph'), list=$('tlist'); box.replaceChildren(); list.replaceChildren();
+  $('tinfo').textContent='Z zebranych zdarzeń; obiekty ignorowane w Filtrach nie mają przebiegu.';
+  if(!lines.length){box.append(el('div','Dodaj obiekty powyżej albo przyciskiem „Na oś czasu” na karcie obiektu.','m')); return}
+  const W=600, H=34, X=t=>(Math.max(t0,t)-t0)/range*W;
+  for(const p of lines){
+    const all=events.filter(e=>e.path===p).sort((a,b)=>a.seq-b.seq), inside=all.filter(e=>e.t>=t0), before=all.filter(e=>e.t<t0);
+    const start=before.length?before[before.length-1].value:inside.length?inside[0].old:objects[p]?.value;
+    const pts=[[t0,num(start)],...inside.map(e=>[e.t,num(e.value)])].filter(x=>Number.isFinite(x[1]));
+    box.append(el('div',label(p)+' · zmian: '+inside.length,'m'));
+    if(!pts.length){box.append(el('div','brak wartości liczbowych','m')); continue}
+    const ys=pts.map(x=>x[1]), lo=Math.min(...ys), hi=Math.max(...ys), Y=v=>H-3-(hi===lo?(v>0?1:0):(v-lo)/(hi-lo))*(H-6);
+    const out=[]; let prev=null;
+    for(const [t,v] of pts){ if(prev!==null)out.push(X(t)+','+Y(prev)); out.push(X(t)+','+Y(v)); prev=v }
+    out.push(W+','+Y(prev));
+    const s=mk('svg',{viewBox:'0 0 '+W+' '+H,width:'100%',height:H,preserveAspectRatio:'none'});
+    s.append(mk('polyline',{points:out.join(' '),fill:'none',stroke:'#27c2a5','stroke-width':1.5,'vector-effect':'non-scaling-stroke'}));
+    box.append(s);
+  }
+  box.append(el('div',clock(t0)+' → '+clock(now),'m'));
+  const merged=events.filter(e=>lines.includes(e.path)&&e.t>=t0).sort((a,b)=>b.seq-a.seq).slice(0,100);
+  merged.forEach((e,i)=>{const older=merged[i+1]; row(list,[clock(e.t),label(e.path),(e.old??'–')+' → '+(e.value??'–'),older?'+'+(e.t-older.t)+' s':''])});
+  if(!merged.length)row(list,['brak zmian w tym czasie']);
+}
+setInterval(()=>{if($('timeline').classList.contains('on')&&!paused&&!$('timeline').contains(document.activeElement))drawTimeline()},3000);
+setInterval(()=>{if($('work').classList.contains('on')&&document.activeElement!==$('wday'))loadWork(); if($('report').classList.contains('on'))loadReport()},30000);
 
 /* ---- paczki ---- */
 const size=n=>n<1048576?Math.ceil(n/1024)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
@@ -1346,10 +1519,287 @@ local function zapamietajZakres(e)
     end
 end
 
+-- Dane dodatkowe: czas pracy, raport dzienny, czujniki, spis obiektów, czarna skrzynka ------------
+local dane = { praca = {}, raport = {}, czujniki = {}, zmiany = {}, spis = false }
+local skrzynka, daneZmiana = {}, false
+local ZAPIS_DANYCH = PAMIEC and DIR ~= nil
+
+local function czytajPlik(nazwa)
+    if not ZAPIS_DANYCH then return nil end
+    local f = io.open(DIR .. "/" .. nazwa, "rb")
+    if not f then return nil end
+    local text = f:read("*a")
+    f:close()
+    local ok, t = pcall(function() return JSON:decode(text) end)
+    if ok and type(t) == "table" then return t end
+    log:warn("[Analiza] nie można odczytać " .. nazwa)
+end
+
+local function piszPlik(nazwa, t)
+    if not ZAPIS_DANYCH then return true end
+    local ok, err = pcall(function()
+        local tmp = DIR .. "/" .. nazwa .. ".tmp"
+        local f = assert(io.open(tmp, "wb"))
+        assert(f:write(JSON:encode(t)))
+        f:close()
+        assert(os.rename(tmp, DIR .. "/" .. nazwa))
+    end)
+    if not ok then log:warn("[Analiza] zapis " .. nazwa .. ": " .. tostring(err)) end
+    return ok
+end
+
+do
+    local t = czytajPlik("analiza-dane.json")
+    if t then
+        for _, k in ipairs({ "praca", "raport", "czujniki", "zmiany", "spis" }) do
+            if type(t[k]) == "table" then dane[k] = t[k] end
+        end
+    end
+    skrzynka = czytajPlik("analiza-skrzynka.json") or {}
+end
+
+local function dzien(wstecz) return os.date("%Y-%m-%d", os.time() - (wstecz or 0) * 86400) end
+
+local function usunStare(map, dni)
+    local granica, stare = dzien(dni - 1), {}
+    for k in pairs(map) do if k < granica then stare[#stare + 1] = k end end
+    for _, k in ipairs(stare) do map[k] = nil end
+end
+
+local function raportDnia()
+    local d = dzien()
+    local r = dane.raport[d]
+    if not r then
+        -- z poprzednich dni zostaje 20 najaktywniejszych
+        for _, stary in pairs(dane.raport) do
+            local list = {}
+            for path, n in pairs(stary.top or {}) do list[#list + 1] = { path, n } end
+            table.sort(list, function(a, b) return a[2] > b[2] end)
+            local top = {}
+            for i = 1, math.min(20, #list) do top[list[i][1]] = list[i][2] end
+            stary.top = top
+        end
+        usunStare(dane.raport, 30)
+        r = { events = 0, restarts = 0, fails = 0, changes = 0, top = {}, alerts = {} }
+        dane.raport[d] = r
+    end
+    r.top, r.alerts = r.top or {}, r.alerts or {}
+    daneZmiana = true
+    return r
+end
+
+-- czas pracy wyjść, ściemniaczy i LED
+local PRACA_RODZAJE = { DOU = true, DIM = true, LED = true }
+local wlaczone = {}                     -- ścieżka -> od kiedy czas nie został doliczony
+
+local function wlaczony(v) return v == true or (tonumber(v) or 0) > 0 end
+
+local function wpisPracy(path)
+    local d = dzien()
+    local t = dane.praca[d]
+    if not t then
+        usunStare(dane.praca, 14)
+        t = {}
+        dane.praca[d] = t
+    end
+    t[path] = t[path] or { s = 0, n = 0 }
+    daneZmiana = true
+    return t[path]
+end
+
+local function nalicz(path, now)
+    local od = wlaczone[path]
+    if not od then return end
+    local w = wpisPracy(path)
+    w.s = w.s + math.max(0, now - od)
+    wlaczone[path] = now
+end
+
+local function liczPrace(path, value, now)
+    if not PRACA_RODZAJE[path:match("%.(%u+)%d+$") or ""] or value == nil then return end
+    if wlaczony(value) then
+        if not wlaczone[path] then
+            wlaczone[path] = now
+            local w = wpisPracy(path)
+            w.n = w.n + 1
+        end
+    elseif wlaczone[path] then
+        nalicz(path, now)
+        wlaczone[path] = nil
+    end
+end
+
+local function naliczWszystko()
+    local now = os.time()
+    for path in pairs(wlaczone) do nalicz(path, now) end
+end
+
+setTimeout(function()
+    for path, obj in pairs(_registry) do
+        if type(path) == "string" and type(obj) == "table" and PRACA_RODZAJE[path:match("%.(%u+)%d+$") or ""] then
+            local ok, v = pcall(StateChange.read, obj)
+            if ok and wlaczony(v) and not wlaczone[path] then
+                wlaczone[path] = os.time()
+                wpisPracy(path)
+            end
+        end
+    end
+end, 10000)
+
+-- czujniki liczbowe: jak często zwykle się zmieniają
+local NIE_CZUJNIK = { DOU = true, ROL = true, DIM = true, LED = true, BUT = true, DIN = true }
+local ileCzujnikow = 0
+for _ in pairs(dane.czujniki) do ileCzujnikow = ileCzujnikow + 1 end
+
+local function liczCzujnik(path, value, now)
+    if type(value) == "boolean" or not tonumber(value) or NIE_CZUJNIK[path:match("%.(%u+)%d+$") or ""] then return end
+    local c = dane.czujniki[path]
+    if not c then
+        if ileCzujnikow >= 500 then return end
+        ileCzujnikow = ileCzujnikow + 1
+        dane.czujniki[path] = { n = 1, last = now, sum = 0, gaps = 0 }
+    else
+        if c.last >= started then c.sum, c.gaps = c.sum + (now - c.last), c.gaps + 1 end   -- bez przerw na restart
+        c.n, c.last = c.n + 1, now
+    end
+    daneZmiana = true
+end
+
+-- czarna skrzynka: ostatnie zmiany przed filtrami, zrzucane przy restarcie lub ciszy CLU
+local RING_MAX = 1500
+local ring, ringHead = {}, 1
+
+local function doRingu(e, now)
+    ring[ringHead] = { t = now, p = e.path, o = scalar(e.old), v = scalar(e.value),
+        k = tostring(e.origin or "?") .. " / " .. tostring(e.actor or "?") }
+    ringHead = ringHead % RING_MAX + 1
+end
+
+local function zrzut(powod, h, od, doKiedy)
+    local list = {}
+    for i = 0, RING_MAX - 1 do
+        local e = ring[(ringHead - 1 + i) % RING_MAX + 1]
+        if e and e.t >= od and e.t <= doKiedy then list[#list + 1] = e end
+    end
+    local ile = #list
+    while #list > 400 do table.remove(list, 1) end
+    local czasy = {}
+    for i = math.max(1, #h.lat - 14), #h.lat do czasy[#czasy + 1] = h.lat[i] end
+    skrzynka[#skrzynka + 1] = { t = os.time(), at = doKiedy, powod = powod, clu = h.id, czasy = czasy, ile = ile, events = list }
+    while #skrzynka > 10 do table.remove(skrzynka, 1) end
+    piszPlik("analiza-skrzynka.json", skrzynka)
+end
+
+-- spis obiektów CLU: co doszło, zniknęło lub zmieniło nazwę (np. po wgraniu z Object Managera)
+local function porownajObiekty()
+    local teraz, clus, n = {}, {}, 0
+    for path, obj in pairs(_registry) do
+        local clu = type(path) == "string" and type(obj) == "table" and path:match("^(CLU%d+)%.")
+        if clu then
+            local name = rawget(obj, "_name")
+            teraz[path], clus[clu], n = type(name) == "string" and name or "", true, n + 1
+        end
+    end
+    if n == 0 then return end
+    local stare = dane.spis
+    if stare then
+        local nowe = {}
+        for path, name in pairs(teraz) do
+            if stare[path] == nil then nowe[#nowe + 1] = { path = path, co = "dodany", name = name }
+            elseif stare[path] ~= name then nowe[#nowe + 1] = { path = path, co = "nowa nazwa", name = name, old = stare[path] } end
+        end
+        for path, name in pairs(stare) do
+            if teraz[path] == nil then
+                if clus[path:match("^(CLU%d+)")] then nowe[#nowe + 1] = { path = path, co = "usunięty", name = name }
+                else teraz[path] = name end      -- całego CLU chwilowo nie ma: nie zgłaszamy
+            end
+        end
+        if #nowe > 0 then
+            local r = raportDnia()
+            r.changes = (r.changes or 0) + #nowe
+            table.sort(nowe, function(a, b) return a.path < b.path end)
+            for _, z in ipairs(nowe) do
+                z.t = os.time()
+                dane.zmiany[#dane.zmiany + 1] = z
+            end
+            while #dane.zmiany > 200 do table.remove(dane.zmiany, 1) end
+        end
+    end
+    dane.spis = teraz
+    daneZmiana = true
+end
+local function bezpiecznie(fn)
+    return function()
+        local ok, err = pcall(fn)
+        if not ok then log:warn("[Analiza] " .. tostring(err)) end
+    end
+end
+setTimeout(bezpiecznie(porownajObiekty), 90000)
+setInterval(bezpiecznie(porownajObiekty), 600000)
+setInterval(bezpiecznie(function()
+    naliczWszystko()
+    if daneZmiana and piszPlik("analiza-dane.json", dane) then daneZmiana = false end
+end), 60000)
+
+-- własne alarmy: warunek trwający dłużej niż podane minuty
+local ALARM_OP = { on = true, off = true, below = true, above = true }
+local alarmy, alarmOd, alarmZgl = {}, {}, {}
+
+local function cleanAlarms(list, sprawdzaj)
+    if type(list) ~= "table" then return nil, "brak listy alarmów" end
+    local out = {}
+    for _, a in ipairs(list) do
+        if #out >= 30 then return nil, "najwyżej 30 alarmów" end
+        if type(a) ~= "table" or type(a.path) ~= "string" or a.path == "" or #a.path > 200 or not ALARM_OP[a.op] then
+            return nil, "błędny alarm"
+        end
+        if sprawdzaj and type(_registry[a.path]) ~= "table" then return nil, "nie ma obiektu " .. a.path end
+        local minutes = tonumber(a.minutes)
+        if not minutes or minutes < 0 or minutes > 10080 then return nil, "czas: od 0 do 10080 minut" end
+        local c = { path = a.path, op = a.op, minutes = math.floor(minutes), notify = a.notify == true }
+        if a.op == "below" or a.op == "above" then
+            local v = tonumber(a.value)
+            if not v or v - v ~= 0 then return nil, "podaj wartość progu" end
+            c.value = v
+        end
+        c.id = c.path .. "|" .. c.op .. "|" .. tostring(c.value or "") .. "|" .. c.minutes
+        out[#out + 1] = c
+    end
+    return out
+end
+
+if filtry and type(filtry.alarms) == "table" then alarmy = cleanAlarms(filtry.alarms) or {} end
+
+local function spelniony(a, v)
+    if a.op == "on" then return wlaczony(v) end
+    if a.op == "off" then return v == false or tonumber(v) == 0 end
+    local x = tonumber(v)
+    if not x then return false end
+    if a.op == "below" then return x < a.value end
+    return x > a.value
+end
+
+local function sprawdzAlarm(a, v)
+    if spelniony(a, v) then alarmOd[a.id] = alarmOd[a.id] or os.time()
+    else alarmOd[a.id], alarmZgl[a.id] = nil, nil end
+end
+
+local function zdarzenieDodatkowe(e)
+    local now, v = os.time(), scalar(e.value)
+    doRingu(e, now)
+    liczPrace(e.path, v, now)
+    liczCzujnik(e.path, v, now)
+    for _, a in ipairs(alarmy) do
+        if a.path == e.path then sprawdzAlarm(a, v) end
+    end
+end
+
 local function onChange(e)
     if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
     observe(e)
     zapamietajZakres(e)
+    local dobrze, blad = pcall(zdarzenieDodatkowe, e)
+    if not dobrze then log:warn("[Analiza] " .. tostring(blad)) end
     local obj = _registry[e.path]
     local nazwa = type(obj) == "table" and rawget(obj, "_name")
     if type(nazwa) == "string" and nazwa:find("PowerSupplyVoltage", 1, true) then volt[e.path] = tonumber(e.value)
@@ -1377,6 +1827,9 @@ local function onChange(e)
     local s = stats[e.path]
     if not s then s = { n = 0, from = now, burst = 0, hours = {} } stats[e.path] = s end
     s.n, s.last = s.n + 1, now
+    local rap = raportDnia()
+    rap.events = rap.events + 1
+    rap.top[e.path] = (rap.top[e.path] or 0) + 1
     local h = math.floor(now / 3600)
     s.hours[h] = (s.hours[h] or 0) + 1
     s.hours[h - 24] = nil
@@ -1483,6 +1936,9 @@ local function probe(id, done)
                 h.restartTimes = h.restartTimes or {}
                 table.insert(h.restartTimes, os.date("%d.%m %H:%M:%S", boot))
                 if #h.restartTimes > 10 then table.remove(h.restartTimes, 1) end
+                local rap = raportDnia()
+                rap.restarts = rap.restarts + 1
+                zrzut("restart CLU", h, boot - 300, boot + 30)
                 notify("Restart CLU", id .. " wystartowało o " .. os.date("%H:%M:%S", boot))
             end
             if h.streak >= 3 then notify("CLU wróciło", id .. " znowu odpowiada") end
@@ -1492,6 +1948,11 @@ local function probe(id, done)
         else
             h.fail, h.streak = h.fail + 1, h.streak + 1
             h.error = tostring(err or ("odpowiedź: " .. tostring(result)))
+            local rap = raportDnia()
+            rap.fails = rap.fails + 1
+            if h.remote and h.streak == 3 then
+                zrzut("CLU nie odpowiada", h, os.time() - 300 - 3 * math.floor(CO_ILE_MS / 1000), os.time())
+            end
             if h.remote and h.streak == 3 then notify("CLU nie odpowiada", id .. ": 3 pytania bez odpowiedzi") end
         end
         if INFLUX then
@@ -1628,6 +2089,8 @@ local function szczegoly(a, all)
         out = faktyClu(health[rest])
     elseif kind == "seria" or kind == "czeste" then
         out = faktyObiektu(rest, all)
+    elseif kind == "alarm" or kind == "martwy" then
+        out = faktyObiektu(a.path, all)
     elseif kind == "volt" and voltRange[rest] then
         out = { "Od startu: najniższe " .. voltRange[rest][1] .. " V, najwyższe " .. voltRange[rest][2] .. " V" }
     end
@@ -1705,6 +2168,39 @@ local function wykryj()
     if bladZapisu then add("paczki-blad", "warn", "Błąd zapisu paczek logów", bladZapisu) end
     if pelne then add("paczki-pelne", "warn", "Paczki logów doszły do limitu", "nowe zdarzenia nie są archiwizowane") end
 
+    for _, a in ipairs(alarmy) do
+        local obj = _registry[a.path]
+        if type(obj) == "table" then
+            local ok, v = pcall(StateChange.read, obj)
+            if ok then sprawdzAlarm(a, scalar(v)) end
+        end
+        local od = alarmOd[a.id]
+        if od and teraz - od >= a.minutes * 60 then
+            local opis = a.op == "on" and "włączone" or a.op == "off" and "wyłączone"
+                or (a.op == "below" and "poniżej " or "powyżej ") .. a.value
+            local text = nazwaObiektu(a.path) .. ": " .. opis .. " od " .. math.floor((teraz - od) / 60) .. " min"
+            add("alarm:" .. a.id, "warn", "Własny alarm", text, a.path)
+            if a.notify and not alarmZgl[a.id] and not wyciszone["alarm:" .. a.id] then
+                alarmZgl[a.id] = true
+                notify("Alarm", text)
+            end
+        end
+    end
+
+    -- czujnik, który zwykle zmienia się często, od dawna milczy (liczone tylko czas działania analizy)
+    for path, c in pairs(dane.czujniki) do
+        local r = ruleFor(path)
+        if c.n >= 20 and c.gaps >= 10 and type(_registry[path]) == "table" and not (r and r.mode == "ignore") then
+            local srednio = c.sum / c.gaps
+            local cisza = teraz - math.max(c.last, started)
+            if srednio < 21600 and cisza > math.max(21600, 10 * srednio) then
+                add("martwy:" .. path, "info", "Czujnik milczy",
+                    "brak zmian od " .. string.format("%.1f", (teraz - c.last) / 3600) .. " h, zwykle co "
+                    .. math.max(1, math.floor(srednio / 60)) .. " min", path)
+            end
+        end
+    end
+
     local all = zdarzenia()
     local teraz_tlo
     for key, a in pairs(found) do
@@ -1715,6 +2211,8 @@ local function wykryj()
         else
             teraz_tlo = teraz_tlo or tlo(all)
             a.tlo = teraz_tlo
+            local rap = raportDnia()
+            rap.alerts[a.title] = (rap.alerts[a.title] or 0) + 1
         end
         a.details = szczegoly(a, all)
     end
@@ -1941,6 +2439,33 @@ route("/analiza/api/watch-set", function(req)
     end
     zapiszObserwowane()
     return json({ ok = true })
+end, "POST")
+
+route("/analiza/api/report", function()
+    naliczWszystko()
+    return json({ days = dane.raport, work = dane.praca, today = dzien(), saved = ZAPIS_DANYCH })
+end)
+
+route("/analiza/api/blackbox", function() return json({ list = skrzynka, saved = ZAPIS_DANYCH }) end)
+
+route("/analiza/api/changes", function() return json({ list = dane.zmiany, saved = ZAPIS_DANYCH }) end)
+
+route("/analiza/api/alarms", function() return json({ list = alarmy, saved = filtry ~= nil }) end)
+
+route("/analiza/api/alarms-save", function(req)
+    local function bad(text)
+        return { status = 400, body = JSON:encode({ error = text }), headers = headers("application/json") }
+    end
+    if not (req.headers and (req.headers["X-Analiza"] or req.headers["x-analiza"]) == "1") then return bad("brak nagłówka") end
+    if type(req.body) ~= "string" or #req.body > 32768 then return bad("za duże żądanie") end
+    local ok, d = pcall(function() return JSON:decode(req.body) end)
+    if not ok or type(d) ~= "table" then return bad("błędny JSON") end
+    local list, why = cleanAlarms(d.list, true)
+    if not list then return bad(why) end
+    alarmy = list
+    if filtry then pcall(function() filtry.alarms = list end) end
+    sprawdz()
+    return json({ list = alarmy, saved = filtry ~= nil })
 end, "POST")
 
 -- Paczki: tylko lista i pobieranie, celowo bez usuwania
