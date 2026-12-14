@@ -1,0 +1,133 @@
+{
+  "code": true,
+  "settings": {
+    "transport": {
+      "type": "enum",
+      "default": "http",
+      "options": ["http", "mqtt"],
+      "optionLabels": {
+        "http": { "pl": "HTTP (vCLU pyta Shelly)", "en": "HTTP (vCLU polls Shelly)" },
+        "mqtt": { "pl": "MQTT (Shelly wysyła zmiany do brokera)", "en": "MQTT (Shelly pushes changes to the broker)" }
+      },
+      "label": { "pl": "Domyślne połączenie z Shelly", "en": "Default connection to Shelly" },
+      "description": {
+        "pl": "Dla każdego urządzenia możesz je zmienić w kroku z urządzeniami. MQTT wymaga brokera, z którym łączy się i vCLU, i Shelly (README, krok 4)",
+        "en": "You can change it per device in the devices step. MQTT needs a broker that both vCLU and Shelly connect to (README, step 4)"
+      }
+    },
+    "subnet": {
+      "type": "string",
+      "default": "192.168.1",
+      "label": { "pl": "Podsieć do skanowania", "en": "Subnet to scan" },
+      "description": {
+        "pl": "Trzy pierwsze liczby adresu, np. 192.168.1 (przeszukamy 192.168.1.1 do .254). Zapisz ustawienia, potem Wykryj",
+        "en": "The first three numbers of the address, e.g. 192.168.1 (we scan .1 to .254). Save the settings, then Discover"
+      }
+    },
+    "clu": {
+      "type": "string",
+      "label": { "pl": "CLU z cechami użytkownika (opcjonalnie)", "en": "CLU with user features (optional)" },
+      "description": {
+        "pl": "Numer CLU z Registry, np. CLU221000290. Potrzebny tylko, gdy przy urządzeniach wpisujesz prefiks cech Grentona (pomiary do Grentona)",
+        "en": "The CLU number from the Registry, e.g. CLU221000290. Only needed when you fill in a Grenton feature prefix for devices (measurements to Grenton)"
+      }
+    }
+  },
+  "devices": {
+    "discover": true,
+    "max": 200,
+    "fields": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": { "pl": "Id", "en": "Id" }
+      },
+      "device": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": { "pl": "ID Shelly", "en": "Shelly ID" },
+        "description": { "pl": "To samo ID co w aplikacji Shelly (adres MAC)", "en": "The same ID as in the Shelly app (the MAC address)" }
+      },
+      "channel": {
+        "type": "number",
+        "required": true,
+        "readonly": true,
+        "label": { "pl": "Kanał", "en": "Channel" }
+      },
+      "model": {
+        "type": "string",
+        "readonly": true,
+        "label": { "pl": "Model", "en": "Model" }
+      },
+      "ip": {
+        "type": "string",
+        "readonly": true,
+        "label": { "pl": "Adres IP", "en": "IP address" },
+        "description": { "pl": "Tylko informacja. Wtyczka sama śledzi zmianę adresu", "en": "Information only. The plugin follows address changes by itself" }
+      },
+      "name": {
+        "type": "string",
+        "required": true,
+        "label": { "pl": "Nazwa", "en": "Name" }
+      },
+      "area": {
+        "type": "string",
+        "label": { "pl": "Pomieszczenie", "en": "Room" }
+      },
+      "transport": {
+        "type": "enum",
+        "default": "http",
+        "options": ["http", "mqtt"],
+        "optionLabels": {
+          "http": { "pl": "HTTP", "en": "HTTP" },
+          "mqtt": { "pl": "MQTT", "en": "MQTT" }
+        },
+        "label": { "pl": "Połączenie", "en": "Connection" }
+      },
+      "topic": {
+        "type": "string",
+        "label": { "pl": "Prefiks MQTT (opcjonalnie)", "en": "MQTT prefix (optional)" },
+        "description": {
+          "pl": "Tylko MQTT i tylko gdy w Shelly zmieniłeś prefiks tematu, np. dom/kuchnia/czajnik (1 do 3 poziomów). Domyślny rozpoznajemy sami",
+          "en": "MQTT only, and only if you changed the topic prefix in Shelly, e.g. home/kitchen/kettle (1 to 3 levels). The default is detected automatically"
+        }
+      },
+      "dout": {
+        "type": "string",
+        "label": { "pl": "DOUT w vCLU (dla Grentona)", "en": "DOUT in vCLU (for Grenton)" },
+        "description": {
+          "pl": "ID wolnego DOUT z Registry, np. CLU.DOU5048. Grenton widzi go jako zwykły przekaźnik, stan i komendy idą w obie strony",
+          "en": "The ID of a free DOUT from the Registry, e.g. CLU.DOU5048. Grenton sees it as a normal relay, state and commands go both ways"
+        }
+      },
+      "expose": {
+        "type": "boolean",
+        "default": true,
+        "label": { "pl": "Wystaw do Home Assistant i HomeKit", "en": "Expose to Home Assistant and HomeKit" },
+        "description": {
+          "pl": "Nie używasz ich? Zostaw bez zmian, nic się nie stanie",
+          "en": "Don't use them? Leave it as is, nothing happens"
+        }
+      },
+      "grenton": {
+        "type": "string",
+        "label": { "pl": "Cechy w Grentonie: prefiks (opcjonalnie)", "en": "Grenton features: prefix (optional)" },
+        "description": {
+          "pl": "Początek nazwy cech użytkownika, np. shelly_gniazdo. Cecha nazywa się <prefiks>_<pomiar>, np. shelly_gniazdo_moc. Wymaga numeru CLU w ustawieniach",
+          "en": "The start of the user feature names, e.g. shelly_socket. A feature is <prefix>_<measurement>, e.g. shelly_socket_moc. Needs the CLU number in the settings"
+        }
+      },
+      "features": {
+        "type": "string",
+        "default": "moc,energia",
+        "label": { "pl": "Pomiary do cech", "en": "Measurements for features" },
+        "description": {
+          "pl": "Oddzielone przecinkami: moc, energia, napiecie, prad, temperatura",
+          "en": "Comma separated: moc (power), energia (energy), napiecie (voltage), prad (current), temperatura (temperature)"
+        }
+      }
+    }
+  }
+}

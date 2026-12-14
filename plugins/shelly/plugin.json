@@ -1,13 +1,20 @@
 {
   "id": "shelly",
   "name": "Shelly",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "api": 2,
-  "requires": { "vclu": ">=1.13.0" },
+  "requires": {
+    "vclu": ">=1.14.0"
+  },
   "permissions": {
     "lan": {
-      "ports": [80],
-      "why": { "pl": "Sterowanie Shelly po lokalnym HTTP (RPC) i szukanie ich w sieci domowej po identyfikatorze", "en": "Controls Shelly devices over local HTTP (RPC) and finds them on the home network by id" }
+      "ports": [
+        80
+      ],
+      "why": {
+        "pl": "Sterowanie Shelly po lokalnym HTTP (RPC) i szukanie ich w sieci domowej po identyfikatorze",
+        "en": "Controls Shelly devices over local HTTP (RPC) and finds them on the home network by id"
+      }
     },
     "mqtt": {
       "subscribe": [
@@ -24,14 +31,19 @@
         "+/+/rpc",
         "+/+/+/rpc"
       ],
-      "why": { "pl": "Tylko tematy Shelly RPC: stan i komendy pod prefiksem urzadzenia (domyslny lub wlasny, do 3 poziomow), odpowiedzi na vclu/shelly/", "en": "Only Shelly RPC topics: state and commands under the device prefix (default or custom, up to 3 levels), replies on vclu/shelly/" }
+      "why": {
+        "pl": "Tylko tematy Shelly RPC: stan i komendy pod prefiksem urzadzenia (domyslny lub wlasny, do 3 poziomow), odpowiedzi na vclu/shelly/",
+        "en": "Only Shelly RPC topics: state and commands under the device prefix (default or custom, up to 3 levels), replies on vclu/shelly/"
+      }
     }
   },
-  "description": "Fabryka obiektow dla Shelly Gen2/Gen3/Gen4 (przekaznik + pomiar mocy) po lokalnym HTTP lub MQTT, takze z wlasnym prefiksem tematu (create)",
+  "description": "Shelly Gen2/Gen3/Gen4 (przekaznik + pomiar mocy) lokalnie po HTTP lub MQTT: kreator znajduje urzadzenia w sieci, przypisuje je do DOUT dla Grentona i do cech uzytkownika, wystawia do Home Assistanta i HomeKit",
   "author": "VonXavier",
   "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
   "files": [
     "init.lua",
+    "form.json",
     "README.md"
   ],
   "docs": [

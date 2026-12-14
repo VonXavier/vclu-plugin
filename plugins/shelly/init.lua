@@ -1,9 +1,12 @@
 --[[
-    Shelly plugin dla vCLU (v0.4.0, Plugin API 2, vclu 1.13+)
+    Shelly plugin dla vCLU (v0.5.0, Plugin API 2, vclu 1.14+)
 
-    Fabryka obiektow dla urzadzen Shelly Gen2 / Gen3 / Gen4 (API RPC) po lokalnym HTTP,
-    z przekaznikiem (komponent "switch") i pomiarem mocy. Tak jak @vonxavier/blebox: plugin nie ma
-    wlasnej konfiguracji, urzadzenia konfiguruje sie w kodzie przez create().
+    Fabryka obiektow dla urzadzen Shelly Gen2 / Gen3 / Gen4 (API RPC) po lokalnym HTTP albo MQTT,
+    z przekaznikiem (komponent "switch") i pomiarem mocy.
+
+    Urzadzenia dodaje sie w kreatorze pluginu (Pluginy -> Shelly -> Konfiguruj): kreator skanuje siec,
+    a na koniec sam generuje modul z create(), mostem do DOUT, expose() i cechami uzytkownika.
+    Mozna tez pisac create() recznie, jak ponizej.
 
     Uzycie:
         local sh = Plugin.getPlugin("@vonxavier/shelly")
@@ -25,7 +28,7 @@
     (shellyplugmg3-907069747f40). Adres IP nie jest potrzebny: plugin znajduje urzadzenie po id
     i sam sledzi zmiane adresu (DHCP).
 
-    transport (opcja create(); od 0.4.0 plugin nie ma wlasnej konfiguracji):
+    transport (opcja create(); domyslny ustawiasz w kreatorze):
       "http" (domyslnie) - plugin sam odpytuje Shelly po HTTP, port 80 (IP w tej samej sieci).
       "mqtt" - Shelly laczy sie z brokerem MQTT, a plugin rozmawia z nim przez ten sam broker
                (natychmiastowe zmiany stanu, bez odpytywania). Szczegoly w README.
@@ -38,9 +41,11 @@
     Wymagania: Shelly Gen2 lub nowszy. HTTP: bez hasla (auth_en = false).
 ]]
 
+local VERSION = "0.5.0"
+
 local plugin = Plugin:new("shelly", {
     name = "Shelly",
-    version = "0.4.0",
+    version = VERSION,
     description = "Factory for Shelly Gen2+ switch objects (local HTTP RPC or MQTT)"
 })
 
@@ -926,29 +931,36 @@ end
 plugin:onInit(function(config, info)
     knownIps = decodeIps(plugin:kvGet("ips", ""))
 
-    -- Do 0.3.x domyslny transport byl w konfiguracji pluginu. Od 0.4.0 plugin jest fabryka bez
-    -- konfiguracji (Plugin API 2), a transport podaje sie w create(). Jesli vCLU nadal przekazuje
-    -- stary zapis, honorujemy go, zeby aktualizacja nie przelaczyla dzialajacego MQTT na HTTP.
+    -- Ustawienia z kreatora: domyslny transport i podsiec do skanowania. Stara konfiguracja
+    -- z 0.3.x (sam transport) ma ten sam klucz, wiec dziala bez zmian.
     defaultTransport = "http"
     local wanted = type(config) == "table" and config.transport or nil
     if wanted ~= nil and wanted ~= "" then
         wanted = string.lower(tostring(wanted))
         if wanted == "http" or wanted == "mqtt" then
             defaultTransport = wanted
-            if wanted ~= "http" then
-                plugin:log("warn", "Transport z konfiguracji pluginu (" .. wanted .. ") jest przestarzaly:"
-                    .. " dopisz transport = \"" .. wanted .. "\" w create(), konfiguracji nie ma od 0.4.0")
-            end
         else
             plugin:log("warn", "Nieznany transport w konfiguracji: '" .. wanted
                 .. "' (dozwolone: http, mqtt), uzywam http")
         end
     end
-    local prev = type(info) == "table" and info.previousVersion or nil
-    if prev and prev ~= "" and prev ~= "0.4.0" then
-        plugin:log("info", "Shelly: aktualizacja z " .. tostring(prev) .. " do 0.4.0")
+    local sub = type(config) == "table" and config.subnet or nil
+    if type(sub) == "string" and sub ~= "" then
+        sub = string.match(sub, "^%s*(.-)%s*$")
+        sub = string.match(sub, "^(%d+%.%d+%.%d+)%.?x?$") or sub
+        if string.match(sub, "^%d+%.%d+%.%d+$") then
+            defaultSubnet = sub
+        else
+            plugin:log("warn", "Niepoprawna podsiec w konfiguracji: '" .. tostring(sub)
+                .. "' (oczekiwany format 192.168.1), uzywam " .. defaultSubnet)
+        end
     end
-    plugin:log("info", "Shelly factory ready (domyslny transport: " .. defaultTransport .. ")")
+    local prev = type(info) == "table" and info.previousVersion or nil
+    if prev and prev ~= "" and prev ~= VERSION then
+        plugin:log("info", "Shelly: aktualizacja z " .. tostring(prev) .. " do " .. VERSION)
+    end
+    plugin:log("info", "Shelly factory ready (domyslny transport: " .. defaultTransport
+        .. ", podsiec " .. defaultSubnet .. ".x)")
 end)
 
 plugin:onCleanup(function()
@@ -1112,6 +1124,343 @@ end
 --- Urzadzenia znalezione skanem (id -> { id, ip, product, app })
 function plugin:getDiscovered()
     return discovered
+end
+
+--------------------------------------------------------------------------------
+-- KREATOR (form.json): wykrywanie urzadzen i generowanie modulu
+--------------------------------------------------------------------------------
+
+local DISCOVER_CONCURRENCY = 20   -- skan z kreatora jest jednorazowy, wiec szybszy niz tlo
+local DISCOVER_MQTT_WAIT = 3000   -- ms: tyle czekamy na retained <prefiks>/online od brokera
+local DISCOVER_LIMIT = 25000      -- ms: kreator czeka na odpowiedz najwyzej 30 s
+local MAX_ROWS = 200
+local FEATURE_NAMES = { moc = true, energia = true, napiecie = true, prad = true, temperatura = true }
+
+local function trim(s)
+    return (string.match(tostring(s or ""), "^%s*(.-)%s*$"))
+end
+
+-- 192.168.1 | 192.168.1.x | 192.168.1.0/24 -> "192.168.1"
+local function parseSubnet(s)
+    s = trim(s)
+    return string.match(s, "^(%d+%.%d+%.%d+)%.[%dx]*/?%d*$") or string.match(s, "^(%d+%.%d+%.%d+)$")
+end
+
+-- numery kanalow komponentow switch:N z Shelly.GetStatus; cb({0, 1, ...})
+local function listChannels(ip, cb)
+    getJson(ip, "/rpc/Shelly.GetStatus", HTTP_TIMEOUT, function(st)
+        local list = {}
+        if type(st) == "table" then
+            for k in pairs(st) do
+                local n = string.match(tostring(k), "^switch:(%d+)$")
+                if n then list[#list + 1] = tonumber(n) end
+            end
+        end
+        table.sort(list)
+        cb(list)
+    end)
+end
+
+if type(plugin.discover) == "function" then
+    plugin:discover(function(cfg, done)
+        cfg = type(cfg) == "table" and cfg or {}
+        local subnet = parseSubnet(cfg.subnet) or defaultSubnet
+        local transport = (string.lower(tostring(cfg.transport or "")) == "mqtt") and "mqtt" or "http"
+
+        local rows, rowIds, found = {}, {}, {}
+        local authSkipped = {}
+
+        local function addRow(devId, ch, model, ip, multi)
+            local id = devId .. "_" .. ch
+            if rowIds[id] or #rows >= MAX_ROWS then return end
+            rowIds[id] = true
+            local name = (model ~= "" and model or "Shelly") .. " " .. string.sub(devId, -4)
+            if multi then name = name .. " #" .. (ch + 1) end
+            rows[#rows + 1] = {
+                id = id, device = devId, channel = ch, model = model, ip = ip or "", name = name,
+                transport = transport, topic = "", dout = "", area = "", expose = true,
+                grenton = "", features = "moc,energia"
+            }
+        end
+
+        local ips, seen = {}, {}
+        local function add(ip)
+            if not seen[ip] then seen[ip] = true; ips[#ips + 1] = ip end
+        end
+        for _, ip in pairs(knownIps) do add(ip) end
+        for i = 1, 254 do add(subnet .. "." .. i) end
+
+        local idx, running = 1, 0
+        local scanComplete, mqttDone, finished = false, (transport ~= "mqtt"), false
+
+        local function finish()
+            if finished then return end
+            finished = true
+            -- urzadzenia widoczne tylko w MQTT (domyslny prefiks <model>-<mac>), bez odpowiedzi HTTP
+            for prefix in pairs(onlineSeen) do
+                local model, mac = string.match(string.lower(prefix), "^([%w_]+)%-(%x+)$")
+                if mac and not found[mac] then addRow(mac, 0, model, "", false) end
+            end
+            table.sort(rows, function(a, b)
+                if a.device ~= b.device then return a.device < b.device end
+                return a.channel < b.channel
+            end)
+            if #rows == 0 then
+                local msg = "Nie znaleziono Shelly z przekaznikiem w " .. subnet .. ".x."
+                    .. " Sprawdz podsiec w ustawieniach (zapisz je, potem Wykryj), czy Shelly jest Gen2 lub nowsze i dziala w tej sieci."
+                if #authSkipped > 0 then
+                    msg = msg .. " Pominieto Shelly z haslem (HTTP ich nie obsluguje): " .. table.concat(authSkipped, ", ")
+                end
+                if transport == "mqtt" then
+                    msg = msg .. " Dla MQTT Shelly musi byc polaczone z tym samym brokerem co vCLU (README, krok 4)."
+                end
+                done(nil, msg)
+                return
+            end
+            if #authSkipped > 0 then
+                plugin:log("warn", "Kreator: pominieto Shelly z haslem: " .. table.concat(authSkipped, ", "))
+            end
+            plugin:log("info", "Kreator: znaleziono " .. #rows .. " kanalow w " .. subnet .. ".x")
+            done(rows)
+        end
+
+        local function check()
+            if scanComplete and mqttDone then finish() end
+        end
+
+        local pump
+        pump = function()
+            while running < DISCOVER_CONCURRENCY and idx <= #ips do
+                local ip = ips[idx]
+                idx = idx + 1
+                running = running + 1
+                probe(ip, function(d)
+                    if not d then
+                        running = running - 1
+                        pump()
+                        return
+                    end
+                    found[d.id] = true
+                    rememberIp(d.id, ip)
+                    local model = d.app or d.model or ""
+                    if d.auth and transport == "http" then
+                        running = running - 1
+                        authSkipped[#authSkipped + 1] = d.id
+                        pump()
+                        return
+                    end
+                    listChannels(ip, function(list)
+                        running = running - 1
+                        if #list == 0 and d.auth then
+                            list = { 0 }   -- z haslem nie odczytamy kanalow, MQTT i tak dziala
+                        end
+                        for _, ch in ipairs(list) do
+                            addRow(d.id, ch, model, ip, #list > 1)
+                        end
+                        pump()
+                    end)
+                end)
+            end
+            if running == 0 and idx > #ips and not scanComplete then
+                scanComplete = true
+                check()
+            end
+        end
+
+        if transport == "mqtt" then
+            ensureOnlineWatch()
+            after(DISCOVER_MQTT_WAIT, function()
+                mqttDone = true
+                check()
+            end)
+        end
+        after(DISCOVER_LIMIT, finish)
+        pump()
+    end)
+end
+
+-- prefiks tematu MQTT: te same reguly co w create()
+local function validTopic(t)
+    if t == "" or string.find(t, "[+#]") or string.find(t, "//", 1, true)
+        or string.sub(t, 1, 1) == "/" or string.sub(t, -1) == "/" then
+        return false
+    end
+    local _, slashes = string.gsub(t, "/", "")
+    if slashes + 1 > MAX_TOPIC_LEVELS then return false end
+    return string.sub(t, 1, #SRC_PREFIX) ~= SRC_PREFIX
+end
+
+local function q(s)
+    return string.format("%q", (tostring(s):gsub("[%c]", " ")))
+end
+
+local function parseFeatures(s)
+    local out, used = {}, {}
+    for w in string.gmatch(string.lower(tostring(s or "")), "[%w_]+") do
+        if FEATURE_NAMES[w] and not used[w] then
+            used[w] = true
+            out[#out + 1] = w
+        end
+    end
+    return out
+end
+
+local HELPER_DOUT = [==[
+-- Shelly <-> lokalny DOUT vCLU: Grenton widzi taki DOUT jak zwykly przekaznik.
+local function bindDout(sw, id, name)
+    local ok, dout = pcall(function() return _:get(id) end)
+    if not ok or not dout then
+        log:warn("[Shelly] nie znaleziono DOUT '" .. id .. "' (" .. name .. "), sprawdz ID w panelu vCLU, w Registry")
+        return nil
+    end
+    -- Shelly -> DOUT (tez po wcisnieciu przycisku na gniazdku)
+    sw:onChange(function(new)
+        if dout:getValue() ~= new then dout:set(DOUT.FEATURE_VALUE, new) end
+    end)
+    -- Grenton -> Shelly; gdy komenda sie nie uda, DOUT wraca do prawdziwego stanu
+    local function revertOnFail(ok2)
+        if not ok2 then dout:set(DOUT.FEATURE_VALUE, sw:getValue()) end
+    end
+    dout:add_event(DOUT.EVENT_ON_SWITCH_ON, function()
+        if not sw:isOn() then sw:on(revertOnFail) end
+    end)
+    dout:add_event(DOUT.EVENT_ON_SWITCH_OFF, function()
+        if sw:isOn() then sw:off(revertOnFail) end
+    end)
+    return dout
+end
+]==]
+
+local HELPER_FEATURES = [==[
+-- Pomiary -> cechy uzytkownika na CLU (<prefiks>_moc, <prefiks>_energia ...). Cechy tworzysz w Object Managerze.
+local GETTERS = {
+    moc = "getPower", energia = "getEnergy", napiecie = "getVoltage",
+    prad = "getCurrent", temperatura = "getTemperature"
+}
+local MIN_CHANGE_W = 1                -- wysylaj, gdy moc zmieni sie o tyle watow
+local REFRESH_MS = 5 * 60 * 1000      -- odswiezaj tez co tyle (po restarcie CLU cecha wraca do poczatkowej)
+
+local function exportMeasures(sw, prefix, features)
+    local function push()
+        for _, f in ipairs(features) do
+            local value = sw[GETTERS[f]](sw)
+            if value ~= nil then CLU:set(prefix .. "_" .. f, value) end
+        end
+    end
+    local last = nil
+    sw:onMeasure(function(m)
+        if m.power ~= nil and (last == nil or math.abs(m.power - last) >= MIN_CHANGE_W) then
+            last = m.power
+            push()
+        end
+    end)
+    every(REFRESH_MS, push)
+end
+]==]
+
+if type(plugin.moduleCode) == "function" then
+    plugin:moduleCode(function(cfg, rows)
+        rows = rows or (cfg and cfg.devices) or {}
+        cfg = type(cfg) == "table" and cfg or {}
+        local cluName = trim(cfg.clu)
+        if cluName ~= "" and not string.match(cluName, "^[%w_]+$") then cluName = "" end
+
+        local blocks, needDout, needFeatures, n = {}, false, false, 0
+        local usedIds = {}
+
+        for i, r in ipairs(rows) do
+            local dev = string.lower(trim(r.device))
+            local ch = tonumber(r.channel) or 0
+            if string.match(dev, "^%x+$") and ch >= 0 and ch == math.floor(ch) then
+                local name = trim(r.name)
+                if name == "" then name = "Shelly " .. string.sub(dev, -4) end
+                local transport = (string.lower(trim(r.transport)) == "mqtt") and "mqtt" or "http"
+                local topic = trim(r.topic)
+                local dout = trim(r.dout)
+                local area = trim(r.area)
+                local grenton = trim(r.grenton)
+                local feats = parseFeatures(r.features)
+                local doExpose = (r.expose ~= false and r.expose ~= "false" and r.expose ~= 0)
+
+                local objId = "shelly_" .. dev .. "_" .. math.floor(ch)
+                if usedIds[objId] then
+                    objId = nil   -- ten sam kanal dwa razy: pomijamy duplikat
+                else
+                    usedIds[objId] = true
+                end
+
+                if objId then
+                    n = n + 1
+                    local b = { "do", "    -- " .. (name:gsub("[%c]", " ")) }
+                    local opts = { "deviceId = " .. q(dev), "channel = " .. math.floor(ch), "name = " .. q(name),
+                        "transport = " .. q(transport) }
+                    if transport == "mqtt" and topic ~= "" then
+                        if validTopic(topic) then
+                            opts[#opts + 1] = "topic = " .. q(topic)
+                        else
+                            b[#b + 1] = "    -- pominieto niepoprawny prefiks MQTT " .. q(topic) .. " (1-3 poziomy, bez + i #)"
+                        end
+                    end
+                    b[#b + 1] = "    local ok, sw = pcall(function() return sh:create({ " .. table.concat(opts, ", ") .. " }) end)"
+                    b[#b + 1] = "    if not ok or not sw then"
+                    b[#b + 1] = "        log:error(\"[Shelly] \" .. " .. q(name) .. " .. \": \" .. tostring(sw))"
+                    b[#b + 1] = "    else"
+                    local target = "sw"
+                    if dout ~= "" then
+                        needDout = true
+                        b[#b + 1] = "        local dout = bindDout(sw, " .. q(dout) .. ", " .. q(name) .. ")"
+                        target = "(dout or sw)"
+                    end
+                    if doExpose then
+                        local o = { "name = " .. q(name) }
+                        if area ~= "" then o[#o + 1] = "area = " .. q(area) end
+                        b[#b + 1] = "        expose(" .. target .. ", \"switch\", { " .. table.concat(o, ", ") .. " })"
+                    end
+                    if grenton ~= "" then
+                        if not string.match(grenton, "^[%w_]+$") then
+                            b[#b + 1] = "        -- pominieto cechy: prefiks " .. q(grenton) .. " moze miec tylko litery, cyfry i _"
+                        elseif cluName == "" then
+                            b[#b + 1] = "        -- pominieto cechy: wpisz numer CLU w ustawieniach kreatora (np. CLU221000290)"
+                        elseif #feats == 0 then
+                            b[#b + 1] = "        -- pominieto cechy: wpisz pomiary (moc, energia, napiecie, prad, temperatura)"
+                        else
+                            needFeatures = true
+                            local list = {}
+                            for _, f in ipairs(feats) do list[#list + 1] = q(f) end
+                            b[#b + 1] = "        exportMeasures(sw, " .. q(grenton) .. ", { " .. table.concat(list, ", ") .. " })"
+                        end
+                    end
+                    b[#b + 1] = "    end"
+                    b[#b + 1] = "end"
+                    blocks[#blocks + 1] = table.concat(b, "\n")
+                end
+            end
+        end
+
+        local out = {
+            "-- Shelly (plugin " .. plugin.id .. " " .. VERSION .. ")",
+            "-- Urzadzenia dodane w kreatorze pluginu (Pluginy -> Shelly -> Konfiguruj). Zmiany rob w kreatorze.",
+            "",
+            "local sh = Plugin.getPlugin(" .. q(plugin.id) .. ")",
+            "if not sh then return end",
+            "local log = Logger:getShared()",
+            ""
+        }
+        if needFeatures then
+            out[#out + 1] = "local CLU = " .. cluName .. "   -- CLU z cechami uzytkownika"
+            out[#out + 1] = ""
+        end
+        if needDout then out[#out + 1] = HELPER_DOUT end
+        if needFeatures then out[#out + 1] = HELPER_FEATURES end
+        if n == 0 then
+            out[#out + 1] = "-- nie wybrano zadnego urzadzenia: kliknij Wykryj w kreatorze"
+        end
+        for _, b in ipairs(blocks) do
+            out[#out + 1] = b
+            out[#out + 1] = ""
+        end
+        return table.concat(out, "\n")
+    end)
 end
 
 return plugin
