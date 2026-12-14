@@ -62,6 +62,7 @@ W **Wykresy** dodaj odczyt (do 40); vCLU zbiera go co minutę i rysuje wykres 2 
 - Widok: PIN widoku, a bez niego logowanie do vCLU (opcja „wymagaj logowania”).
 - PIN, który nie ma 4 cyfr, jest pomijany, a moduł pisze o tym w logu.
 - Wrażliwe przełączniki (BRAMA, GARAZ, ALARM, ZAMEK, DRZWI) nie są widoczne przez chmurę, a w domu działają po przytrzymaniu.
+- **Strona Wrażliwe**: wpisz „PIN strony Wrażliwe” (4 cyfry), a zakładka **Wrażliwe** zbierze wszystkie obiekty pasujące do wrażliwych słów. Znikną one z pozostałych stron. Strona ma własny PIN, nie jest udostępniana przez chmurę, a przełączniki nadal działają po przytrzymaniu. Bez tego PIN-u (albo przy wyłączonym ukrywaniu wrażliwych) zakładki nie ma, a obiekty zostają na swoich stronach.
 
 ## Ograniczenia
 - Przetestowana tylko na atrapie vCLU; na żywym vCLU jeszcze nie. Jeśli coś nie działa, prześlij log modułu.
@@ -72,6 +73,7 @@ W **Wykresy** dodaj odczyt (do 40); vCLU zbiera go co minutę i rysuje wykres 2 
 - Ukrycie obiektu to porządek na ekranie, nie zabezpieczenie.
 
 ## Zmiany
+- 0.5.0: osobna strona Wrażliwe z własnym PIN-em. Niesprawdzona na żywym vCLU.
 - 0.4.0: kolory kafli i sekcji, własne czipy z kolorem według progów, przenoszenie wielu obiektów z listy z zaznaczaniem.
 - 0.3.0: miejsce na własne sekcje: `DomDodatki(b)`. Niesprawdzona na żywym vCLU.
 - 0.2.0: suwak lameli na kaflu rolety, stan ruchu i ustawianie pozycji. Niesprawdzona na żywym vCLU.

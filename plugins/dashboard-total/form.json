@@ -7,6 +7,7 @@
     "roles":          { "type": "string",  "default": "",    "label": { "pl": "Rola z chmury dla widoku (puste = wszyscy)", "en": "Cloud role for the view (empty = all)" } },
     "editPin":        { "type": "string",  "default": "",    "label": { "pl": "PIN edytora (4 cyfry, puste = logowanie do vCLU)", "en": "Editor PIN (4 digits, empty = vCLU login)" } },
     "editRoles":      { "type": "string",  "default": "",    "label": { "pl": "Rola z chmury dla edytora (puste = wszyscy)", "en": "Cloud role for the editor (empty = all)" } },
+    "securePin":      { "type": "string",  "default": "",    "label": { "pl": "PIN strony Wrażliwe (4 cyfry, puste = bez osobnej strony)", "en": "PIN of the Sensitive page (4 digits, empty = no separate page)" } },
     "hideSensitive":  { "type": "boolean", "default": true,  "label": { "pl": "Ukrywaj wrażliwe obiekty w aplikacji", "en": "Hide sensitive objects in the app" } },
     "sensitiveWords": { "type": "string",  "default": "BRAMA,GARAZ,ALARM,ZAMEK,DRZWI", "label": { "pl": "Słowa wrażliwych obiektów (po przecinku)", "en": "Sensitive words (comma separated)" } },
     "hide":           { "type": "string",  "default": "",    "label": { "pl": "Ukryj całkiem (fragmenty ścieżek)", "en": "Hide completely (path fragments)" } },
