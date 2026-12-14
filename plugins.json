@@ -229,7 +229,7 @@
     {
       "id": "analiza",
       "name": "Analiza Grenton",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "description": "Głęboka analiza instalacji Grentona na żywo w przeglądarce: zdarzenia, zdrowie CLU, audyt konfiguracji i mapa powiązań. Kreator generuje moduł",
       "author": "VonXavier",
       "path": "plugins/analiza",

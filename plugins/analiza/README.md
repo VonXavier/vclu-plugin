@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.14.0
+# Analiza Grenton (@vonxavier/analiza) 0.15.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -121,3 +121,16 @@ domowej albo przez VPN). Historia (opcjonalnie) trafia do magazynu vCLU; bez tej
 W „Pod obserwacją” można wpisać samo id CLU: zapisywany jest każdy pomiar czasu odpowiedzi (ostatnie 300),
 z wykresem, CSV i liczbą restartów. Alert „odpowiada wolno” korzysta z mediany 10 ostatnich odpowiedzi,
 więc jedna lub dwie długie go nie wywołują; przy 3 z 10 powyżej 1 s pojawia się „miewa długie odpowiedzi”.
+
+## Nowości 0.15.0
+
+- **Czarna skrzynka** (Zdrowie): przy restarcie CLU lub 3 pytaniach bez odpowiedzi zapisuje zdarzenia z ok. 5 minut przed
+  (10 ostatnich przypadków, `analiza-skrzynka.json`).
+- **Własne alarmy** (Alerty): obiekt włączony / wyłączony / poniżej / powyżej dłużej niż podane minuty, opcjonalnie z powiadomieniem.
+- **Czujnik milczy** (alert drobny): czujnik liczbowy, który zwykle zmienia się często, nie zmienia się od co najmniej 6 h.
+- **Zmiany obiektów** (Audyt): dodane, usunięte i przemianowane obiekty CLU widziane przez vCLU.
+- **Czas pracy**: czas włączenia i liczba załączeń wyjść, ściemniaczy i LED (14 dni).
+- **Oś czasu**: do 6 obiektów na wspólnej osi i lista „co po czym”.
+- **Raport**: dzienne podsumowanie (30 dni), bez powiadomień.
+
+Dane trafiają do `analiza-dane.json` w katalogu danych vCLU, jeśli włączony jest zapis historii.
