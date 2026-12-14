@@ -2,7 +2,7 @@
 -- Kreator generuje moduł, który podaje stronę /dashboard/www przez HTTPServer.
 -- Zabezpieczenie (brak, login i hasło albo samo hasło/PIN) zostaje w pluginie (hasło w sekretach); moduł tylko pyta o zgodność.
 
-local VERSION = "0.20.1"
+local VERSION = "0.21.0"
 
 local plugin = Plugin:new("www-dash", {
   name = "www dash",
@@ -502,7 +502,10 @@ body.glass{--bg:#060d18;--fg:#eaf4ff;--card:#0f2236;--btn:#1d3a57;--line:#36587a
 #sidebox .pin.side .sum{font-size:1.2em;font-weight:700;line-height:1.3}
 #sidebox .pin.side .dim{opacity:.6}
 body.hasside #stage.grid{padding-left:268px}
-@media (max-width:640px){#sidebox{position:static;width:auto;margin:8px}body.hasside #stage.grid{padding-left:8px}}
+body.sidefull #sidebox{position:fixed;top:0!important;bottom:0;left:0;width:248px;overflow-y:auto;padding:12px 10px;background:var(--card);border-right:1px solid var(--line);z-index:5;box-sizing:border-box}
+body.sidefull header{padding-left:260px}
+#sideadd{display:none;margin:4px 0;width:100%}body.edit #sideadd{display:block}
+@media (max-width:640px){#sidebox,body.sidefull #sidebox{position:static;width:auto;margin:8px;border:0;background:none;padding:4px}body.sidefull header{padding-left:8px}body.hasside #stage.grid{padding-left:8px}}
 body.matt .pin.tile,body.matt .pin.zone{background-image:none!important;text-shadow:none!important}
 body.matt{--bg:#17181b;--fg:#f2f2f5;--card:#232428;--btn:#34363c;--line:#3f4148;--acc:#ffb347;background:#17181b}
 .matt .pin{border:0!important;border-radius:22px;background:rgba(255,255,255,.07)!important;color:#f2f2f5!important;box-shadow:none;align-items:flex-start;text-align:left;justify-content:space-between;padding:.9em;transition:background .25s,color .25s}
@@ -701,7 +704,8 @@ body .pin.zone.lit{background:radial-gradient(ellipse at center,rgba(var(--gl,25
 <label>Pasek podsumowania u góry <input id="v-badges" type="checkbox"></label>
 <label>Suwaki na kafelkach <input id="v-controls" type="checkbox"></label>
 <label>Panel boczny (siatka kart) <input id="v-side" type="checkbox"></label>
-<details id="v-sidecfg"><summary>Ustawienia panelu bocznego</summary><div id="v-sidelist" class="choices"></div><small>Kartę do panelu przenosisz w trybie edycji przyciskiem ⇥ albo w ⚙ karty.</small></details>
+<label id="v-sidefl">Panel na całą wysokość strony <input id="v-sidefull" type="checkbox"></label>
+<details id="v-sidecfg"><summary>Ustawienia panelu bocznego</summary><div id="v-sidelist" class="choices"></div><small>Kartę do panelu przenosisz w trybie edycji przyciskiem ⇥ albo w ⚙ karty. Własne przyciski (scena, „Zgaś światła”, włącznik) dodasz przyciskiem „+ Przycisk” na dole panelu.</small></details>
 <label>Kolumny (siatka) <select id="v-cols"><option value="">automatycznie</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <details><summary>Plakietki w pasku</summary><div id="v-badgelist" class="choices"></div></details>
 <div class="choices"><button id="v-dup">⧉ Kopiuj widok</button></div>
@@ -1389,8 +1393,11 @@ function inSide(it){var v=views[cur];return !!(v&&v.side&&isGrid()&&it.side)}
 function sidePlace(keep){
  var v=views[cur],sb=$('sidebox'),on=!!(v&&v.side&&isGrid());
  sb.hidden=!on;document.body.classList.toggle('hasside',on);
+ var full=on&&!!v.sideFull;document.body.classList.toggle('sidefull',full);
  if(!on)return;
- sb.style.top=Math.round($('stage').getBoundingClientRect().top+window.pageYOffset+6)+'px';
+ if(full)sb.style.top='';else sb.style.top=Math.round($('stage').getBoundingClientRect().top+window.pageYOffset+6)+'px';
+ var ad=$('sideadd');if(!ad){ad=el('button','','+ Przycisk');ad.id='sideadd';ad.onclick=function(){openAdd();addToSide=true};sb.appendChild(ad)}
+ sb.appendChild(ad);
  var info=$('sideinfo');if(!info){info=el('div','pin side');info.id='sideinfo';sb.insertBefore(info,sb.firstChild)}
  info.innerHTML='';sideFill(info,v.sideShow||null);
  var prev=info;
@@ -1662,7 +1669,9 @@ $('p-all').onclick=function(){
 };
 
 // ---- dodawanie ----
+var addToSide=false;
 function place(it){
+ if(addToSide&&views[cur]&&views[cur].side&&isGrid())it.side=true;
  if(items.length>=250){msg('Najwyżej 250 kart w widoku');return false}
  var n=items.length;it.x=20+(n%5)*15;it.y=22+(Math.floor(n/5)%4)*19;items.push(it);return true
 }
@@ -1680,7 +1689,7 @@ function fillContent(box){
  if(!box.firstChild)box.appendChild(el('small','','Żaden plugin nie udostępnia jeszcze zawartości (zobacz README, krok „Zawartość z pluginów”).'));
  box.appendChild(el('small','','Urządzenia z pluginów (np. Shelly, BleBox) są w zakładce „Moje urządzenia”.'))
 }
-function openAdd(){found=null;if(!editing)setEditing(true);addPicked={};$('a-search').value='';addTab='obj';sheet('addpanel');fillAdd()}
+function openAdd(){addToSide=false;found=null;if(!editing)setEditing(true);addPicked={};$('a-search').value='';addTab='obj';sheet('addpanel');fillAdd()}
 function fillAdd(){
  var box=$('a-list');box.innerHTML='';
  $('a-tobj').classList.toggle('active',addTab==='obj');$('a-tcard').classList.toggle('active',addTab==='card');
@@ -1908,7 +1917,7 @@ var lightQuery=window.matchMedia('(prefers-color-scheme: light)');
 function applyTheme(){var t=theme==='auto'?(lightQuery.matches?'light':''):theme;document.body.classList.remove('light','black','blue','glass','matt');if(t)document.body.classList.add(t)}
 if(lightQuery.addEventListener)lightQuery.addEventListener('change',function(){applyTheme();redraw()});
 function adopt(r){
- views=r.views.map(function(v){return{id:v.id,name:v.name,icon:v.icon,type:v.type,badges:v.badges,controls:v.controls,cols:v.cols,badgeSet:v.badgeSet&&arr(v.badgeSet),side:v.side,sideShow:v.sideShow&&arr(v.sideShow),badgePaths:v.badgePaths,items:Array.isArray(v.items)?v.items:[]}});
+ views=r.views.map(function(v){return{id:v.id,name:v.name,icon:v.icon,type:v.type,badges:v.badges,controls:v.controls,cols:v.cols,badgeSet:v.badgeSet&&arr(v.badgeSet),side:v.side,sideFull:v.sideFull,sideShow:v.sideShow&&arr(v.sideShow),badgePaths:v.badgePaths,items:Array.isArray(v.items)?v.items:[]}});
  theme=r.theme||'';applyTheme()
 }
 function load(){
@@ -2009,7 +2018,7 @@ $('newview').onclick=function(){
  var free=freeId();if(!free){msg('Najwyżej 12 widoków');return}
  views.push({id:free,name:'Widok '+free,items:[]});photos[free]='';save();show(views.length-1);openView()
 };
-function openView(){var v=views[cur];$('v-name').value=v.name;$('v-icon').value=v.icon||'';$('v-type').value=v.type||'';$('v-badges').checked=!!v.badges;$('v-controls').checked=!!v.controls;$('v-side').checked=!!v.side;fillSide();$('v-cols').value=v.cols||'';fillBadges();sheet('viewpanel')}
+function openView(){var v=views[cur];$('v-name').value=v.name;$('v-icon').value=v.icon||'';$('v-type').value=v.type||'';$('v-badges').checked=!!v.badges;$('v-controls').checked=!!v.controls;$('v-side').checked=!!v.side;$('v-sidefull').checked=!!v.sideFull;fillSide();$('v-cols').value=v.cols||'';fillBadges();sheet('viewpanel')}
 $('viewcfg').onclick=openView;
 $('v-name').onchange=function(){var n=this.value.trim();if(!n)return;views[cur].name=n;save();tabs();draw()};
 $('v-icon').onchange=function(){var n=this.value.trim();if(n)views[cur].icon=n;else delete views[cur].icon;save();tabs()};
@@ -2021,7 +2030,8 @@ function fillSide(){
   c.onchange=function(){var set=(v.sideShow||SIDE_NAMES.map(function(y){return y[0]})).filter(function(y){return y!==x[0]});if(c.checked)set.push(x[0]);v.sideShow=set;save();draw()};
   l.appendChild(c);l.appendChild(el('span','',x[1]));box.appendChild(l)})
 }
-$('v-side').onchange=function(){if(this.checked)views[cur].side=true;else{delete views[cur].side;arr(views[cur].items).forEach(function(i){delete i.side})}save();show(cur)};
+$('v-side').onchange=function(){if(this.checked)views[cur].side=true;else{delete views[cur].side;delete views[cur].sideFull;arr(views[cur].items).forEach(function(i){delete i.side})}save();show(cur)};
+$('v-sidefull').onchange=function(){if(this.checked)views[cur].sideFull=true;else delete views[cur].sideFull;save();draw()};
 $('v-controls').onchange=function(){if(this.checked)views[cur].controls=true;else delete views[cur].controls;save();redraw()};
 function fillBadges(){
  var v=views[cur],box=$('v-badgelist');box.innerHTML='';
@@ -2850,7 +2860,7 @@ route("/dashboard/api/layout", "GET,POST", function(req)
       views[#views + 1] = { id = id, cols = num(v.cols, 1, 6), badgeSet = badgeSet, badgePaths = badgePaths, name = str(v.name, 120) or ("Widok " .. id), icon = str(v.icon, 16),
                             type = v.type == "grid" and "grid" or nil, badges = v.badges == true or nil,
                             controls = v.controls == true or nil,
-                            side = v.side == true or nil, sideShow = sideShow,
+                            side = v.side == true or nil, sideFull = (v.side == true and v.sideFull == true) or nil, sideShow = sideShow,
                             items = items }
     end
   end
