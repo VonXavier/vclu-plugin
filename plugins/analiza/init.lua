@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.15.0"
+local VERSION = "0.15.1"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -296,7 +296,7 @@ function renderEvents(){
 }
 let polling=false;
 async function poll(){
-  if(polling)return; polling=true;
+  if(polling||document.hidden)return; polling=true;
   try{
     let d=await api('live?since='+since);
     if(started&&d.started!==started){events=[];d=await api('live?since=0')}
@@ -310,7 +310,7 @@ async function poll(){
     const a=$('alerts'); a.replaceChildren();
     for(const x of arr(d.alerts).slice(-5).reverse())a.append(el('div',clock(x.t)+'  '+label(x.path)+': '+x.text,'card warn'));
     document.querySelector('[data-t="alerts2"]').textContent=d.problems?'Alerty ('+d.problems+')':'Alerty';
-    $('status').textContent='na żywo od '+when(d.started); $('status').className='m';
+    $('status').textContent='na żywo od '+when(d.started)+(d.mem?' · pamięć modułu '+Math.round(d.mem/1024)+' MB':''); $('status').className='m';
   }catch(e){$('status').textContent='brak połączenia: '+e.message; $('status').className='bad'}
   polling=false;
 }
@@ -996,7 +996,7 @@ $('mfilter').onchange=e=>{
 };
 
 loadRules(); loadObjects(); poll(); setInterval(poll,1500);
-setInterval(()=>{if($('live').classList.contains('on')||$('health').classList.contains('on'))loadObjects()},5000);
+setInterval(()=>{if(!document.hidden&&($('live').classList.contains('on')||$('health').classList.contains('on')))loadObjects()},5000);
 </script>
 </body>
 </html>
@@ -1520,7 +1520,8 @@ local function zapamietajZakres(e)
 end
 
 -- Dane dodatkowe: czas pracy, raport dzienny, czujniki, spis obiektów, czarna skrzynka ------------
-local dane = { praca = {}, raport = {}, czujniki = {}, zmiany = {}, spis = false }
+local dane = { praca = {}, raport = {}, czujniki = {}, zmiany = {} }
+local spisObiektow = false          -- osobny plik: duży i rzadko się zmienia
 local skrzynka, daneZmiana = {}, false
 local ZAPIS_DANYCH = PAMIEC and DIR ~= nil
 
@@ -1551,14 +1552,27 @@ end
 do
     local t = czytajPlik("analiza-dane.json")
     if t then
-        for _, k in ipairs({ "praca", "raport", "czujniki", "zmiany", "spis" }) do
+        for _, k in ipairs({ "praca", "raport", "czujniki", "zmiany" }) do
             if type(t[k]) == "table" then dane[k] = t[k] end
         end
     end
+    spisObiektow = czytajPlik("analiza-spis.json") or false
     skrzynka = czytajPlik("analiza-skrzynka.json") or {}
 end
 
 local function dzien(wstecz) return os.date("%Y-%m-%d", os.time() - (wstecz or 0) * 86400) end
+local dzisCache, dzisCzas = "", 0
+local function dzis()                    -- wołane przy każdym zdarzeniu: data liczona najwyżej co 30 s
+    local now = os.time()
+    if now - dzisCzas >= 30 or dzisCache == "" then dzisCache, dzisCzas = dzien(), now end
+    return dzisCache
+end
+local rodzajCache = {}
+local function rodzaj(path)              -- DOU, DIN... z id obiektu, liczone raz
+    local k = rodzajCache[path]
+    if k == nil then k = path:match("%.(%u+)%d+$") or false rodzajCache[path] = k end
+    return k or ""
+end
 
 local function usunStare(map, dni)
     local granica, stare = dzien(dni - 1), {}
@@ -1567,7 +1581,7 @@ local function usunStare(map, dni)
 end
 
 local function raportDnia()
-    local d = dzien()
+    local d = dzis()
     local r = dane.raport[d]
     if not r then
         -- z poprzednich dni zostaje 20 najaktywniejszych
@@ -1595,7 +1609,7 @@ local wlaczone = {}                     -- ścieżka -> od kiedy czas nie zosta�
 local function wlaczony(v) return v == true or (tonumber(v) or 0) > 0 end
 
 local function wpisPracy(path)
-    local d = dzien()
+    local d = dzis()
     local t = dane.praca[d]
     if not t then
         usunStare(dane.praca, 14)
@@ -1616,7 +1630,7 @@ local function nalicz(path, now)
 end
 
 local function liczPrace(path, value, now)
-    if not PRACA_RODZAJE[path:match("%.(%u+)%d+$") or ""] or value == nil then return end
+    if not PRACA_RODZAJE[rodzaj(path)] or value == nil then return end
     if wlaczony(value) then
         if not wlaczone[path] then
             wlaczone[path] = now
@@ -1652,7 +1666,7 @@ local ileCzujnikow = 0
 for _ in pairs(dane.czujniki) do ileCzujnikow = ileCzujnikow + 1 end
 
 local function liczCzujnik(path, value, now)
-    if type(value) == "boolean" or not tonumber(value) or NIE_CZUJNIK[path:match("%.(%u+)%d+$") or ""] then return end
+    if type(value) == "boolean" or not tonumber(value) or NIE_CZUJNIK[rodzaj(path)] then return end
     local c = dane.czujniki[path]
     if not c then
         if ileCzujnikow >= 500 then return end
@@ -1701,7 +1715,8 @@ local function porownajObiekty()
         end
     end
     if n == 0 then return end
-    local stare = dane.spis
+    local stare = spisObiektow
+    local nowe_ile = 0
     if stare then
         local nowe = {}
         for path, name in pairs(teraz) do
@@ -1714,6 +1729,7 @@ local function porownajObiekty()
                 else teraz[path] = name end      -- całego CLU chwilowo nie ma: nie zgłaszamy
             end
         end
+        nowe_ile = #nowe
         if #nowe > 0 then
             local r = raportDnia()
             r.changes = (r.changes or 0) + #nowe
@@ -1725,8 +1741,8 @@ local function porownajObiekty()
             while #dane.zmiany > 200 do table.remove(dane.zmiany, 1) end
         end
     end
-    dane.spis = teraz
-    daneZmiana = true
+    spisObiektow = teraz
+    if stare == false or nowe_ile > 0 then piszPlik("analiza-spis.json", teraz) end
 end
 local function bezpiecznie(fn)
     return function()
@@ -1736,9 +1752,23 @@ local function bezpiecznie(fn)
 end
 setTimeout(bezpiecznie(porownajObiekty), 90000)
 setInterval(bezpiecznie(porownajObiekty), 600000)
+local ostatniZapis, ostatniaPamiec = os.time(), os.time()
 setInterval(bezpiecznie(function()
+    if not DODATKI then return end
     naliczWszystko()
-    if daneZmiana and piszPlik("analiza-dane.json", dane) then daneZmiana = false end
+    local now = os.time()
+    if daneZmiana and now - ostatniZapis >= 600 then       -- plik jest duży: zapis najwyżej co 10 minut
+        local t0 = __go_time_ms()
+        if piszPlik("analiza-dane.json", dane) then daneZmiana = false end
+        ostatniZapis = now
+        local ms = math.floor(__go_time_ms() - t0)
+        if ms > 200 then log:warn("[Analiza] zapis danych trwał " .. ms .. " ms") end
+    end
+    if now - ostatniaPamiec >= 600 then
+        ostatniaPamiec = now
+        local ok, kb = pcall(collectgarbage, "count")
+        if ok then log:info("[Analiza] pamięć modułu: " .. math.floor(kb / 1024) .. " MB") end
+    end
 end), 60000)
 
 -- własne alarmy: warunek trwający dłużej niż podane minuty
@@ -1798,8 +1828,10 @@ local function onChange(e)
     if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
     observe(e)
     zapamietajZakres(e)
-    local dobrze, blad = pcall(zdarzenieDodatkowe, e)
-    if not dobrze then log:warn("[Analiza] " .. tostring(blad)) end
+    if DODATKI then
+        local dobrze, blad = pcall(zdarzenieDodatkowe, e)
+        if not dobrze then log:warn("[Analiza] " .. tostring(blad)) end
+    end
     local obj = _registry[e.path]
     local nazwa = type(obj) == "table" and rawget(obj, "_name")
     if type(nazwa) == "string" and nazwa:find("PowerSupplyVoltage", 1, true) then volt[e.path] = tonumber(e.value)
@@ -1827,9 +1859,11 @@ local function onChange(e)
     local s = stats[e.path]
     if not s then s = { n = 0, from = now, burst = 0, hours = {} } stats[e.path] = s end
     s.n, s.last = s.n + 1, now
-    local rap = raportDnia()
-    rap.events = rap.events + 1
-    rap.top[e.path] = (rap.top[e.path] or 0) + 1
+    if DODATKI then
+        local rap = raportDnia()
+        rap.events = rap.events + 1
+        rap.top[e.path] = (rap.top[e.path] or 0) + 1
+    end
     local h = math.floor(now / 3600)
     s.hours[h] = (s.hours[h] or 0) + 1
     s.hours[h - 24] = nil
@@ -2240,7 +2274,9 @@ local function alertList()
     return active, muted
 end
 
+local ostatniaKontrola = 0
 local function sprawdz()
+    ostatniaKontrola = os.time()
     local ok, err = pcall(wykryj)
     if not ok then log:warn("[Analiza] alerty: " .. tostring(err)) end
 end
@@ -2351,7 +2387,8 @@ route("/analiza/api/live", function(req)
     for _, id in ipairs(findClus()) do clus[#clus + 1] = health[id] end
     local pilne = 0
     for _, a in ipairs((alertList())) do if a.level ~= "info" then pilne = pilne + 1 end end
-    return json({ problems = pilne, seq = seq, events = list, clus = clus, alerts = alerts, now = os.time(), started = started })
+    local _, kb = pcall(collectgarbage, "count")
+    return json({ mem = tonumber(kb), problems = pilne, seq = seq, events = list, clus = clus, alerts = alerts, now = os.time(), started = started })
 end)
 
 route("/analiza/api/history", function()
@@ -2386,7 +2423,7 @@ route("/analiza/api/rules-save", function(req)
 end, "POST")
 
 route("/analiza/api/alerts", function()
-    sprawdz()
+    if os.time() - ostatniaKontrola >= 15 then sprawdz() end
     local active, muted = alertList()
     return json({ active = active, muted = muted, past = minione })
 end)
@@ -2537,6 +2574,7 @@ plugin:moduleCode(function(cfg)
         "local HISTORIA = " .. num(cfg.history, 2000, 100, 10000),
         "local PAMIEC = " .. tostring(cfg.persist ~= false),
         "local POWIADOMIENIA = " .. tostring(cfg.notify ~= false),
+        "local DODATKI = " .. tostring(cfg.extras ~= false),
         "local INFLUX = " .. tostring(cfg.influx == true),
         "local ARCHIWUM = " .. tostring(cfg.archive == true),
         "local RAZEM_MAX = " .. num(cfg.archiveMaxGb, 10, 1, 1000) * 1024 * 1024 * 1024,

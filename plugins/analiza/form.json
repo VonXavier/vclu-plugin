@@ -52,6 +52,12 @@
         "en": "In memory, cleared by a restart"
       }
     },
+    "extras": {
+      "type": "boolean",
+      "default": true,
+      "label": { "pl": "Raport, czas pracy, czujniki, czarna skrzynka", "en": "Report, run time, sensors, black box" },
+      "description": { "pl": "Wyłącz, jeśli vCLU jest mocno obciążony: moduł przestaje liczyć je przy każdej zmianie stanu", "en": "Turn off if vCLU is under heavy load" }
+    },
     "persist": {
       "type": "boolean",
       "default": true,
