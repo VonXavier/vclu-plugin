@@ -16,6 +16,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | [Dashboard Total](plugins/dashboard-total/README.md) | Natywny dashboard vCLU: edycja w aplikacji, pokoje, sceny, plany, energia, wykresy i plan domu. |
 | [BleBox](plugins/blebox/README.md) | Steruje urządzeniami switchBox, switchBoxD i gateBox po lokalnym HTTP, bez chmury. |
 | [Energetyczny Kompas](plugins/energetyczny-kompas/README.md) | Dane z Energetycznego Kompasu PSE: zalecenie „zużywaj / oszczędzaj” na bieżącą i następną godzinę, wiatr, fotowoltaika i zapotrzebowanie jako czujniki i sygnały dla Grentona. |
+| [Gree](plugins/gree/README.md) | Klimatyzatory Gree lokalnie po UDP, bez chmury: kreator znajduje je w sieci, termostat (temperatura, tryb, wentylator, nawiew) w Home Assistancie i HomeKit, włącz/wyłącz dla Grentona przez DOUT. |
 | [Home Assistant](plugins/home-assistant/README.md) | Wciąga encje Home Assistanta do vCLU jednym kreatorem (światła, przełączniki, zamki, czujniki, rolety, termostaty, wentylatory, odtwarzacze, odkurzacze, listy zadań, sceny; wywołuje usługi i zdarzenia HA) i opcjonalnie przypisuje je do obiektów Grenton. |
 | [Grenton](plugins/grenton-ha/README.md) | Pokazuje obiekty Grenton w Home Assistancie: kreator wykrywa obiekty CLU, Ty wybierasz które, jako co, z jaką nazwą i w którym pomieszczeniu. Drugi kierunek to plugin Home Assistant. |
 | [IFTTT](plugins/ifttt/README.md) | Wysyła zdarzenia do IFTTT i przyjmuje z niego polecenia, bez otwierania portów. |

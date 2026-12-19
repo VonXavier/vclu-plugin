@@ -1,0 +1,44 @@
+{
+  "id": "gree",
+  "name": "Gree",
+  "version": "0.1.0",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.14.0"
+  },
+  "permissions": {
+    "udp": {
+      "ports": [
+        7000
+      ],
+      "broadcast": [
+        7000
+      ],
+      "why": {
+        "pl": "Szukanie klimatyzatorów Gree w sieci domowej (rozgłoszenie) i sterowanie nimi lokalnie, port 7000",
+        "en": "Finds Gree air conditioners on the home network (broadcast) and controls them locally, port 7000"
+      }
+    }
+  },
+  "description": "Klimatyzatory Gree lokalnie po UDP, bez chmury: kreator znajduje je w sieci, termostat w Home Assistancie i HomeKit, włącz/wyłącz dla Grentona przez DOUT",
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": [
+    "init.lua",
+    "form.json",
+    "README.md"
+  ],
+  "docs": [
+    {
+      "title": "README",
+      "file": "README.md"
+    }
+  ],
+  "tags": [
+    "gree",
+    "klimatyzacja",
+    "udp",
+    "hvac"
+  ]
+}
