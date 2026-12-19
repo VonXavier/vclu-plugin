@@ -112,6 +112,30 @@
           "en": "The ID of a free DOUT from the Registry, e.g. CLU.DOU5048. Grenton sees it as a normal relay: it turns the air conditioner on and off, the state goes both ways"
         }
       },
+      "modes": {
+        "type": "boolean",
+        "default": true,
+        "label": {
+          "pl": "Tryby jako przełączniki",
+          "en": "Modes as switches"
+        },
+        "description": {
+          "pl": "Osobny przełącznik na każdy tryb (auto, chłodzenie, osuszanie, wentylator, grzanie), bo termostat w vCLU nie ma listy wyboru trybu. Włączony przełącznik = klimatyzator pracuje w tym trybie",
+          "en": "A separate switch for each mode (auto, cool, dry, fan, heat), because the vCLU thermostat has no mode list. A switch that is on = the air conditioner runs in that mode"
+        }
+      },
+      "extras": {
+        "type": "boolean",
+        "default": false,
+        "label": {
+          "pl": "Dodatkowe funkcje",
+          "en": "Extra functions"
+        },
+        "description": {
+          "pl": "Bieg wentylatora 0-5, nawiew góra-dół i lewo-prawo, światło wyświetlacza, turbo, cichy, zdrowie, X-Fan, sen i tryb oszczędny jako osobne obiekty. Domyślnie wyłączone, żeby nie zaśmiecać dashboardu",
+          "en": "Fan speed 0-5, vertical and horizontal swing, display light, turbo, quiet, health, X-Fan, sleep and eco as separate objects. Off by default so the dashboard is not cluttered"
+        }
+      },
       "expose": {
         "type": "boolean",
         "default": true,
