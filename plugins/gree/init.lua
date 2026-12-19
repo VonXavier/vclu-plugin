@@ -1,5 +1,5 @@
 --[[
-    Gree plugin dla vCLU (v0.1.2, Plugin API 2, vclu 1.14+)
+    Gree plugin dla vCLU (v0.1.3, Plugin API 2, vclu 1.14+)
 
     Klimatyzatory Gree (i marki na tym samym module Wi-Fi: Cooper&Hunter, Funai, EWT, Sinclair,
     Kaisai i inne) lokalnie po UDP, port 7000, bez chmury i bez aplikacji Gree+.
@@ -33,7 +33,7 @@
     plugin znajduje klimatyzator rozgloszeniem UDP i sam sledzi zmiane adresu (DHCP).
 ]]
 
-local VERSION = "0.1.2"
+local VERSION = "0.1.3"
 
 local plugin = Plugin:new("gree", {
     name = "Gree",
@@ -260,7 +260,6 @@ end
 --------------------------------------------------------------------------------
 
 local Gree = {}
-Gree.__index = Gree
 
 local function fire(list, ...)
     local copy = {}
@@ -796,7 +795,7 @@ function plugin:create(options)
     if instances[mac] then return instances[mac] end
     local isSim = (mac == SIM_MAC)
 
-    local obj = setmetatable({
+    local obj = {
         mac = mac,
         id = options.id or ("gree_" .. mac),
         name = trim(options.name) ~= "" and trim(options.name) or ("Gree " .. string.sub(mac, -4)),
@@ -805,7 +804,11 @@ function plugin:create(options)
         tempOffset = tonumber(options.tempOffset),
         st = {}, queue = {}, handlers = {}, powerHandlers = {},
         fails = 0, online = nil, known = false, busy = false
-    }, Gree)
+    }
+    -- sandbox vclu nie ma setmetatable: metody kopiujemy do obiektu
+    for name, fn in pairs(Gree) do
+        if type(fn) == "function" then obj[name] = fn end
+    end
     instances[mac] = obj
     if obj.ip and not isSim then byIp[obj.ip] = obj end
     plugin:log("info", "Gree " .. obj.name .. ": dodano (" .. mac .. ", adres " .. tostring(obj.ip or "jeszcze nieznany") .. ")")
