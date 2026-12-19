@@ -9,10 +9,10 @@ Co dostajesz:
 - **termostat** w Home Assistancie i HomeKit: temperatura w pokoju, temperatura zadana, tryb,
 - w skryptach: tryb, wentylator, nawiew, światło wyświetlacza, turbo, cichy, zdrowie, X-Fan i temperatura w pokoju.
 
-> **Status:** wersja wstępna 0.1.1. Szyfrowanie i protokół sprawdzone na symulatorze klimatyzatora zgodnym z protokołem Gree,
+> **Status:** wersja wstępna 0.1.2. Szyfrowanie i protokół sprawdzone na symulatorze klimatyzatora zgodnym z protokołem Gree,
 > **jeszcze nie na prawdziwym urządzeniu**. Jeśli coś nie działa, zajrzyj do **Debug → Logs** i daj znać, co tam widać.
 
-Wersja 0.1.1 (Plugin API 2, vCLU 1.14 lub nowsze).
+Wersja 0.1.2 (Plugin API 2, vCLU 1.14 lub nowsze).
 
 ---
 
