@@ -59,7 +59,7 @@
     {
       "id": "gree",
       "name": "Gree",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Klimatyzatory Gree lokalnie po UDP, bez chmury: kreator znajduje je w sieci, termostat w Home Assistancie i HomeKit, włącz/wyłącz dla Grentona przez DOUT",
       "author": "VonXavier",
       "path": "plugins/gree",
