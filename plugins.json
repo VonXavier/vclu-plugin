@@ -57,6 +57,16 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "gree",
+      "name": "Gree",
+      "version": "0.1.0",
+      "description": "Klimatyzatory Gree lokalnie po UDP, bez chmury: kreator znajduje je w sieci, termostat w Home Assistancie i HomeKit, włącz/wyłącz dla Grentona przez DOUT",
+      "author": "VonXavier",
+      "path": "plugins/gree",
+      "tags": ["gree", "klimatyzacja", "udp", "hvac"],
+      "requires": { "vclu": ">=1.14.0" }
+    },
+    {
       "id": "home-assistant",
       "name": "Home Assistant",
       "version": "0.3.1",
