@@ -9,10 +9,10 @@ Co dostajesz:
 - **termostat** w Home Assistancie i HomeKit: temperatura w pokoju, temperatura zadana, tryb,
 - w skryptach: tryb, wentylator, nawiew, światło wyświetlacza, turbo, cichy, zdrowie, X-Fan i temperatura w pokoju.
 
-> **Status:** wersja wstępna 0.1.0. Szyfrowanie i protokół sprawdzone na symulatorze klimatyzatora zgodnym z protokołem Gree,
+> **Status:** wersja wstępna 0.1.1. Szyfrowanie i protokół sprawdzone na symulatorze klimatyzatora zgodnym z protokołem Gree,
 > **jeszcze nie na prawdziwym urządzeniu**. Jeśli coś nie działa, zajrzyj do **Debug → Logs** i daj znać, co tam widać.
 
-Wersja 0.1.0 (Plugin API 2, vCLU 1.14 lub nowsze).
+Wersja 0.1.1 (Plugin API 2, vCLU 1.14 lub nowsze).
 
 ---
 
@@ -53,6 +53,7 @@ Otwórz **Plugins → Gree → Konfiguruj**.
 | Pole | Co wpisać |
 |---|---|
 | **Odczyt stanu co** | Co ile sekund vCLU pyta klimatyzator o stan. Domyślnie 5 s. Zmiany z pilota pojawią się po tylu sekundach |
+| **Klimatyzator testowy (symulator)** | Do wypróbowania wtyczki bez prawdziwego klimatyzatora (patrz niżej) |
 | **Podsieć do skanowania (opcjonalnie)** | Zostaw puste. Wpisz (np. `192.168.1`) tylko wtedy, gdy kreator w kroku 3.2 niczego nie znajdzie, mimo że klimatyzator jest w tej samej sieci |
 
 Zapisz ustawienia.
@@ -82,6 +83,12 @@ Dla każdego klimatyzatora ustaw:
 | **Wystaw do Home Assistant i HomeKit** | Zostaw włączone, jeśli ich używasz. Jeśli nie, nic się nie stanie |
 
 Zapisz. Wtyczka sama wygeneruje moduł z kodem i uruchomi się (w logach pojawi się `Gree ready`, a potem dla każdego klimatyzatora `sparowano` i `online`).
+
+### Wypróbuj bez klimatyzatora (symulator)
+
+Chcesz zobaczyć, jak to działa, zanim kupisz albo podłączysz klimatyzator? Włącz w ustawieniach **Klimatyzator testowy (symulator)**, zapisz i kliknij **Wykryj**:
+na liście pojawi się dodatkowo fikcyjny **Gree testowy (symulator)**, który odpowiada jak prawdziwy (włączanie, tryb, temperatura zadana, wentylator, nawiew).
+Nie używa sieci. Dodaj go, sprawdź DOUT i termostat, a potem **cofnij**: wyłącz symulator, zapisz, usuń jego wiersz z listy i kliknij **Wykryj**, żeby wrócić do prawdziwych klimatyzatorów.
 
 ---
 

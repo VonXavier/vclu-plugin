@@ -1,5 +1,5 @@
 --[[
-    Gree plugin dla vCLU (v0.1.0, Plugin API 2, vclu 1.14+)
+    Gree plugin dla vCLU (v0.1.1, Plugin API 2, vclu 1.14+)
 
     Klimatyzatory Gree (i marki na tym samym module Wi-Fi: Cooper&Hunter, Funai, EWT, Sinclair,
     Kaisai i inne) lokalnie po UDP, port 7000, bez chmury i bez aplikacji Gree+.
@@ -33,7 +33,7 @@
     plugin znajduje klimatyzator rozgloszeniem UDP i sam sledzi zmiane adresu (DHCP).
 ]]
 
-local VERSION = "0.1.0"
+local VERSION = "0.1.1"
 
 local plugin = Plugin:new("gree", {
     name = "Gree",
@@ -64,6 +64,13 @@ local COLS = { "Pow", "Mod", "SetTem", "WdSpd", "Air", "Blo", "Health", "SwhSlp"
 local MODE_NAME = { [0] = "auto", [1] = "cool", [2] = "dry", [3] = "fan_only", [4] = "heat" }
 local MODE_CODE = { auto = 0, cool = 1, dry = 2, fan = 3, fan_only = 3, heat = 4 }
 local FAN_CODE = { auto = 0, low = 1, medium = 2, high = 3 }
+
+-- Klimatyzator testowy (symulator): wlaczany w ustawieniach kreatora, bez sieci i bez prawdziwego urzadzenia.
+local SIM_MAC = "5a5a5a5a5a01"
+local simEnabled = false
+local simSt = { Pow = 0, Mod = 1, SetTem = 24, WdSpd = 0, Air = 0, Blo = 0, Health = 0, SwhSlp = 0, Lig = 1,
+    SwingLfRig = 0, SwUpDn = 0, Quiet = 0, Tur = 0, StHt = 0, TemUn = 0, HeatCoolType = 0, TemRec = 0,
+    SvSt = 0, TemSen = 63 }
 
 local interval = 5          -- s, odczyt stanu
 local sweepSubnet = ""      -- opcjonalnie: podsiec, w ktorej skan idzie tez bezposrednio (gdy rozgloszenie nie dochodzi)
@@ -276,7 +283,37 @@ end
 -- Jedno zapytanie naraz na urzadzenie. kind: "bind" (t=bindok), "status" (t=dat), "cmd" (t=res)
 local EXPECT = { bind = "bindok", status = "dat", cmd = "res" }
 
+local function simAnswer(kind, json)
+    if kind == "bind" then return { t = "bindok", key = "simulatedkey0001", r = 200 } end
+    if kind == "status" then
+        local dat = {}
+        for i, c in ipairs(COLS) do dat[i] = simSt[c] end
+        return { t = "dat", r = 200, cols = COLS, dat = dat }
+    end
+    -- polecenie: {"opt":["Pow","Mod"],"p":[1,4],"t":"cmd"}
+    local opt = string.match(json, '"opt":%[(.-)%]') or ""
+    local p = string.match(json, '"p":%[(.-)%]') or ""
+    local names, vals = {}, {}
+    for c in string.gmatch(opt, '"(%w+)"') do names[#names + 1] = c end
+    for v in string.gmatch(p, "(%-?%d+)") do vals[#vals + 1] = tonumber(v) end
+    for i, c in ipairs(names) do
+        if vals[i] ~= nil then simSt[c] = vals[i] end
+    end
+    return { t = "res", r = 200 }
+end
+
 local function transact(self, kind, json, generic, cb)
+    if self.mac == SIM_MAC then
+        local await = { kind = kind, cb = cb }
+        self.await = await
+        after(30, function()
+            if self.await == await then
+                self.await = nil
+                call(cb, simAnswer(kind, json))
+            end
+        end)
+        return
+    end
     local s = socket()
     if not s or not self.ip then call(cb, nil) return end
     local key = generic and GENERIC_KEY or self.key
@@ -708,6 +745,7 @@ plugin:onInit(function(config, info)
     sub = string.match(sub, "^(%d+%.%d+%.%d+)%.?x?$") or ""
     sweepSubnet = sub
 
+    simEnabled = type(config) == "table" and (config.simulator == true or config.simulator == "true")
     local prev = type(info) == "table" and info.previousVersion or nil
     if prev and prev ~= "" and prev ~= VERSION then
         plugin:log("info", "Gree: aktualizacja z " .. tostring(prev) .. " do " .. VERSION)
@@ -742,21 +780,22 @@ function plugin:create(options)
         error("gree: deviceId to adres MAC klimatyzatora, 12 znakow hex (np. f4911e7bc3a2)")
     end
     if instances[mac] then return instances[mac] end
+    local isSim = (mac == SIM_MAC)
 
     local obj = setmetatable({
         mac = mac,
         id = options.id or ("gree_" .. mac),
         name = trim(options.name) ~= "" and trim(options.name) or ("Gree " .. string.sub(mac, -4)),
-        ip = validIp(options.ip) and options.ip or knownIps[mac],
-        key = keys[mac],
+        ip = isSim and "symulator" or (validIp(options.ip) and options.ip or knownIps[mac]),
+        key = (not isSim) and keys[mac] or nil,
         tempOffset = tonumber(options.tempOffset),
         st = {}, queue = {}, handlers = {}, powerHandlers = {},
         fails = 0, online = nil, known = false, busy = false
     }, Gree)
     instances[mac] = obj
-    if obj.ip then byIp[obj.ip] = obj end
+    if obj.ip and not isSim then byIp[obj.ip] = obj end
     after(500, function() pollLoop(obj) end)
-    scanThrottled(true)
+    if not isSim then scanThrottled(true) end
     return obj
 end
 
@@ -784,8 +823,7 @@ if type(plugin.discover) == "function" then
         cfg = type(cfg) == "table" and cfg or {}
         local sub = string.match(trim(cfg.subnet), "^(%d+%.%d+%.%d+)%.?x?$")
         if sub then sweepSubnet = sub end
-        local before = {}
-        for mac in pairs(discovered) do before[mac] = true end
+        local withSim = (cfg.simulator == true or cfg.simulator == "true")
         unsupported = {}
         if not scan() then
             done(nil, "Brak gniazda UDP. Zatwierdz uprawnienia pluginu (UDP, port 7000) na stronie Plugins i spróbuj ponownie.")
@@ -799,6 +837,10 @@ if type(plugin.discover) == "function" then
                     name = d.name ~= "" and d.name or ("Gree " .. string.sub(mac, -4)),
                     area = "", dout = "", expose = true
                 }
+            end
+            if withSim then
+                rows[#rows + 1] = { id = SIM_MAC, device = SIM_MAC, model = "symulator", ip = "symulator",
+                    name = "Gree testowy (symulator)", area = "", dout = "", expose = true }
             end
             table.sort(rows, function(a, b) return a.device < b.device end)
             while #rows > MAX_ROWS do table.remove(rows) end

@@ -7,7 +7,10 @@
       "min": 2,
       "max": 120,
       "unit": "s",
-      "label": { "pl": "Odczyt stanu co", "en": "Read the state every" },
+      "label": {
+        "pl": "Odczyt stanu co",
+        "en": "Read the state every"
+      },
       "description": {
         "pl": "Jak często vCLU pyta klimatyzator o stan (zmiany z pilota pojawią się po tylu sekundach)",
         "en": "How often vCLU asks the air conditioner for its state (changes from the remote show up after this long)"
@@ -15,10 +18,25 @@
     },
     "subnet": {
       "type": "string",
-      "label": { "pl": "Podsieć do skanowania (opcjonalnie)", "en": "Subnet to scan (optional)" },
+      "label": {
+        "pl": "Podsieć do skanowania (opcjonalnie)",
+        "en": "Subnet to scan (optional)"
+      },
       "description": {
         "pl": "Zostaw puste, jeśli vCLU i klimatyzator są w tej samej sieci. Gdy kreator nic nie znajduje, wpisz trzy pierwsze liczby adresu, np. 192.168.1 (sprawdzimy .1 do .254), zapisz i kliknij Wykryj",
         "en": "Leave empty if vCLU and the air conditioner are on the same network. If the wizard finds nothing, enter the first three numbers of the address, e.g. 192.168.1 (we check .1 to .254), save and click Discover"
+      }
+    },
+    "simulator": {
+      "type": "boolean",
+      "default": false,
+      "label": {
+        "pl": "Klimatyzator testowy (symulator)",
+        "en": "Test air conditioner (simulator)"
+      },
+      "description": {
+        "pl": "Do wypróbowania wtyczki bez prawdziwego klimatyzatora: Wykryj pokaże dodatkowo fikcyjny klimatyzator, który odpowiada jak prawdziwy. Wyłącz, zapisz i kliknij Wykryj, żeby wrócić do prawdziwych urządzeń",
+        "en": "To try the plugin without a real air conditioner: Discover also lists a fictional one that answers like a real one. Turn it off, save and click Discover to go back to the real devices"
       }
     }
   },
@@ -30,38 +48,65 @@
         "type": "string",
         "required": true,
         "readonly": true,
-        "label": { "pl": "Id", "en": "Id" }
+        "label": {
+          "pl": "Id",
+          "en": "Id"
+        }
       },
       "device": {
         "type": "string",
         "required": true,
         "readonly": true,
-        "label": { "pl": "Adres MAC", "en": "MAC address" },
-        "description": { "pl": "Identyfikator klimatyzatora, wykryty automatycznie", "en": "The air conditioner's identifier, detected automatically" }
+        "label": {
+          "pl": "Adres MAC",
+          "en": "MAC address"
+        },
+        "description": {
+          "pl": "Identyfikator klimatyzatora, wykryty automatycznie",
+          "en": "The air conditioner's identifier, detected automatically"
+        }
       },
       "model": {
         "type": "string",
         "readonly": true,
-        "label": { "pl": "Model", "en": "Model" }
+        "label": {
+          "pl": "Model",
+          "en": "Model"
+        }
       },
       "ip": {
         "type": "string",
         "readonly": true,
-        "label": { "pl": "Adres IP", "en": "IP address" },
-        "description": { "pl": "Tylko informacja. Wtyczka sama śledzi zmianę adresu", "en": "Information only. The plugin follows address changes by itself" }
+        "label": {
+          "pl": "Adres IP",
+          "en": "IP address"
+        },
+        "description": {
+          "pl": "Tylko informacja. Wtyczka sama śledzi zmianę adresu",
+          "en": "Information only. The plugin follows address changes by itself"
+        }
       },
       "name": {
         "type": "string",
         "required": true,
-        "label": { "pl": "Nazwa", "en": "Name" }
+        "label": {
+          "pl": "Nazwa",
+          "en": "Name"
+        }
       },
       "area": {
         "type": "string",
-        "label": { "pl": "Pomieszczenie", "en": "Room" }
+        "label": {
+          "pl": "Pomieszczenie",
+          "en": "Room"
+        }
       },
       "dout": {
         "type": "string",
-        "label": { "pl": "DOUT w vCLU (dla Grentona)", "en": "DOUT in vCLU (for Grenton)" },
+        "label": {
+          "pl": "DOUT w vCLU (dla Grentona)",
+          "en": "DOUT in vCLU (for Grenton)"
+        },
         "description": {
           "pl": "ID wolnego DOUT z Registry, np. CLU.DOU5048. Grenton widzi go jako zwykły przekaźnik: włącza i wyłącza klimatyzator, stan wraca w obie strony",
           "en": "The ID of a free DOUT from the Registry, e.g. CLU.DOU5048. Grenton sees it as a normal relay: it turns the air conditioner on and off, the state goes both ways"
@@ -70,7 +115,10 @@
       "expose": {
         "type": "boolean",
         "default": true,
-        "label": { "pl": "Wystaw do Home Assistant i HomeKit", "en": "Expose to Home Assistant and HomeKit" },
+        "label": {
+          "pl": "Wystaw do Home Assistant i HomeKit",
+          "en": "Expose to Home Assistant and HomeKit"
+        },
         "description": {
           "pl": "Jako termostat: temperatura w pokoju i zadana. Nie używasz ich? Zostaw bez zmian, nic się nie stanie",
           "en": "As a thermostat: room and target temperature. Don't use them? Leave it as is, nothing happens"
