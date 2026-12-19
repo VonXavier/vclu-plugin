@@ -7,12 +7,13 @@ Co dostajesz:
 - kreator sam **znajduje klimatyzatory w sieci**,
 - włączanie i wyłączanie z Grentona przez wirtualny **DOUT** w vCLU (w Object Managerze wygląda jak zwykły przekaźnik),
 - **termostat** w Home Assistancie i HomeKit: temperatura w pokoju, temperatura zadana, tryb,
+- **tryby jako przełączniki** (auto, chłodzenie, osuszanie, wentylator, grzanie), bo termostat w vCLU nie ma listy wyboru trybu,
 - w skryptach: tryb, wentylator, nawiew, światło wyświetlacza, turbo, cichy, zdrowie, X-Fan i temperatura w pokoju.
 
-> **Status:** wersja wstępna 0.1.3. Szyfrowanie i protokół sprawdzone na symulatorze klimatyzatora zgodnym z protokołem Gree,
+> **Status:** wersja wstępna 0.2.0. Szyfrowanie i protokół sprawdzone na symulatorze klimatyzatora zgodnym z protokołem Gree,
 > **jeszcze nie na prawdziwym urządzeniu**. Jeśli coś nie działa, zajrzyj do **Debug → Logs** i daj znać, co tam widać.
 
-Wersja 0.1.3 (Plugin API 2, vCLU 1.14 lub nowsze).
+Wersja 0.2.0 (Plugin API 2, vCLU 1.14 lub nowsze).
 
 ---
 
@@ -80,6 +81,8 @@ Dla każdego klimatyzatora ustaw:
 | **Nazwa** | Jak ma się nazywać w Home Assistancie i HomeKit, np. `Klimatyzacja salon` |
 | **Pomieszczenie** | Opcjonalnie, np. `Salon` |
 | **DOUT w vCLU (dla Grentona)** | Opcjonalnie. ID **wolnego DOUT** z **Registry** w panelu vCLU, np. `CLU.DOU5048`. Grenton zobaczy go jak zwykły przekaźnik |
+| **Tryby jako przełączniki** | Zostaw włączone: dla klimatyzatora powstanie pięć przełączników (auto, chłodzenie, osuszanie, wentylator, grzanie). Włączony przełącznik oznacza, że klimatyzator pracuje w tym trybie; włączenie innego przełącza tryb, a wyłączenie aktywnego wyłącza klimatyzator |
+| **Dodatkowe funkcje** | Opcjonalnie: bieg wentylatora 0-5, nawiew góra-dół i lewo-prawo, światło wyświetlacza, turbo, cichy, zdrowie, X-Fan, sen i tryb oszczędny jako osobne obiekty. Domyślnie wyłączone |
 | **Wystaw do Home Assistant i HomeKit** | Zostaw włączone, jeśli ich używasz. Jeśli nie, nic się nie stanie |
 
 Zapisz. Wtyczka sama wygeneruje moduł z kodem i uruchomi się (w logach pojawi się `Gree ready`, a potem dla każdego klimatyzatora `sparowano` i `online`).
@@ -116,7 +119,9 @@ klima:on()
 klima:off()
 klima:setMode("cool")        -- auto, cool, dry, fan_only, heat (wlacza klimatyzator)
 klima:setSetpoint(23)        -- 16 do 30
-klima:setFan("auto")         -- auto, low, medium, high albo 0 do 5
+klima:setFan("auto")         -- auto, low, medium_low, medium, medium_high, high albo 0 do 5
+klima:setPreset("eco")       -- none, eco, away (grzanie 8 C), boost (turbo), sleep
+klima:setSwingV(3)           -- pion 0-11, poziom: setSwingH(0-6), jak pozycje w Home Assistant
 klima:setSwing("vertical")   -- off, vertical, horizontal, both
 klima:setLight(false)        -- swiatlo wyswietlacza
 klima:setTurbo(true)

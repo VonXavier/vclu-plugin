@@ -1,5 +1,5 @@
 --[[
-    Gree plugin dla vCLU (v0.1.3, Plugin API 2, vclu 1.14+)
+    Gree plugin dla vCLU (v0.2.0, Plugin API 2, vclu 1.14+)
 
     Klimatyzatory Gree (i marki na tym samym module Wi-Fi: Cooper&Hunter, Funai, EWT, Sinclair,
     Kaisai i inne) lokalnie po UDP, port 7000, bez chmury i bez aplikacji Gree+.
@@ -33,7 +33,7 @@
     plugin znajduje klimatyzator rozgloszeniem UDP i sam sledzi zmiane adresu (DHCP).
 ]]
 
-local VERSION = "0.1.3"
+local VERSION = "0.2.0"
 
 local plugin = Plugin:new("gree", {
     name = "Gree",
@@ -63,7 +63,11 @@ local COLS = { "Pow", "Mod", "SetTem", "WdSpd", "Air", "Blo", "Health", "SwhSlp"
 -- Mod: 0 auto, 1 chlodzenie, 2 osuszanie, 3 wentylator, 4 grzanie
 local MODE_NAME = { [0] = "auto", [1] = "cool", [2] = "dry", [3] = "fan_only", [4] = "heat" }
 local MODE_CODE = { auto = 0, cool = 1, dry = 2, fan = 3, fan_only = 3, heat = 4 }
-local FAN_CODE = { auto = 0, low = 1, medium = 2, high = 3 }
+local FAN_CODE = { auto = 0, low = 1, medium_low = 2, medium = 3, medium_high = 4, high = 5 }
+local FAN_NAME = { [0] = "auto", "low", "medium_low", "medium", "medium_high", "high" }
+-- presety jak w integracji Gree w Home Assistant: kazdy to jedna kolumna Gree
+local PRESET_LIST = { "eco", "away", "boost", "sleep" }
+local PRESET_COL = { eco = "SvSt", away = "StHt", boost = "Tur", sleep = "SwhSlp" }
 
 -- Klimatyzator testowy (symulator): wlaczany w ustawieniach kreatora, bez sieci i bez prawdziwego urzadzenia.
 local SIM_MAC = "5a5a5a5a5a01"
@@ -364,7 +368,8 @@ local function signature(self)
     local st = self.st
     return table.concat({ tostring(self:getTemperature()), tostring(st.SetTem), tostring(st.Pow), tostring(st.Mod),
         tostring(st.WdSpd), tostring(st.SwUpDn), tostring(st.SwingLfRig), tostring(st.Lig), tostring(st.Tur),
-        tostring(st.Quiet), tostring(st.Health), tostring(st.Blo), tostring(st.SwhSlp) }, "|")
+        tostring(st.Quiet), tostring(st.Health), tostring(st.Blo), tostring(st.SwhSlp), tostring(st.SvSt),
+        tostring(st.StHt) }, "|")
 end
 
 -- wpisuje odczytane wartosci i zglasza zmiany
@@ -561,11 +566,11 @@ function Gree:set(_, v)
 end
 function Gree:setValue(v) self:set(nil, v) end
 
---- Wentylator: "auto", "low", "medium", "high" albo 0..5 (0 = auto)
+--- Wentylator: "auto", "low", "medium_low", "medium", "medium_high", "high" albo 0..5 (0 = auto)
 function Gree:setFan(v, cb)
     local code = FAN_CODE[string.lower(tostring(v))] or tonumber(v)
     if code == nil or code < 0 or code > 5 then
-        plugin:log("warn", "Gree: nieznana predkosc wentylatora '" .. tostring(v) .. "' (auto, low, medium, high, 0-5)")
+        plugin:log("warn", "Gree: nieznana predkosc wentylatora '" .. tostring(v) .. "' (auto, low, medium_low, medium, medium_high, high, 0-5)")
         call(cb, false)
         return
     end
@@ -601,6 +606,57 @@ function Gree:setRaw(col, value, cb)
     if not string.match(tostring(col), "^%w+$") or tonumber(value) == nil then call(cb, false) return end
     sendCommand(self, { { tostring(col), tonumber(value) } }, cb)
 end
+
+
+--- Preset jak w Home Assistant: "none", "eco" (oszczednosc), "away" (grzanie 8 C), "boost" (turbo), "sleep" (sen).
+-- Ustawienie presetu najpierw wylacza pozostale
+function Gree:setPreset(name, cb)
+    name = string.lower(tostring(name))
+    if name ~= "none" and not PRESET_COL[name] then
+        plugin:log("warn", "Gree: nieznany preset '" .. name .. "' (none, eco, away, boost, sleep)")
+        call(cb, false)
+        return
+    end
+    local list = {}
+    for _, p in ipairs(PRESET_LIST) do
+        list[#list + 1] = { PRESET_COL[p], p == name and 1 or 0 }
+    end
+    sendCommand(self, list, cb)
+end
+function Gree:getPreset()
+    for _, p in ipairs(PRESET_LIST) do
+        if self.st[PRESET_COL[p]] == 1 then return p end
+    end
+    if self.known then return "none" end
+    return nil
+end
+function Gree:presets() return { "none", "eco", "away", "boost", "sleep" } end
+
+--- Nawiew w pionie 0..11 i w poziomie 0..6 (jak pozycje w Home Assistant):
+--- pion: 0 domyslny, 1 caly zakres, 2-6 stale pozycje od gory do dolu, 7-11 zakresy
+--- poziom: 0 domyslny, 1 caly zakres, 2 lewo, 3 lewo-srodek, 4 srodek, 5 prawo-srodek, 6 prawo
+function Gree:setSwingV(v, cb)
+    v = tonumber(v)
+    if v == true then v = 1 end
+    if not v or v < 0 or v > 11 then call(cb, false) return end
+    sendCommand(self, { { "SwUpDn", v } }, cb)
+end
+function Gree:setSwingH(v, cb)
+    v = tonumber(v)
+    if not v or v < 0 or v > 6 then call(cb, false) return end
+    sendCommand(self, { { "SwingLfRig", v } }, cb)
+end
+
+-- Nazwy jak w interfejsie climate Home Assistanta
+function Gree:setHvacMode(m, cb) self:setMode(m, cb) end
+function Gree:setFanMode(m, cb) self:setFan(m, cb) end
+function Gree:setSwingMode(m, cb) self:setSwing(m, cb) end
+function Gree:getFanMode()
+    local v = self.st.WdSpd
+    return v ~= nil and FAN_NAME[v] or nil
+end
+function Gree:fanModes() return { "auto", "low", "medium_low", "medium", "medium_high", "high" } end
+function Gree:swingModes() return { "off", "vertical", "horizontal", "both" } end
 
 -- Odczyty
 
@@ -854,12 +910,12 @@ if type(plugin.discover) == "function" then
                 rows[#rows + 1] = {
                     id = mac, device = mac, model = d.model ~= "" and d.model or "Gree", ip = d.ip,
                     name = d.name ~= "" and d.name or ("Gree " .. string.sub(mac, -4)),
-                    area = "", dout = "", expose = true
+                    area = "", dout = "", expose = true, modes = true, extras = false
                 }
             end
             if withSim then
                 rows[#rows + 1] = { id = SIM_MAC, device = SIM_MAC, model = "symulator", ip = "symulator",
-                    name = "Gree testowy (symulator)", area = "", dout = "", expose = true }
+                    name = "Gree testowy (symulator)", area = "", dout = "", expose = true, modes = true, extras = false }
             end
             table.sort(rows, function(a, b) return a.device < b.device end)
             while #rows > MAX_ROWS do table.remove(rows) end
@@ -881,6 +937,101 @@ if type(plugin.discover) == "function" then
         end)
     end)
 end
+
+local HELPER_CONTROLS = [==[
+-- Gree: tryby i funkcje jako osobne przelaczniki. Termostat w vCLU nie ma listy wyboru trybu,
+-- wiec kazdy tryb jest przelacznikiem: wlaczony = klimatyzator pracuje w tym trybie.
+local function control(ac, spec)
+    local o, cbs, last = {}, {}, spec.get()
+    function o:get() return spec.get() end
+    function o:getValue() return spec.get() end
+    function o:isOn() return spec.get() == 1 end
+    function o:set(_, v)
+        if spec.number then
+            spec.set(tonumber(v) or 0)
+        else
+            spec.set(v == true or v == 1 or v == "1" or v == "on" or v == "ON")
+        end
+    end
+    function o:setValue(v) self:set(nil, v) end
+    function o:switchOn() spec.set(true) end
+    function o:switchOff() spec.set(false) end
+    function o:onChange(cb)
+        cbs[#cbs + 1] = cb
+        return function()
+            for i, c in ipairs(cbs) do
+                if c == cb then table.remove(cbs, i) return end
+            end
+        end
+    end
+    ac:onChange(function()
+        local now = spec.get()
+        if now == last then return end
+        local old = last
+        last = now
+        local copy = {}
+        for i, c in ipairs(cbs) do copy[i] = c end
+        for _, c in ipairs(copy) do pcall(c, now, old) end
+    end)
+    return o
+end
+
+local MODES = {
+    { "auto", "auto" }, { "cool", "chłodzenie" }, { "dry", "osuszanie" },
+    { "fan_only", "wentylator" }, { "heat", "grzanie" }
+}
+
+local function addControls(ac, mac, name, area, withModes, withExtras)
+    local function add(key, label, spec, kind, o)
+        o = o or {}
+        o.path = "gree." .. mac .. "_" .. key
+        o.name = name .. " " .. label
+        if area ~= "" then o.area = area end
+        expose(control(ac, spec), kind or "switch", o)
+    end
+    local function flag(on) return on and 1 or 0 end
+    if withModes then
+        for _, m in ipairs(MODES) do
+            local mode = m[1]
+            add("mode_" .. mode, m[2], {
+                get = function() return flag(ac:isOn() and ac:getMode() == mode) end,
+                set = function(on)
+                    if on then ac:setMode(mode) elseif ac:isOn() and ac:getMode() == mode then ac:off() end
+                end
+            })
+        end
+    end
+    if withExtras then
+        add("fan", "bieg wentylatora 0-5", {
+            number = true,
+            get = function() return ac:getRaw("WdSpd") or 0 end,
+            set = function(v) ac:setFan(math.floor(v + 0.5)) end
+        }, "number", { min = 0, max = 5, step = 1 })
+        add("swing", "nawiew góra-dół", {
+            get = function() return flag((ac:getRaw("SwUpDn") or 0) ~= 0) end,
+            set = function(on) ac:setSwingV(on and 1 or 0) end
+        })
+        add("swing_h", "nawiew lewo-prawo", {
+            get = function() return flag((ac:getRaw("SwingLfRig") or 0) ~= 0) end,
+            set = function(on) ac:setSwingH(on and 1 or 0) end
+        })
+        local flags = {
+            { "light", "światło", "Lig", "setLight" }, { "turbo", "turbo", "Tur", "setTurbo" },
+            { "quiet", "cichy", "Quiet", "setQuiet" }, { "health", "zdrowie", "Health", "setHealth" },
+            { "xfan", "X-Fan", "Blo", "setXfan" }, { "sleep", "sen", "SwhSlp", "setSleep" },
+            { "eco", "oszczędny", "SvSt", "setRaw" }
+        }
+        for _, f in ipairs(flags) do
+            add(f[1], f[2], {
+                get = function() return flag((ac:getRaw(f[3]) or 0) ~= 0) end,
+                set = function(on)
+                    if f[4] == "setRaw" then ac:setRaw(f[3], on and 1 or 0) else ac[f[4]](ac, on) end
+                end
+            })
+        end
+    end
+end
+]==]
 
 local HELPER_DOUT = [==[
 -- Gree <-> lokalny DOUT vCLU: Grenton widzi taki DOUT jak zwykly przekaznik (wlacz/wylacz klimatyzator).
@@ -912,7 +1063,7 @@ if type(plugin.moduleCode) == "function" then
     plugin:moduleCode(function(cfg, rows)
         rows = rows or (cfg and cfg.devices) or {}
 
-        local blocks, needDout, n = {}, false, 0
+        local blocks, needDout, needControls, n = {}, false, false, 0
         local usedIds = {}
 
         for _, r in ipairs(rows) do
@@ -925,6 +1076,8 @@ if type(plugin.moduleCode) == "function" then
                 local dout = trim(r.dout)
                 local area = trim(r.area)
                 local doExpose = (r.expose ~= false and r.expose ~= "false" and r.expose ~= 0)
+                local withModes = (r.modes ~= false and r.modes ~= "false" and r.modes ~= 0)
+                local withExtras = (r.extras == true or r.extras == "true" or r.extras == 1)
 
                 local b = { "do", "    -- " .. (name:gsub("[%c]", " ")) }
                 b[#b + 1] = "    local ok, ac = pcall(function() return gr:create({ deviceId = " .. q(mac)
@@ -937,9 +1090,14 @@ if type(plugin.moduleCode) == "function" then
                     b[#b + 1] = "        bindDout(ac, " .. q(dout) .. ", " .. q(name) .. ")"
                 end
                 if doExpose then
-                    local o = { "name = " .. q(name), "min = " .. MIN_TEMP, "max = " .. MAX_TEMP }
+                    local o = { "path = " .. q("gree." .. mac), "name = " .. q(name), "min = " .. MIN_TEMP, "max = " .. MAX_TEMP }
                     if area ~= "" then o[#o + 1] = "area = " .. q(area) end
                     b[#b + 1] = "        expose(ac, \"climate\", { " .. table.concat(o, ", ") .. " })"
+                    if withModes or withExtras then
+                        needControls = true
+                        b[#b + 1] = "        addControls(ac, " .. q(mac) .. ", " .. q(name) .. ", " .. q(area) .. ", "
+                            .. tostring(withModes) .. ", " .. tostring(withExtras) .. ")"
+                    end
                 end
                 b[#b + 1] = "    end"
                 b[#b + 1] = "end"
@@ -957,6 +1115,7 @@ if type(plugin.moduleCode) == "function" then
             ""
         }
         if needDout then out[#out + 1] = HELPER_DOUT end
+        if needControls then out[#out + 1] = HELPER_CONTROLS end
         if n == 0 then
             out[#out + 1] = "-- nie wybrano zadnego klimatyzatora: kliknij Wykryj w kreatorze"
         end
