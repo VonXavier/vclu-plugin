@@ -1,5 +1,5 @@
 --[[
-    Gree plugin dla vCLU (v0.1.1, Plugin API 2, vclu 1.14+)
+    Gree plugin dla vCLU (v0.1.2, Plugin API 2, vclu 1.14+)
 
     Klimatyzatory Gree (i marki na tym samym module Wi-Fi: Cooper&Hunter, Funai, EWT, Sinclair,
     Kaisai i inne) lokalnie po UDP, port 7000, bez chmury i bez aplikacji Gree+.
@@ -33,7 +33,7 @@
     plugin znajduje klimatyzator rozgloszeniem UDP i sam sledzi zmiane adresu (DHCP).
 ]]
 
-local VERSION = "0.1.1"
+local VERSION = "0.1.2"
 
 local plugin = Plugin:new("gree", {
     name = "Gree",
@@ -398,6 +398,11 @@ end
 
 local function onFail(self)
     self.fails = self.fails + 1
+    if self.fails == 1 and not self.failLogged then
+        self.failLogged = true
+        plugin:log("warn", "Gree " .. self.name .. ": brak odpowiedzi z " .. tostring(self.ip)
+            .. (self.key and " na odczyt stanu" or " na parowanie") .. ", probuje ponownie")
+    end
     if self.fails >= MAX_FAILS then
         setOnline(self, false)
         self.fails = 0
@@ -424,12 +429,17 @@ local function readStatus(self, done)
         function(inner)
             if inner and type(inner.cols) == "table" and type(inner.dat) == "table" and tonumber(inner.r) == 200 then
                 self.fails = 0
+                self.failLogged = false
                 setOnline(self, true)
                 applyValues(self, inner.cols, inner.dat)
                 done(true)
             else
                 -- brak odpowiedzi albo klucz juz nie pasuje: przy nastepnym obiegu sparujemy ponownie
-                if inner then self.key = nil; keys[self.mac] = nil end
+                if inner then
+                    plugin:log("warn", "Gree " .. self.name .. ": nieoczekiwana odpowiedz na odczyt (r="
+                        .. tostring(inner.r) .. "), paruje ponownie")
+                    self.key = nil; keys[self.mac] = nil
+                end
                 done(false)
             end
         end)
@@ -455,6 +465,10 @@ pollLoop = function(self)
             schedule(self)
         end
         if not self.ip then
+            if not self.noIpLogged then
+                self.noIpLogged = true
+                plugin:log("warn", "Gree " .. self.name .. ": nie znam adresu, szukam w sieci (rozgloszenie UDP 7000)")
+            end
             scanThrottled(false)
             done()
             schedule(self, 2000)
@@ -794,6 +808,7 @@ function plugin:create(options)
     }, Gree)
     instances[mac] = obj
     if obj.ip and not isSim then byIp[obj.ip] = obj end
+    plugin:log("info", "Gree " .. obj.name .. ": dodano (" .. mac .. ", adres " .. tostring(obj.ip or "jeszcze nieznany") .. ")")
     after(500, function() pollLoop(obj) end)
     if not isSim then scanThrottled(true) end
     return obj
@@ -832,6 +847,7 @@ if type(plugin.discover) == "function" then
         after(DISCOVER_WAIT, function()
             local rows = {}
             for mac, d in pairs(discovered) do
+                rememberIp(mac, d.ip)
                 rows[#rows + 1] = {
                     id = mac, device = mac, model = d.model ~= "" and d.model or "Gree", ip = d.ip,
                     name = d.name ~= "" and d.name or ("Gree " .. string.sub(mac, -4)),
