@@ -147,6 +147,16 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "rotenso",
+      "name": "Rotenso",
+      "version": "0.1.0",
+      "description": "Klimatyzatory Rotenso (NetHome Plus, protokół Midea) lokalnie po TCP: kreator znajduje je w sieci, termostat w Home Assistancie i HomeKit, włącz/wyłącz dla Grentona przez DOUT",
+      "author": "VonXavier",
+      "path": "plugins/rotenso",
+      "tags": ["rotenso", "midea", "nethome", "klimatyzacja", "hvac"],
+      "requires": { "vclu": ">=1.14.0" }
+    },
+    {
       "id": "shelly",
       "name": "Shelly",
       "version": "0.5.0",

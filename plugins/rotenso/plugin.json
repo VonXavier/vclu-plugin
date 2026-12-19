@@ -1,0 +1,65 @@
+{
+  "id": "rotenso",
+  "name": "Rotenso",
+  "version": "0.1.0",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.14.0"
+  },
+  "permissions": {
+    "udp": {
+      "ports": [
+        6445,
+        20086
+      ],
+      "broadcast": [
+        6445,
+        20086
+      ],
+      "why": {
+        "pl": "Szukanie klimatyzatorów Rotenso (moduł NetHome Plus) w sieci domowej przez rozgłoszenie, porty 6445 i 20086",
+        "en": "Finds Rotenso air conditioners (NetHome Plus module) on the home network by broadcast, ports 6445 and 20086"
+      }
+    },
+    "tcp": {
+      "ports": [
+        6444
+      ],
+      "why": {
+        "pl": "Lokalne sterowanie klimatyzatorem po TCP, port 6444",
+        "en": "Local control of the air conditioner over TCP, port 6444"
+      }
+    },
+    "internet": {
+      "hosts": [
+        "mapp.appsmb.com"
+      ],
+      "why": {
+        "pl": "Tylko raz, przy dodawaniu klimatyzatora z szyfrowaniem V3: pobranie klucza urządzenia z chmury NetHome Plus. Sterowanie działa potem lokalnie",
+        "en": "Only once, when adding an air conditioner with V3 encryption: fetches the device key from the NetHome Plus cloud. Control is local afterwards"
+      }
+    }
+  },
+  "description": "Klimatyzatory Rotenso (NetHome Plus, protokół Midea) lokalnie po TCP: kreator znajduje je w sieci, termostat w Home Assistancie i HomeKit, włącz/wyłącz dla Grentona przez DOUT",
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": [
+    "init.lua",
+    "form.json",
+    "README.md"
+  ],
+  "docs": [
+    {
+      "title": "README",
+      "file": "README.md"
+    }
+  ],
+  "tags": [
+    "rotenso",
+    "midea",
+    "nethome",
+    "klimatyzacja",
+    "hvac"
+  ]
+}
