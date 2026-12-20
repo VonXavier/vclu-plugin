@@ -6,6 +6,8 @@ Plugin pilnuje Twoich paczek InPost i daje znać Grentonowi, gdy:
 - paczka jest **gotowa do odbioru** w paczkomacie,
 - paczka została **odebrana**.
 
+Do tego przyjdzie **powiadomienie w aplikacji vCLU** na telefony domowników (przez chmurę vCLU).
+
 Instrukcja jest dla osoby, która nie zna Lua. Wszystko ustawiasz **klikając w panelu vCLU**
 (kreator pluginu). Nie musisz pisać ani wklejać kodu.
 
@@ -14,7 +16,7 @@ Instrukcja jest dla osoby, która nie zna Lua. Wszystko ustawiasz **klikając w 
 1. Co kilka minut czyta Twojego Gmaila (tylko do odczytu) i szuka maili od InPost.
 2. Wyciąga z nich 24-cyfrowe numery przesyłek.
 3. Pyta publiczne API InPost o status każdej paczki (bez logowania, bez klucza InPost).
-4. Gdy status się zmieni, wysyła sygnał do wskazanych wyjść Grentona.
+4. Gdy status się zmieni, wysyła sygnał do wskazanych wyjść Grentona i powiadomienie do aplikacji vCLU.
 
 **Ograniczenia, które warto znać od razu:**
 
@@ -25,7 +27,7 @@ Instrukcja jest dla osoby, która nie zna Lua. Wszystko ustawiasz **klikając w 
 - **Liczba paczek nie trafi do Grentona jako liczba.** Wirtualny moduł DOUT8T ma tylko
   wejście analogowe, którego wartości vCLU nie ustawia z kodu. Zamiast liczby dostajesz
   cztery "poziomy": wyjście ON, gdy czeka co najmniej 1, 2, 3 albo 4 paczki.
-- Plugin nie zna kodu odbioru paczki ani numeru telefonu. To dane z aplikacji InPost.
+- Kod odbioru, numer telefonu i termin odbioru plugin bierze z maila „Paczka już na Ciebie czeka” (od wersji 0.4.0). Bez takiego maila w skrzynce ich nie zna.
 
 ## 2. Co będzie potrzebne
 
@@ -45,6 +47,12 @@ Instrukcja jest dla osoby, która nie zna Lua. Wszystko ustawiasz **klikając w 
    `oauth2.googleapis.com` i `gmail.googleapis.com`) oraz **MQTT** (tylko temat `vclu/inpost/#`,
    do ręcznego dodawania numerów). Zatwierdź.
 5. Plugin pojawi się w **Installed**. Śledzenie paczek ruszy dopiero po przejściu kreatora (krok 5).
+
+### Aktualizacja z wersji 0.2.x lub 0.3.x do 0.4.0
+
+Po aktualizacji (0.3.0 dodało powiadomienia, 0.4.0 kod odbioru) wejdź w **Plugins → InPost Paczki → Konfiguruj**, przejdź kreator i kliknij **Zapisz**
+w kroku „Kod modułu". Dopiero wtedy vCLU zapisze nowy moduł z powiadomieniami. Potem kliknij **Reload Lua Runtime**.
+Jeśli w module zostało `paczki:track("...")` ze starym numerem testowym, możesz je usunąć.
 
 ### Aktualizacja z wersji 0.1.x
 
@@ -145,6 +153,10 @@ W panelu vCLU wejdź w **Plugins**, znajdź **InPost Paczki** na liście **Insta
 | Które maile przeszukiwać | Zostaw domyślne, chyba że chcesz zmienić (krok 5.6) |
 | Sprawdzaj pocztę co | Domyślnie 300 s |
 | Sprawdzaj status paczek co | Domyślnie 600 s |
+| Powiadomienia w aplikacji vCLU | Zostaw włączone. Wymaga, żeby vCLU było połączone z chmurą vCLU i żeby aplikacja vCLU była zainstalowana na telefonach |
+| Pokaż kod odbioru i telefon w powiadomieniu | Domyślnie wyłączone. Włącz, jeśli chcesz mieć kod w telefonie (patrz 5.4a) |
+| Powiadom też o nowej paczce w drodze | Włączone: dostaniesz też krótką wiadomość o nowej paczce. Wyłączone: tylko „czeka w paczkomacie” i „odebrana” |
+| Kto dostaje powiadomienia | Wszyscy domownicy albo tylko administratorzy |
 | Wyjścia DOUT (7 pól) | Ścieżki wyjść Grentona z kroku 7.4. Możesz zostawić puste i wrócić po kroku 7 |
 
 Tokeny (`Client secret`, `Refresh token`) vCLU przechowuje osobno, w pliku ustawień
@@ -169,6 +181,34 @@ nie są wysyłane. Samo śledzenie paczek już działa.
 Jeśli w logu jest `[InPost] plugin ... nie jest wczytany`, sprawdź w **Plugins → Installed**, czy plugin ma
 znaczek **enabled** i nie czeka na zgodę.
 
+### 5.4a Powiadomienia w aplikacji vCLU
+
+Powiadomienia wysyła moduł zapisany przez kreator (plugin sam nie ma jeszcze takiego uprawnienia w vCLU).
+Dostajesz trzy rodzaje:
+
+| Kiedy | Tytuł | Priorytet |
+|---|---|---|
+| Plugin znalazł nową paczkę (można wyłączyć) | Nowa paczka InPost | zwykły |
+| Paczka czeka w paczkomacie | Paczka czeka w paczkomacie (z numerem paczkomatu) | wysoki |
+| Paczka odebrana | Paczka odebrana | zwykły |
+
+**Kod odbioru w powiadomieniu (opcjonalnie).** Po włączeniu pola „Pokaż kod odbioru i telefon” powiadomienie
+„czeka w paczkomacie” zawiera kod odbioru, numer telefonu i termin odbioru, np.
+`Gotowa do odbioru - paczkomat XXX01M. Kod odbioru: 123456, telefon +48700000000. Do 14.12 12:24`.
+Dane plugin odczytuje z maila InPost „Paczka już na Ciebie czeka”. Jeśli mail przyjdzie po statusie
+„czeka”, powiadomienie z kodem zastąpi wcześniejsze. Uwaga: powiadomienie idzie przez chmurę vCLU do osób
+wybranych w polu „Kto dostaje powiadomienia”. Kod otwiera paczkomat, więc najlepiej wybierz
+**Tylko administratorzy**. Plugin zapisuje kod tylko lokalnie w vCLU, usuwa go po odebraniu paczki
+i nie wpisuje go do logów.
+
+Powiadomienia o tej samej paczce zastępują się nawzajem, więc na telefonie zostaje jedno, ostatnie.
+Chmura vCLU przyjmuje najwyżej 5 powiadomień na minutę i 30 na godzinę. Przy pierwszym uruchomieniu,
+gdy plugin znajdzie kilka starszych paczek naraz, część powiadomień może się więc nie wysłać.
+Jeśli w logu pojawi się `powiadomienie nie poszlo`, sprawdź w panelu vCLU, czy jest połączenie z chmurą.
+Wyjścia Grentona działają niezależnie od powiadomień.
+
+Po zmianie ustawień powiadomień zapisz kreator ponownie (krok „Kod modułu") i kliknij **Reload Lua Runtime**.
+
 ### 5.5 Jak to sprawdzić na prawdziwej paczce
 
 Numery z maili plugin znajduje sam. Żeby sprawdzić go od razu:
@@ -178,7 +218,7 @@ Numery z maili plugin znajduje sam. Żeby sprawdzić go od razu:
    `paczki:track("TU_NUMER_24_CYFRY")` i wpisz numer starej, już odebranej paczki z maila od InPost.
 3. **Save** i **Reload Lua Runtime**.
 4. W **Lua Logs** zobaczysz `[InPost] nowa paczka ...`.
-5. Po teście usuń tę linię. Ręczna zmiana pliku jest bezpieczna: kreator przy następnym uruchomieniu
+5. Po teście usuń tę linię (albo zostaw: numer, którego InPost nie zna, plugin sam przestaje śledzić po trzech próbach). Ręczna zmiana pliku jest bezpieczna: kreator przy następnym uruchomieniu
    pokaże różnicę i niczego nie nadpisze bez Twojej zgody.
 
 ### 5.6 Jak plugin wybiera maile
@@ -319,6 +359,8 @@ Dla każdego wyjścia DOUT, które podłączyłeś w kroku 7.5, możesz w OM dod
 | Google: `Błąd 403: access_denied` ("aplikacja nie przeszła weryfikacji") | Aplikacja jest w trybie **Testing**, a konto, którym się logujesz, nie jest na liście **Test users**. Najprościej: w [**Audience**](https://console.cloud.google.com/auth/audience) kliknij **Publish app** (tryb **In production**) i potwierdź. Przy logowaniu wybierz **Advanced → Go to ... (unsafe)**. Alternatywa: dodaj dokładnie ten adres Gmail do **Test users**, ale token wygaśnie po 7 dniach. |
 | Google: `Błąd 400: redirect_uri_mismatch` w OAuth Playground | Klient musi być typu **Web application** z adresem `https://developers.google.com/oauthplayground` w **Authorized redirect URIs** (krok 4.4). Po poprawce odczekaj kilka minut. |
 | Błąd `gmail token: invalid_client` | `clientId` lub `clientSecret` wpisane z błędem (np. dodatkowa spacja). |
+| W logu: `HTTP 404` przy jednym numerze (wersja 0.2.0), czerwone powiadomienie w panelu | InPost nie zna tego numeru (stary numer testowy). Od wersji 0.3.0 plugin sam przestaje go śledzić po trzech próbach. Usuń też linię `paczki:track(...)` z `modules/plugins/vonxavier__inpost.lua`. |
+| Brak powiadomień w aplikacji vCLU | Czy pole **Powiadomienia w aplikacji vCLU** jest włączone i zapisałeś kreator? Czy vCLU jest połączone z chmurą? Czy w logu jest `powiadomienie nie poszlo`? |
 | W logu: `registry overflow` przy czytaniu maili | Błąd wersji 0.1.0. Zaktualizuj plugin do 0.2.0 lub nowszej i kliknij **Reload Lua Runtime**. |
 | Plugin nie znajduje paczek z maili | Zmień pole **Które maile przeszukiwać** (5.6): sprawdź nadawcę maili InPost w swojej skrzynce. |
 | Impulsy działają w vCLU, ale OM nic nie robi | Zapisz projekt OM i wyślij go ponownie do kontrolera. Sprawdź, czy zdarzenie jest przypisane do właściwego wyjścia. |
