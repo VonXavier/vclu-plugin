@@ -344,7 +344,7 @@ local ncode = wiz._moduleCode({ notifyApp = true, notifyNew = true, notifyTo = "
 check("notify settings are in the module", ncode:find('komu     = "admins"', 1, true) ~= nil)
 Plugin.getPlugin = function(id) if id == wiz.id then return wiz end end
 env.kv["parcels:paczki"] = nil
-for _, i in ipairs(wiz:getInstances()) do i._parcels = {}; i._order = {}; i._handlers = { new = {}, status = {}, ready = {}, delivered = {}, error = {} } end
+for _, i in ipairs(wiz:getInstances()) do i._parcels = {}; i._order = {}; i._handlers = { new = {}, status = {}, ready = {}, delivered = {}, pickup = {}, error = {} } end
 wiz._instancesReset = true
 answers["900000000000000000000002"] = "confirmed"
 local nfn = load(ncode:gsub('inpost:create%({ id = "paczki" }%)', 'inpost:create({ id = "paczki2" })'))
@@ -389,6 +389,72 @@ check("404: dropped after the third miss", pn:count() == 0)
 local noisy = false
 for _, l in ipairs(logs) do if l:find("^warn") or l:find("^error") then noisy = true end end
 check("404: no warn/error lines in the log", not noisy)
+
+-- pickup details from the "parcel is waiting" mail (invented values)
+local html = [[<html><head><style>.l{text-transform:uppercase} td{color:#000}</style></head><body>
+<p>Numer paczki: <a href="x">600000000000000000000077</a></p>
+<table><tr><td class="l">Numer telefonu</td></tr><tr><td><b>+48&nbsp;700&nbsp;111&nbsp;222</b></td></tr>
+<tr><td class="l">Kod odbioru</td></tr><tr><td><b>987654</b></td></tr></table>
+<h3>Do kiedy masz czas na odbiór?</h3><h2>Poniedziałek <br>14.12 Godz.12:24</h2><p>Po tym czasie wróci do Nadawcy.</p>
+<h3>Twój Paczkomat</h3><p>Testowa 1, Miasto<br>TST01M</p></body></html>]]
+mails["m7"] = { snippet = "InPost - Paczka juz na Ciebie czeka", payload = { mimeType = "text/html", body = { data = b64url(html) } } }
+answers["600000000000000000000077"] = "ready_to_pickup"
+local readyWith = {}
+local pickups = {}
+local kp = plugin:create({ id = "kod", gmail = { clientId = "cid", clientSecret = "sec", refreshToken = "rt", query = "from:inpost.pl" } })
+kp:on("ready", function(parcel) readyWith[#readyWith + 1] = parcel.pickup end)
+kp:on("pickup", function(parcel) pickups[#pickups + 1] = parcel.pickup end)
+logs = {}
+env.tick("inpost_mail_kod")
+local kl
+for _, x in ipairs(kp:list()) do if x.number == "600000000000000000000077" then kl = x end end
+check("pickup: code, phone and deadline are read from the HTML mail", kl and kl.pickup and kl.pickup.code == "987654" and kl.pickup.phone == "+48700111222" and kl.pickup.until_ == "14.12 12:24")
+check("pickup: stored in KV for a restart", env.kv["parcels:kod"] and env.kv["parcels:kod"][1].pickup and env.kv["parcels:kod"][1].pickup.code == "987654")
+-- real HTTP is asynchronous (ready carries the details); the harness answers at once (pickup fires)
+check("pickup: the details reach a handler, by 'ready' or by 'pickup'", (readyWith[1] and readyWith[1].code == "987654") or (pickups[1] and pickups[1].code == "987654"))
+local leaked = false
+for _, l in ipairs(logs) do if l:find("987654", 1, true) or l:find("700111222", 1, true) then leaked = true end end
+check("pickup: the code and phone never reach the log", not leaked)
+-- mail after the status: "pickup" fires
+answers["600000000000000000000078"] = "ready_to_pickup"
+mails["m8"] = { snippet = "x", payload = { body = { data = b64url("paczka 600000000000000000000078 ") } } }
+env.tick("inpost_mail_kod")
+local basePickups = #pickups
+check("pickup: a mail without details fires no pickup event", basePickups <= 1)
+kp:_setPickup("600000000000000000000078", { code = "111222", phone = "+48700000001" })
+check("pickup: details after the status fire 'pickup'", #pickups == basePickups + 1 and pickups[#pickups].code == "111222")
+kp:_setPickup("600000000000000000000078", { code = "111222" })
+check("pickup: the same code twice fires once", #pickups == basePickups + 1)
+answers["600000000000000000000078"] = "delivered"
+env.tick("inpost_kod")
+local gone
+for _, x in ipairs(kp:list()) do if x.number == "600000000000000000000078" then gone = x end end
+check("pickup: cleared after delivery", gone == nil or gone.pickup == nil)
+
+-- module: the code appears in the notification only when asked for
+sent = {}
+Cloud = { notify = function(o) sent[#sent + 1] = o; return "x" end }
+local function moduleWith(cfg, id)
+    local c = wiz._moduleCode(cfg, {}):gsub('inpost:create%({ id = "paczki" }%)', 'inpost:create({ id = "' .. id .. '" })')
+    Plugin.getPlugin = function(pid) if pid == wiz.id then return wiz end end
+    assert(pcall(load(c)))
+    for _, i in ipairs(wiz:getInstances()) do if i:getId() == id then return i end end
+end
+local mOff = moduleWith({ notifyApp = true, notifyNew = false, notifyCode = false }, "kodoff")
+answers["600000000000000000000090"] = "ready_to_pickup"
+mOff:track("600000000000000000000090")
+mOff:_setPickup("600000000000000000000090", { code = "424242", phone = "+48700000002", until_ = "20.12 10:00" })
+local leakedOff = false
+for _, o in ipairs(sent) do if tostring(o.body):find("424242", 1, true) then leakedOff = true end end
+check("notifyCode=false: no code in the notification", #sent >= 1 and not leakedOff)
+sent = {}
+local mOn = moduleWith({ notifyApp = true, notifyNew = false, notifyCode = true }, "kodon")
+answers["600000000000000000000091"] = "ready_to_pickup"
+mOn:track("600000000000000000000091")
+sent = {}
+mOn:_setPickup("600000000000000000000091", { code = "313131", phone = "+48700000003", until_ = "20.12 10:00" })
+check("notifyCode=true: code, phone and deadline in the notification", #sent == 1 and sent[1].body:find("313131", 1, true) and sent[1].body:find("+48700000003", 1, true) and sent[1].body:find("20.12 10:00", 1, true))
+Plugin.getPlugin = realGet
 
 -- plugin missing: a log line, no crash
 Plugin.getPlugin = function() return nil end

@@ -20,7 +20,7 @@
 
 local plugin = Plugin:new("inpost", {
     name = "InPost Paczki",
-    version = "0.3.0",
+    version = "0.4.0",
     description = "Factory for InPost parcel tracking"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -39,7 +39,7 @@ local settings = {
 
 local API = "https://api-shipx-pl.easypack24.net/v1/tracking/"
 
-local EVENTS = { new = true, status = true, ready = true, delivered = true }
+local EVENTS = { new = true, status = true, ready = true, delivered = true, pickup = true }
 
 -- Statusy końcowe: po nich paczka przestaje być śledzona.
 local FINAL = { delivered = true, returned_to_sender = true, canceled = true }
@@ -139,6 +139,53 @@ local function findNumbers(text)
     return found
 end
 
+-- HTML -> plain text, enough to find labels and the values next to them.
+local function htmlToText(html)
+    local t = tostring(html)
+    t = t:gsub("<[sS][tT][yY][lL][eE].-</[sS][tT][yY][lL][eE]>", " ")
+    t = t:gsub("<[sS][cC][rR][iI][pP][tT].-</[sS][cC][rR][iI][pP][tT]>", " ")
+    t = t:gsub("<[^>]*>", " ")
+    t = t:gsub("&nbsp;", " "):gsub("&#160;", " "):gsub("&amp;", "&")
+    t = t:gsub("&#43;", "+"):gsub("&plus;", "+")
+    t = t:gsub("%s+", " ")
+    return t
+end
+
+-- Pickup details from the "parcel is waiting" mail: the pickup code, the phone
+-- number it is tied to and the deadline. Returns nil when the mail has none.
+-- The values are never logged: they open the locker.
+local function findPickup(text)
+    local plain = htmlToText(text)
+    local lower = plain:lower()
+    local out = {}
+
+    local at = lower:find("kod odbioru", 1, true)
+    if at then
+        for run in plain:sub(at + 11, at + 100):gmatch("%d+") do
+            if #run == 6 then out.code = run break end
+        end
+    end
+    if not out.code then return nil end
+
+    at = lower:find("numer telefonu", 1, true)
+    if at then
+        for run in plain:sub(at + 14, at + 100):gmatch("%+?%d[%d ]*") do
+            local digits = run:gsub("[^%d]", "")
+            if #digits >= 9 and #digits <= 12 then
+                out.phone = (run:sub(1, 1) == "+" and "+" or "") .. digits
+                break
+            end
+        end
+    end
+
+    at = lower:find("do kiedy masz czas", 1, true)
+    if at then
+        local day, hour = plain:sub(at, at + 160):match("(%d+%.%d+)%s*[Gg]odz%.?%s*(%d+:%d+)")
+        if day then out.until_ = day .. " " .. hour end
+    end
+    return out
+end
+
 --------------------------------------------------------------------------------
 -- PARCELS OBJECT
 --------------------------------------------------------------------------------
@@ -160,7 +207,7 @@ function Parcels:new(options, mail)
         _interval = options.interval or settings.interval,
         _parcels = {},     -- numer -> { status, machine }
         _order = {},       -- numery w kolejności dodania
-        _handlers = { new = {}, status = {}, ready = {}, delivered = {} },
+        _handlers = { new = {}, status = {}, ready = {}, delivered = {}, pickup = {} },
         _lastError = nil,
         _poller = nil,
         _mail = mail,
@@ -210,7 +257,7 @@ function Parcels:_save()
     local data = {}
     for _, n in ipairs(self._order) do
         local p = self._parcels[n]
-        data[#data + 1] = { number = n, status = p.status, machine = p.machine }
+        data[#data + 1] = { number = n, status = p.status, machine = p.machine, pickup = p.pickup }
     end
     plugin:kvSet("parcels:" .. self._id, data)
 end
@@ -219,7 +266,7 @@ function Parcels:_restore()
     local data = plugin:kvGet("parcels:" .. self._id, {})
     for _, row in ipairs(data) do
         if row.number and not self._parcels[row.number] then
-            self._parcels[row.number] = { status = row.status, machine = row.machine }
+            self._parcels[row.number] = { status = row.status, machine = row.machine, pickup = row.pickup }
             self._order[#self._order + 1] = row.number
         end
     end
@@ -243,7 +290,8 @@ local function snapshot(number, p)
         number = number,
         status = p.status,
         label = LABELS[p.status] or p.status,
-        machine = p.machine
+        machine = p.machine,
+        pickup = p.pickup   -- { code, phone, until_ } or nil
     }
 end
 
@@ -323,7 +371,23 @@ function Parcels:_apply(number, status, machine)
 
     -- Paczka w statusie końcowym zostaje na liście do następnego odświeżenia,
     -- potem znika, żeby lista nie rosła.
-    if FINAL[status] then self._finished = self._finished or {}; self._finished[number] = true end
+    if FINAL[status] then
+        self._finished = self._finished or {}
+        self._finished[number] = true
+        p.pickup = nil
+        self:_save()
+    end
+end
+
+-- Stores the pickup details found in a mail. If the parcel is already waiting,
+-- "pickup" fires so a notification can carry the code.
+function Parcels:_setPickup(number, pickup)
+    local p = self._parcels[number]
+    if not p or not pickup or FINAL[p.status or ""] then return end
+    if p.pickup and p.pickup.code == pickup.code then return end
+    p.pickup = pickup
+    self:_save()
+    if p.status == "ready_to_pickup" then self:_fire("pickup", snapshot(number, p)) end
 end
 
 function Parcels:_check(number, done)
@@ -528,8 +592,14 @@ function Parcels:_mailCheck(done)
                 if msg then
                     -- One odd mail must not stall the whole check.
                     local ok, perr = pcall(function()
-                        for _, number in ipairs(findNumbers(messageText(msg))) do
+                        local text = messageText(msg)
+                        local numbers = findNumbers(text)
+                        for _, number in ipairs(numbers) do
                             self:track(number)
+                        end
+                        local pickup = #numbers > 0 and findPickup(text) or nil
+                        if pickup then
+                            for _, number in ipairs(numbers) do self:_setPickup(number, pickup) end
                         end
                     end)
                     if not ok then
@@ -752,9 +822,16 @@ local function powiadom(tytul, tresc, numer, wazne)
     end
 end
 
-local function opis(p)
+-- Opis paczki. Kod odbioru i telefon tylko, gdy wlaczono to w kreatorze.
+local function opis(p, zKodem)
     local t = p.label
     if p.machine and p.machine ~= "" then t = t .. " - paczkomat " .. p.machine end
+    local k = p.pickup
+    if zKodem and POWIADOMIENIA.kod and k then
+        t = t .. ". Kod odbioru: " .. k.code
+        if k.phone then t = t .. ", telefon " .. k.phone end
+        if k.until_ then t = t .. ". Do " .. k.until_ end
+    end
     return t
 end
 
@@ -767,7 +844,11 @@ paczki:on("ready", function(p)
     log("info", "paczka " .. p.number .. " czeka na odbior")
     impuls(gotowa)
     odswiez()
-    powiadom("Paczka czeka w paczkomacie", opis(p), p.number, true)
+    powiadom("Paczka czeka w paczkomacie", opis(p, true), p.number, true)
+end)
+-- Mail z kodem przyszedl juz po statusie "czeka": powiadomienie z kodem zastapi poprzednie.
+paczki:on("pickup", function(p)
+    if POWIADOMIENIA.kod then powiadom("Paczka czeka w paczkomacie", opis(p, true), p.number, true) end
 end)
 paczki:on("delivered", function(p)
     log("info", "paczka " .. p.number .. " odebrana")
@@ -810,6 +891,7 @@ plugin:moduleCode(function(cfg, rows)
         "    wlaczone = " .. tostring(cfg.notifyApp ~= false) .. ",",
         "    nowa     = " .. tostring(cfg.notifyNew ~= false) .. ",",
         "    komu     = " .. q(cfg.notifyTo == "admins" and "admins" or "all") .. ",",
+        "    kod      = " .. tostring(cfg.notifyCode == true) .. ",  -- kod odbioru i telefon w tresci",
         "}",
         "",
         BRIDGE

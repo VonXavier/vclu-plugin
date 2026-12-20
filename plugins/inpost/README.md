@@ -27,7 +27,7 @@ Instrukcja jest dla osoby, która nie zna Lua. Wszystko ustawiasz **klikając w 
 - **Liczba paczek nie trafi do Grentona jako liczba.** Wirtualny moduł DOUT8T ma tylko
   wejście analogowe, którego wartości vCLU nie ustawia z kodu. Zamiast liczby dostajesz
   cztery "poziomy": wyjście ON, gdy czeka co najmniej 1, 2, 3 albo 4 paczki.
-- Plugin nie zna kodu odbioru paczki ani numeru telefonu. To dane z aplikacji InPost.
+- Kod odbioru, numer telefonu i termin odbioru plugin bierze z maila „Paczka już na Ciebie czeka” (od wersji 0.4.0). Bez takiego maila w skrzynce ich nie zna.
 
 ## 2. Co będzie potrzebne
 
@@ -48,9 +48,9 @@ Instrukcja jest dla osoby, która nie zna Lua. Wszystko ustawiasz **klikając w 
    do ręcznego dodawania numerów). Zatwierdź.
 5. Plugin pojawi się w **Installed**. Śledzenie paczek ruszy dopiero po przejściu kreatora (krok 5).
 
-### Aktualizacja z wersji 0.2.x do 0.3.0
+### Aktualizacja z wersji 0.2.x lub 0.3.x do 0.4.0
 
-Po aktualizacji wejdź w **Plugins → InPost Paczki → Konfiguruj**, przejdź kreator i kliknij **Zapisz**
+Po aktualizacji (0.3.0 dodało powiadomienia, 0.4.0 kod odbioru) wejdź w **Plugins → InPost Paczki → Konfiguruj**, przejdź kreator i kliknij **Zapisz**
 w kroku „Kod modułu". Dopiero wtedy vCLU zapisze nowy moduł z powiadomieniami. Potem kliknij **Reload Lua Runtime**.
 Jeśli w module zostało `paczki:track("...")` ze starym numerem testowym, możesz je usunąć.
 
@@ -154,6 +154,7 @@ W panelu vCLU wejdź w **Plugins**, znajdź **InPost Paczki** na liście **Insta
 | Sprawdzaj pocztę co | Domyślnie 300 s |
 | Sprawdzaj status paczek co | Domyślnie 600 s |
 | Powiadomienia w aplikacji vCLU | Zostaw włączone. Wymaga, żeby vCLU było połączone z chmurą vCLU i żeby aplikacja vCLU była zainstalowana na telefonach |
+| Pokaż kod odbioru i telefon w powiadomieniu | Domyślnie wyłączone. Włącz, jeśli chcesz mieć kod w telefonie (patrz 5.4a) |
 | Powiadom też o nowej paczce w drodze | Włączone: dostaniesz też krótką wiadomość o nowej paczce. Wyłączone: tylko „czeka w paczkomacie” i „odebrana” |
 | Kto dostaje powiadomienia | Wszyscy domownicy albo tylko administratorzy |
 | Wyjścia DOUT (7 pól) | Ścieżki wyjść Grentona z kroku 7.4. Możesz zostawić puste i wrócić po kroku 7 |
@@ -190,6 +191,15 @@ Dostajesz trzy rodzaje:
 | Plugin znalazł nową paczkę (można wyłączyć) | Nowa paczka InPost | zwykły |
 | Paczka czeka w paczkomacie | Paczka czeka w paczkomacie (z numerem paczkomatu) | wysoki |
 | Paczka odebrana | Paczka odebrana | zwykły |
+
+**Kod odbioru w powiadomieniu (opcjonalnie).** Po włączeniu pola „Pokaż kod odbioru i telefon” powiadomienie
+„czeka w paczkomacie” zawiera kod odbioru, numer telefonu i termin odbioru, np.
+`Gotowa do odbioru - paczkomat XXX01M. Kod odbioru: 123456, telefon +48700000000. Do 14.12 12:24`.
+Dane plugin odczytuje z maila InPost „Paczka już na Ciebie czeka”. Jeśli mail przyjdzie po statusie
+„czeka”, powiadomienie z kodem zastąpi wcześniejsze. Uwaga: powiadomienie idzie przez chmurę vCLU do osób
+wybranych w polu „Kto dostaje powiadomienia”. Kod otwiera paczkomat, więc najlepiej wybierz
+**Tylko administratorzy**. Plugin zapisuje kod tylko lokalnie w vCLU, usuwa go po odebraniu paczki
+i nie wpisuje go do logów.
 
 Powiadomienia o tej samej paczce zastępują się nawzajem, więc na telefonie zostaje jedno, ostatnie.
 Chmura vCLU przyjmuje najwyżej 5 powiadomień na minutę i 30 na godzinę. Przy pierwszym uruchomieniu,

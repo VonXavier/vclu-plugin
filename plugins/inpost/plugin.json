@@ -1,7 +1,7 @@
 {
   "id": "inpost",
   "name": "InPost Paczki",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Sledzenie paczek InPost: numery z Gmaila, zdarzenia nowa / gotowa do odbioru / odebrana i sygnaly dla Grentona; z kreatorem",
   "api": 2,
   "requires": {

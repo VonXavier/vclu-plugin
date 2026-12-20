@@ -43,6 +43,11 @@
       "label": { "pl": "Powiadom też o nowej paczce w drodze", "en": "Also notify about a new parcel on its way" },
       "description": { "pl": "Wyłączone = tylko „czeka w paczkomacie” i „odebrana”", "en": "Off = only “ready for pickup” and “delivered”" }
     },
+    "notifyCode": {
+      "type": "boolean", "default": false, "showIf": { "notifyApp": true },
+      "label": { "pl": "Pokaż kod odbioru i telefon w powiadomieniu", "en": "Show the pickup code and phone in the notification" },
+      "description": { "pl": "Dane z maila „paczka czeka”. Powiadomienie idzie przez chmurę vCLU do wybranych osób, więc najlepiej wybierz tylko administratorów", "en": "From the “parcel is waiting” email. The notification goes through vCLU cloud to the chosen people, so best choose admins only" }
+    },
     "notifyTo": {
       "type": "enum", "options": ["all", "admins"], "default": "all", "showIf": { "notifyApp": true },
       "label": { "pl": "Kto dostaje powiadomienia", "en": "Who gets the notifications" },
