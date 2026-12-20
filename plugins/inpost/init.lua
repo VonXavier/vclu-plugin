@@ -20,7 +20,7 @@
 
 local plugin = Plugin:new("inpost", {
     name = "InPost Paczki",
-    version = "0.2.0",
+    version = "0.3.0",
     description = "Factory for InPost parcel tracking"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -333,10 +333,29 @@ function Parcels:_check(number, done)
         parseJson = "success"
     }, function(resp)
         if resp.err then
+            local p = self._parcels[number]
+            if p and tostring(resp.err):find("404", 1, true) then
+                -- InPost nie zna (juz) tego numeru: pomylka, stary numer testowy
+                -- albo paczka wygasla. Po 3 kolejnych odpowiedziach 404 przestajemy
+                -- ja sledzic, zamiast zglaszac blad przy kazdym sprawdzeniu.
+                p.misses = (p.misses or 0) + 1
+                if p.misses >= 3 then
+                    plugin:log("info", "InPost " .. number .. ": numer nieznany InPost (404), przestaje go sledzic")
+                    self:untrack(number)
+                else
+                    plugin:log("info", "InPost " .. number .. ": InPost jeszcze nie zna tego numeru (404), proba " .. p.misses .. "/3")
+                end
+                if done then done(true) end
+                return
+            end
             self._lastError = number .. ": " .. tostring(resp.err)
             plugin:log("warn", "InPost " .. number .. ": " .. tostring(resp.err))
             if done then done(false) end
             return
+        end
+        do
+            local p = self._parcels[number]
+            if p then p.misses = nil end
         end
         local json = resp.json
         if type(json) ~= "table" or not json.status then
@@ -712,19 +731,49 @@ local function odswiez()
     end
 end
 
+-- Powiadomienia w aplikacji vCLU (przez chmure vCLU).
+local brakChmuryZgloszony = false
+local function powiadom(tytul, tresc, numer, wazne)
+    if not POWIADOMIENIA.wlaczone then return end
+    local ok, id, powod = pcall(function()
+        return Cloud.notify({
+            title = tytul,
+            body = tresc,
+            to = POWIADOMIENIA.komu,
+            tag = "inpost-" .. numer,
+            priority = wazne and "high" or "normal"
+        })
+    end)
+    if ok and id then return end
+    if not brakChmuryZgloszony then
+        brakChmuryZgloszony = true
+        log("warn", "powiadomienie nie poszlo: " .. tostring(ok and powod or id) ..
+            " (sprawdz, czy vCLU jest polaczone z chmura vCLU)")
+    end
+end
+
+local function opis(p)
+    local t = p.label
+    if p.machine and p.machine ~= "" then t = t .. " - paczkomat " .. p.machine end
+    return t
+end
+
 paczki:on("new", function(p)
     log("info", "nowa paczka " .. p.number .. ": " .. p.label)
     impuls(nowa)
+    if POWIADOMIENIA.nowa then powiadom("Nowa paczka InPost", opis(p), p.number, false) end
 end)
 paczki:on("ready", function(p)
     log("info", "paczka " .. p.number .. " czeka na odbior")
     impuls(gotowa)
     odswiez()
+    powiadom("Paczka czeka w paczkomacie", opis(p), p.number, true)
 end)
 paczki:on("delivered", function(p)
     log("info", "paczka " .. p.number .. " odebrana")
     impuls(doreczona)
     odswiez()
+    powiadom("Paczka odebrana", "Numer " .. p.number, p.number, false)
 end)
 paczki:on("status", function() odswiez() end)
 
@@ -754,6 +803,13 @@ plugin:moduleCode(function(cfg, rows)
         "    czeka2    = " .. q(cfg.outWaiting2) .. ",  -- stan ON: czekaja co najmniej 2",
         "    czeka3    = " .. q(cfg.outWaiting3) .. ",  -- stan ON: czekaja co najmniej 3",
         "    czeka4    = " .. q(cfg.outWaiting4) .. ",  -- stan ON: czekaja co najmniej 4",
+        "}",
+        "",
+        "-- Powiadomienia w aplikacji vCLU.",
+        "local POWIADOMIENIA = {",
+        "    wlaczone = " .. tostring(cfg.notifyApp ~= false) .. ",",
+        "    nowa     = " .. tostring(cfg.notifyNew ~= false) .. ",",
+        "    komu     = " .. q(cfg.notifyTo == "admins" and "admins" or "all") .. ",",
         "}",
         "",
         BRIDGE

@@ -121,11 +121,13 @@ check("kv keeps the parcels", type(env.kv["parcels:paczki"]) == "table" and env.
 check("untrack removes it", p:untrack("222") == true and p:count() == 0)
 check("untrack of unknown is false", p:untrack("999") == false)
 
+answers["404"] = "down"
 p:track("404")
 local _, res = env.tick("inpost_paczki")
-check("an unknown number does not crash, all failing is an error", res and res.err ~= nil)
+check("an unreachable API does not crash, all failing is an error", res and res.err ~= nil)
 check("lastError is kept", p:getState().lastError ~= nil)
 p:untrack("404")
+answers["404"] = nil
 
 -- a handler that fails must not stop the others
 local seen = false
@@ -334,6 +336,59 @@ check("module: ready -> pulse on the second output, level 1 on", objs["CLU1.DOU2
 answers["900000000000000000000001"] = "delivered"
 env.tick("inpost_paczki")
 check("module: delivered -> pulse on the third output, level 1 off", objs["CLU1.DOU3"].pulses == 1 and objs["CLU1.DOU4"].v == 0)
+
+-- notifications in the vCLU app (module code, Cloud.notify)
+local sent = {}
+Cloud = { notify = function(o) sent[#sent + 1] = o; return "id" .. #sent end }
+local ncode = wiz._moduleCode({ notifyApp = true, notifyNew = true, notifyTo = "admins" }, {})
+check("notify settings are in the module", ncode:find('komu     = "admins"', 1, true) ~= nil)
+Plugin.getPlugin = function(id) if id == wiz.id then return wiz end end
+env.kv["parcels:paczki"] = nil
+for _, i in ipairs(wiz:getInstances()) do i._parcels = {}; i._order = {}; i._handlers = { new = {}, status = {}, ready = {}, delivered = {}, error = {} } end
+wiz._instancesReset = true
+answers["900000000000000000000002"] = "confirmed"
+local nfn = load(ncode:gsub('inpost:create%({ id = "paczki" }%)', 'inpost:create({ id = "paczki2" })'))
+check("notify module runs", pcall(nfn))
+local inst2
+for _, i in ipairs(wiz:getInstances()) do if i:getId() == "paczki2" then inst2 = i end end
+inst2:track("900000000000000000000002")
+check("notify: new parcel -> normal notification", #sent == 1 and sent[1].title == "Nowa paczka InPost" and sent[1].to == "admins" and sent[1].priority == "normal")
+answers["900000000000000000000002"] = "ready_to_pickup"
+env.tick("inpost_paczki2")
+check("notify: ready -> high priority with the machine and a tag", #sent == 2 and sent[2].priority == "high" and sent[2].body:find("WAW01M", 1, true) ~= nil and sent[2].tag == "inpost-900000000000000000000002")
+answers["900000000000000000000002"] = "delivered"
+env.tick("inpost_paczki2")
+check("notify: delivered -> notification", #sent == 3 and sent[3].title == "Paczka odebrana")
+-- no cloud: logged once, nothing crashes
+Cloud = { notify = function() return nil, "brak chmury" end }
+logs = {}
+answers["900000000000000000000003"] = "confirmed"
+inst2:track("900000000000000000000003")
+answers["900000000000000000000004"] = "confirmed"
+inst2:track("900000000000000000000004")
+local warns = 0
+for _, l in ipairs(logs) do if l:find("powiadomienie nie poszlo", 1, true) then warns = warns + 1 end end
+check("notify without cloud logs once", warns == 1)
+-- notifications switched off
+sent = {}
+Cloud = { notify = function(o) sent[#sent + 1] = o; return "x" end }
+local offcode = wiz._moduleCode({ notifyApp = false }, {})
+check("notifyApp=false is in the module", offcode:find("wlaczone = false", 1, true) ~= nil)
+
+-- an unknown number (404) is dropped after 3 misses, without a warning each time
+answers["900000000000000000000009"] = nil
+local pn = wiz:create({ id = "stare" })
+logs = {}
+local warnsBefore = 0
+pn:track("900000000000000000000009")
+check("404: still tracked after the first miss", pn:count() == 1)
+env.tick("inpost_stare")
+check("404: still tracked after the second miss", pn:count() == 1)
+env.tick("inpost_stare")
+check("404: dropped after the third miss", pn:count() == 0)
+local noisy = false
+for _, l in ipairs(logs) do if l:find("^warn") or l:find("^error") then noisy = true end end
+check("404: no warn/error lines in the log", not noisy)
 
 -- plugin missing: a log line, no crash
 Plugin.getPlugin = function() return nil end
