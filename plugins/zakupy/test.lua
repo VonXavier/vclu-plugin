@@ -364,6 +364,35 @@ check("a failing onAdded listener does not break add", plugin:add("sól") ~= nil
 check("onAdded wants a function", not pcall(plugin.onAdded, plugin, 5))
 
 --------------------------------------------------------------------------------
+-- onCompleted: every item of a list ticked
+local fin = {}
+local offFin = plugin:onCompleted(function(ev) fin[#fin + 1] = ev end)
+plugin:createList("Test koniec")
+plugin:add("jabłka, gruszki", "Test koniec")
+local its = {}
+for _, it in ipairs(plugin:items("Test koniec")) do its[#its + 1] = it end
+plugin:setDone(its[1].id, true)
+check("onCompleted does not fire while something is open", #fin == 0)
+plugin:setDone(its[2].id, true)
+check("onCompleted fires when the last item is ticked", #fin == 1 and fin[1].list.name == "Test koniec"
+    and fin[1].total == 2 and fin[1].text:find("Wszystko kupione", 1, true))
+plugin:setDone(its[2].id, false); plugin:setDone(its[2].id, true)
+check("it fires again after the list had something open", #fin == 2)
+plugin:add("masło", "Test koniec")
+check("adding to a complete list does not fire", #fin == 2)
+plugin:remove("masło", "Test koniec")
+check("removing the last open item is not ticking", #fin == 2)
+plugin:setDone(its[1].id, false); plugin:done("jabłka", "Test koniec")
+check("done by name fires too", #fin == 3)
+plugin:onCompleted(function() error("boom") end)
+plugin:setDone(its[1].id, false); plugin:setDone(its[1].id, true)
+check("a failing onCompleted listener does not break ticking", #fin == 4 and plugin:items("Test koniec")[1].done)
+offFin()
+plugin:setDone(its[1].id, false); plugin:setDone(its[1].id, true)
+check("onCompleted unsubscribes", #fin == 4)
+check("onCompleted wants a function", not pcall(plugin.onCompleted, plugin, 5))
+plugin:deleteList("Test koniec")
+
 -- onAdded with a delay: one notification for a burst (the cloud allows 5 a minute)
 --------------------------------------------------------------------------------
 
@@ -508,4 +537,12 @@ plugin:onChange(function() error("boom") end)
 plugin:add("herbata")
 check("a failing callback is logged, the list still changes", labels():find("herbata") and env.log[#env.log]:find("onChange"))
 
+do
+    local code = plugin._moduleCode({ notify = true, delay = 20, to = "admins" })
+    check("module code compiles", load(code) ~= nil)
+    check("module code has onCompleted", code:find("onCompleted", 1, true) ~= nil)
+    check("module code without the option", not plugin._moduleCode({ notify = true, notifyDone = false }):find("onCompleted", 1, true))
+end
+
 os.exit(harness.report())
+
