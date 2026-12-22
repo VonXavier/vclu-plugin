@@ -24,7 +24,7 @@
 
 local plugin = Plugin:new("zakupy", {
     name = "Lista zakupów",
-    version = "1.2.4",
+    version = "1.3.0",
     description = "Shopping lists: dashboard, voice and agent actions, new-item events"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -47,6 +47,8 @@ local items = {}        -- { id, listId, label, done, qty, addedAt }, in the ord
 local ids = { next = 1, nextList = 1 }
 local ui = { slot = nil, timer = nil }   -- the list whose ⋮ menu is open on the dashboard (shared by everyone who has it open)
 local listeners = {}    -- onChange
+local doneListeners = {} -- onCompleted
+local complete = {}       -- listId -> true while every item on the list is bought
 local addListeners = {} -- onAdded: { cb, delay (s), buckets, active }
 
 -- plugin:setTimeout: DEVELOPMENT.md and upstream plugins call it as (ms, fn), but the vclu 1.13
@@ -202,10 +204,43 @@ end
 
 local syncDashboard   -- defined below, once the dashboard is
 
--- listId: the list that changed, nil when more than one did
-local function changed(listId)
+-- A list is complete when it has items and all of them are bought
+local function isComplete(listId)
+    local total, open = 0, 0
+    for _, it in ipairs(items) do
+        if it.listId == listId then
+            total = total + 1
+            if not it.done then open = open + 1 end
+        end
+    end
+    return total > 0 and open == 0, total
+end
+
+-- Tells onCompleted when a list has just become complete by ticking an item; every other change
+-- (an item added, removed, the list emptied) only updates what is known, so it never fires.
+local function checkComplete(listId, ticked)
+    for _, l in ipairs(lists) do
+        if listId == nil or l.id == listId then
+            local now, total = isComplete(l.id)
+            if ticked and now and not complete[l.id] then
+                local text = "Wszystko kupione"
+                if #lists > 1 then text = text .. " („" .. l.name .. "”)" end
+                text = text .. ": " .. total .. (total == 1 and " pozycja." or " pozycji.")
+                for _, cb in ipairs(doneListeners) do
+                    local ok, err = pcall(cb, { list = { id = l.id, name = l.name }, total = total, text = text })
+                    if not ok then plugin:log("warn", "onCompleted: " .. tostring(err)) end
+                end
+            end
+            complete[l.id] = now or nil
+        end
+    end
+end
+
+-- listId: the list that changed, nil when more than one did; ticked: an item was marked bought
+local function changed(listId, ticked)
     save()
     syncDashboard()
+    checkComplete(listId, ticked)
     local list = snapshot()
     for _, cb in ipairs(listeners) do
         local ok, err = pcall(cb, list, listId)
@@ -478,7 +513,7 @@ function plugin:add(text, listRef)
 end
 
 -- Apply fn to each item named in text; stops at the first name that does not match
-local function each(text, listId, fn)
+local function each(text, listId, fn, ticked)
     if type(text) ~= "string" then return nil, "podaj nazwę produktu" end
     local parts = split(text)
     if #parts == 0 then return nil, "podaj nazwę produktu" end
@@ -495,7 +530,7 @@ local function each(text, listId, fn)
     end
     local sentenceNames = namesWithList(found, true)
     for _, it in ipairs(found) do fn(it) end
-    changed(same)
+    changed(same, ticked)
     return labels, sentenceNames
 end
 
@@ -519,7 +554,7 @@ end
 function plugin:done(text, listRef)
     local ok, listId = scopeId(listRef)
     if not ok then return nil, listId end
-    local labels, said = each(text, listId, function(it) it.done = true end)
+    local labels, said = each(text, listId, function(it) it.done = true end, true)
     if not labels then return nil, said end
     return { done = labels, text = "Kupione: " .. said .. "." }
 end
@@ -529,7 +564,7 @@ function plugin:setDone(id, done)
     for _, it in ipairs(items) do
         if it.id == tostring(id) then
             it.done = done and true or false
-            changed(it.listId)
+            changed(it.listId, it.done)
             return true
         end
     end
@@ -666,6 +701,20 @@ function plugin:onAdded(cb, opts)
         rec.active = false
         for i, r in ipairs(addListeners) do
             if r == rec then table.remove(addListeners, i) return end
+        end
+    end
+end
+
+--- Called when the last open item of a list is marked bought: fn({ list = { id, name }, total, text }).
+-- Only ticking fires it: adding, removing or emptying never does, and a list that is complete
+-- fires again only after it has had something open. A module sends the notification.
+-- Returns a function that unsubscribes.
+function plugin:onCompleted(cb)
+    if type(cb) ~= "function" then error("onCompleted(fn): fn is a function", 2) end
+    doneListeners[#doneListeners + 1] = cb
+    return function()
+        for i, c in ipairs(doneListeners) do
+            if c == cb then table.remove(doneListeners, i) return end
         end
     end
 end
@@ -1021,6 +1070,18 @@ local NOTIFY = [==[
     end
 ]==]
 
+local NOTIFY_DONE = [==[
+        -- ...i gdy ktoś zaznaczy wszystkie pozycje listy jako kupione.
+        zakupy:onCompleted(function(ev)
+            Cloud.notify{
+                title = "Zakupy: " .. ev.list.name,
+                body = ev.text,                      -- np. „Wszystko kupione („Biedronka”): 5 pozycji.”
+                tag = "zakupy-done-" .. ev.list.id,
+                open = "zakupy_lista",@@TO@@
+            }
+        end)
+]==]
+
 plugin:moduleCode(function(cfg)
     cfg = cfg or {}
     local out = {
@@ -1039,7 +1100,13 @@ plugin:moduleCode(function(cfg)
         local delay = math.floor(tonumber(cfg.delay) or 20)
         if delay < 0 then delay = 0 elseif delay > 600 then delay = 600 end
         local to = (cfg.to == "admins") and '\n                to = "admins",' or ""
-        out[#out + 1] = (NOTIFY:gsub("@@DELAY@@", tostring(delay)):gsub("@@TO@@", function() return to end))
+        local block = NOTIFY:gsub("@@DELAY@@", tostring(delay)):gsub("@@TO@@", function() return to end)
+        if cfg.notifyDone ~= false then
+            local extra = NOTIFY_DONE:gsub("@@TO@@", function() return to end)
+            -- before the closing "end" of the `else` branch (Cloud is there)
+            block = block:gsub("\n    end\n$", function() return "\n" .. extra .. "    end\n" end)
+        end
+        out[#out + 1] = block
     else
         out[#out + 1] = "    -- Powiadomienia wyłączone w kreatorze."
     end
@@ -1049,6 +1116,7 @@ end)
 
 plugin:onInit(function()
     restore()
+    checkComplete(nil, false)   -- what is complete now does not count as news
     buildDashboard()
     plugin:log("info", #lists .. " lists, " .. #pendingIn(nil) .. " to buy, " .. #items .. " in all")
     -- Modules load after plugins: give them time, then say once if no module sends notifications
@@ -1063,6 +1131,7 @@ end)
 plugin:onCleanup(function()
     setMenu(nil)
     clear(listeners)
+    clear(doneListeners)
     for _, rec in ipairs(addListeners) do rec.active = false end
     clear(addListeners)
 end)

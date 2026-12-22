@@ -82,7 +82,9 @@ więc domownicy nie potrzebują żadnej dodatkowej aplikacji. Plugin nie ma dost
 wtyczki**, niczego nie kopiujesz ręcznie:
 
 1. W panelu vCLU wejdź w **Plugins → Lista zakupów → Configure** (kreator).
-2. Zostaw zaznaczone **Powiadomienia w aplikacji vclu o nowych pozycjach**. Ustaw, przez ile sekund
+2. Zostaw zaznaczone **Powiadomienia w aplikacji vclu o nowych pozycjach**. Drugie pole,
+   **Powiadom, gdy wszystko z listy zostanie kupione**, włącza powiadomienie „Wszystko kupione”, gdy
+   ktoś zaznaczy ostatnią pozycję listy. Ustaw, przez ile sekund
    zbierać dopisania w jedno powiadomienie (domyślnie 20 s) i kto je dostaje (wszyscy domownicy albo
    tylko administratorzy).
 3. W kroku „Kod modułu” kliknij **Zapisz**. vCLU zapisze `modules/plugins/vonxavier__zakupy.lua`
@@ -202,6 +204,7 @@ wszystkie listy przy reszcie.
 | `zakupy:lists()` | `{ { id, name, count, total } }`, pierwsza jest domyślna |
 | `zakupy:createList(name)`, `zakupy:renameList(listRef, name)`, `zakupy:deleteList(listRef)` | zarządzanie listami; `nil, błąd`, gdy nazwa jest zajęta, listy nie ma albo to ostatnia |
 | `zakupy:onChange(fn(items, listId))` | po każdej zmianie, `items` ze wszystkich list, `listId` listy, która się zmieniła (`nil`, gdy kilku); zwraca funkcję, która wyrejestrowuje `fn` |
+| `zakupy:onCompleted(fn(ev))` | gdy ktoś zaznaczy jako kupioną ostatnią otwartą pozycję listy (`ev = { list = { id, name }, total, text }`); dopisanie, usunięcie i wyczyszczenie nie wywołują; lista, która już jest cała kupiona, wywoła je znów dopiero po tym, jak znów będzie miała coś do kupienia; zwraca funkcję, która wyrejestrowuje `fn` |
 | `zakupy:onAdded(fn(ev), { delay })` | gdy coś nowego trafia na listę (sekcja o powiadomieniach); `delay` w sekundach łączy serię dopisań w jedno zdarzenie; zwraca funkcję, która wyrejestrowuje `fn` |
 
 `addedAt` to czas ostatniego dopisania produktu, także gdy wrócił na listę albo urosła ilość.
@@ -227,6 +230,10 @@ wszystkie listy przy reszcie.
   `modules/zakupy_powiadomienia.lua`. Poprzednia instrukcja (`modules/zakupy_powiadomienia/init.lua`)
   nie działała bez dopisania `require` w `modules/init.lua`.
 - Gdy żaden moduł nie słucha `onAdded`, plugin minutę po starcie pisze o tym w logu.
+
+### 1.3.0
+- Powiadomienie „Wszystko kupione” (`onCompleted`), gdy ktoś zaznaczy ostatnią pozycję listy. Kreator ma
+  na to osobne pole (domyślnie włączone); po aktualizacji zapisz kreator ponownie i przeładuj Lua.
 
 ### 1.2.4
 - Dashboard: nazwa listy w tytule karty („Apteka - do kupienia”), bez osobnego kafelka „Lista”
