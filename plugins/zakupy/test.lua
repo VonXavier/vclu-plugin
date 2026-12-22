@@ -229,8 +229,9 @@ clearAll.onTap()
 check("Wyczyść wszystko", #plugin:items() == 0 and clearAll.opts.disabled() == true)
 menu.onTap()
 check("tapping ⋮ again closes it", clearAll.opts.visible() == false and menu.opts.color() == nil)
+local timersBefore = env.pendingTimers()   -- the 60 s start-up checks of earlier reloads may still wait
 menu.onTap()
-check("it closes itself after 5 minutes", clearAll.opts.visible() and env.pendingTimers() == 1)
+check("it closes itself after 5 minutes", clearAll.opts.visible() and env.pendingTimers() == timersBefore + 1)
 local timerMs
 for _, t in pairs(env.timers) do timerMs = t.ms end
 check("the delay is 5 minutes", timerMs == 300000)
@@ -399,12 +400,13 @@ plugin:deleteList("Test koniec")
 plugin:clearAll("Zakupy")
 plugin:clearAll("Lidl")
 local burst = {}
+local burstBase = env.pendingTimers()
 local offBurst = plugin:onAdded(function(ev) burst[#burst + 1] = ev end, { delay = 30 })
 plugin:add("mleko")
 plugin:add("chleb, 2 jajka")
 plugin:add("mleko")
 plugin:add("ser", "Lidl")
-check("nothing is sent before the delay", #burst == 0 and env.pendingTimers() == 2)
+check("nothing is sent before the delay", #burst == 0 and env.pendingTimers() == burstBase + 2)
 env.runTimers()
 check("one event per list after the delay", #burst == 2)
 check("it holds everything added meanwhile", burst[1].list.name == "Zakupy" and #burst[1].added == 3
