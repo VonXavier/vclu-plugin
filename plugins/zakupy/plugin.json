@@ -1,7 +1,7 @@
 {
   "id": "zakupy",
   "name": "Lista zakupów",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Shopping lists (one per shop, with your own names): a dashboard, actions for voice assistants and agents, an API and a new-item event for modules",
   "api": 2,
   "requires": {
@@ -88,6 +88,39 @@
           "description": {
             "pl": "Nazwa listy (np. sklepu), np. „Biedronka”. Pomiń, gdy użytkownik jej nie podał: dodawanie trafia wtedy na pierwszą listę, a inne akcje działają na wszystkich listach.",
             "en": "The list name (e.g. a shop), such as \"Biedronka\". Leave out when the user did not name one: add goes to the first list, the other actions work on every list."
+          }
+        }
+      }
+    },
+    {
+      "name": "edit",
+      "description": {
+        "pl": "Popraw nazwę pozycji na liście zakupów (literówka, zła ilość, np. „śmietana 18%” ma być „śmietana 36%”). Pozycja zostaje, zachowuje stan kupione i miejsce.",
+        "en": "Correct the name of an item on the shopping list (typo, wrong detail, e.g. \"śmietana 18%\" should be \"śmietana 36%\"). The item stays, keeping its bought state and place."
+      },
+      "params": {
+        "item": {
+          "type": "string",
+          "required": true,
+          "description": {
+            "pl": "Pozycja do poprawy tak, jak jest na liście, wystarczy początek, np. „śmietana 18%”.",
+            "en": "The item to correct as it is on the list, the start is enough, e.g. \"śmietana 18%\"."
+          }
+        },
+        "to": {
+          "type": "string",
+          "required": true,
+          "description": {
+            "pl": "Cała nowa nazwa, np. „śmietana 36%”. „x3” na końcu ustawia ilość.",
+            "en": "The whole new name, e.g. \"śmietana 36%\". \"x3\" at the end sets the quantity."
+          }
+        },
+        "list": {
+          "type": "string",
+          "required": false,
+          "description": {
+            "pl": "Lista, gdy pozycja jest na kilku; bez niej szukam na wszystkich.",
+            "en": "The list, when several have the item; without it every list is searched."
           }
         }
       }

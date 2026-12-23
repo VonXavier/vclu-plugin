@@ -12,7 +12,7 @@ local ITEM = { type = "string", required = true }
 local LIST = { type = "string", required = false }
 local NAME = { type = "string", required = true }
 local env = harness.install({ dashboards = { lista = "Zakupy" }, actions = {
-    add = { params = { item = ITEM, list = LIST } }, remove = { params = { item = ITEM, list = LIST } },
+    add = { params = { item = ITEM, list = LIST } }, edit = { params = { item = ITEM, to = NAME, list = LIST } }, remove = { params = { item = ITEM, list = LIST } },
     done = { params = { item = ITEM, list = LIST } }, list = { params = { list = LIST } },
     clear_done = { params = { list = LIST } }, clear_all = { params = { list = LIST }, confirm = true },
     lists = {}, create_list = { params = { name = NAME } },
@@ -156,7 +156,7 @@ plugin:clearAll()
 local names = {}
 for n in pairs(env.actions) do names[#names + 1] = n end
 table.sort(names)
-check("ten actions", table.concat(names, ",") == "add,clear_all,clear_done,create_list,delete_list,done,list,lists,remove,rename_list")
+check("ten actions", table.concat(names, ",") == "add,clear_all,clear_done,create_list,delete_list,done,edit,list,lists,remove,rename_list")
 
 r = env.callAction("add", { item = "mleko i chleb" })
 check("add through the action", r and #r.added == 2)
@@ -365,6 +365,29 @@ check("a failing onAdded listener does not break add", plugin:add("sól") ~= nil
 check("onAdded wants a function", not pcall(plugin.onAdded, plugin, 5))
 
 --------------------------------------------------------------------------------
+-- edit
+plugin:createList("Test edycja")
+plugin:add("śmietana 18%, mleko, chleb", "Test edycja")
+local ev1 = 0
+local offEv = plugin:onAdded(function() ev1 = ev1 + 1 end)
+plugin:done("śmietana", "Test edycja")
+local e1 = plugin:edit("śmietana 18%", "śmietana 36%", "Test edycja")
+check("edit corrects the name", e1 and e1.to == "śmietana 36%" and e1.text == "Poprawiono: śmietana 18% → śmietana 36%.")
+local sm
+for _, it in ipairs(plugin:items("Test edycja")) do if it.label == "śmietana 36%" then sm = it end end
+check("it stays bought", sm and sm.done == true and #plugin:items("Test edycja") == 3)
+check("edit is not an addition", ev1 == 0)
+check("a start of the name is enough", plugin:edit("mle", "mleko 3,2%", "Test edycja") ~= nil)
+check("a quantity in the new text is set", plugin:edit("chleb", "chleb x3", "Test edycja").to == "chleb ×3")
+check("without a quantity it stays", plugin:edit("chleb", "chleb razowy", "Test edycja").to == "chleb razowy ×3")
+check("a name already on the list is refused", plugin:edit("chleb", "mleko 3,2%", "Test edycja") == nil)
+check("a missing item is refused", plugin:edit("pomidory", "ogórki", "Test edycja") == nil)
+check("an empty new name is refused", plugin:edit("chleb", "  ", "Test edycja") == nil and plugin:edit("", "x", "Test edycja") == nil)
+check("edit by action", env.callAction("edit", { item = "mleko", to = "mleko 2%", list = "Test edycja" }).to == "mleko 2%")
+check("edit action wants both", select(1, env.callAction("edit", { item = "mleko" })) == nil)
+offEv()
+plugin:deleteList("Test edycja")
+
 -- onCompleted: every item of a list ticked
 local fin = {}
 local offFin = plugin:onCompleted(function(ev) fin[#fin + 1] = ev end)

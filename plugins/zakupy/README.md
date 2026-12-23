@@ -58,7 +58,9 @@ po zamknięciu i otwarciu (zachowuje układ, który ma).
 - lista: dotknięcie odhacza produkt jako kupiony, krzyżyk go usuwa, a pole na dole dopisuje
   jeden produkt albo kilka naraz, np. `mleko, 2 chleby i masło`;
 - **⋮** („Opcje listy”) rozwija opcje tej jednej listy: „Usuń kupione”, „Wyczyść wszystko”
-  (przytrzymać), „Zmień nazwę listy” i „Usuń listę” (przytrzymać). Dotknięcie ⋮ jeszcze raz je zwija,
+  (przytrzymać), „Popraw pozycję”, „Zmień nazwę listy” i „Usuń listę” (przytrzymać).
+  W polu „Popraw pozycję” wpisz starą i nową nazwę rozdzielone `>`, np. `śmietana 18% > śmietana 36%`
+  (może też być `->`, `=>` albo `→`); wystarczy początek starej nazwy, o ile pasuje do jednej pozycji; Dotknięcie ⋮ jeszcze raz je zwija,
   a bez tego zwijają się same po 5 minutach. Naraz jest otwarte jedno menu.
 
 vclu nie ma widżetu menu ani zwijanych sekcji, więc ⋮ to zwykły przycisk, który pokazuje i chowa
@@ -143,6 +145,7 @@ Plugin daje akcje, które asystent głosowy albo agent wywołuje sam, gdy użytk
 |---|---|---|
 | `add` | `item`, `list` | dodaje jeden albo kilka produktów (`mleko, chleb i masło`, `2 mleka`, `mleko x2`) na listę (domyślnie pierwszą) |
 | `remove` | `item`, `list` | usuwa produkty z listy |
+| `edit` | `item`, `to`, `list` | poprawia nazwę pozycji („zmień śmietanę 18% na 36%”): zostaje na miejscu i zachowuje stan kupione; `x3` w nowej nazwie ustawia ilość |
 | `done` | `item`, `list` | odhacza jako kupione („kupiłem mleko”) |
 | `list` | `list` | co jest do kupienia: z jednej listy albo ze wszystkich, z gotowym zdaniem do przeczytania (`text`) |
 | `clear_done` | `list` | usuwa kupione z jednej listy albo ze wszystkich |
@@ -196,6 +199,7 @@ wszystkie listy przy reszcie.
 | | |
 |---|---|
 | `zakupy:add(text, listRef)` | dodaje; zwraca `{ added, increased, already, restored, list, text }` albo `nil, błąd` |
+| `zakupy:edit(old, new, listRef)` | poprawia nazwę jednej pozycji; `{ from, to, text }` albo `nil, błąd` (nie ma jej, pasuje do kilku, nowa nazwa już jest na liście); nie wywołuje `onAdded` |
 | `zakupy:remove(text, listRef)`, `zakupy:done(text, listRef)` | usuwa, odhacza; `nil, błąd`, gdy któregoś produktu nie ma (albo jest na kilku listach) |
 | `zakupy:items(listRef)` | kopia: `{ id, listId, list, label, done, qty, addedAt }`, lista po liście, niekupione pierwsze |
 | `zakupy:pending(listRef)` | `{ items, count, text }`: co zostało do kupienia |
@@ -230,6 +234,10 @@ wszystkie listy przy reszcie.
   `modules/zakupy_powiadomienia.lua`. Poprzednia instrukcja (`modules/zakupy_powiadomienia/init.lua`)
   nie działała bez dopisania `require` w `modules/init.lua`.
 - Gdy żaden moduł nie słucha `onAdded`, plugin minutę po starcie pisze o tym w logu.
+
+### 1.4.0
+- Edycja pozycji: akcja `edit` dla głosu i agentów („zmień śmietanę 18% na 36%”), `zakupy:edit()`
+  i pole „Popraw pozycję” w menu ⋮ listy. Wzorzec dla głosu: udostępnij akcję `edit` w kroku Akcje kreatora.
 
 ### 1.3.0
 - Powiadomienie „Wszystko kupione” (`onCompleted`), gdy ktoś zaznaczy ostatnią pozycję listy. Kreator ma

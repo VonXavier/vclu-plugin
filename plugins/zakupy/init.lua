@@ -7,7 +7,7 @@
     plugin.json, behind login. Who else opens it (no login, a PIN, the vclu app, roles) and its
     name are the user's: the wizard's Dashboards step writes
     Plugin.getPlugin("@vonxavier/zakupy"):dashboardAccess("lista", {...}) to modules/plugins/vonxavier__zakupy.lua.
-    Actions for agents and voice: add, remove, done, list, clear_done, clear_all, lists,
+    Actions for agents and voice: add, remove, edit, done, list, clear_done, clear_all, lists,
     create_list, rename_list, delete_list.
 
     Notifications: a plugin has no way to push to phones (Cloud.notify is for modules, not for the
@@ -24,7 +24,7 @@
 
 local plugin = Plugin:new("zakupy", {
     name = "Lista zakupów",
-    version = "1.3.0",
+    version = "1.4.0",
     description = "Shopping lists: dashboard, voice and agent actions, new-item events"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -582,6 +582,29 @@ function plugin:removeId(id)
     return nil, "nie ma pozycji " .. tostring(id)
 end
 
+--- Correct an item's name: edit("śmietana 18%", "śmietana 36%"). The item is found like in remove
+-- (start of the name is enough), keeps its bought state and place; "x3" in the new text sets the
+-- quantity, without it the quantity stays. Not an addition: no onAdded.
+-- @return table { from, to, text } or nil, error
+function plugin:edit(old, new, listRef)
+    local ok, listId = scopeId(listRef)
+    if not ok then return nil, listId end
+    if type(old) ~= "string" or blank(old) then return nil, "podaj, którą pozycję poprawić" end
+    if type(new) ~= "string" or blank(new) then return nil, "podaj nową nazwę pozycji" end
+    local it, err = find(old, listId)
+    if not it then return nil, err end
+    local label, qty, hasQty = parseQty(normalize(new))
+    label = normalize(label, MAX_LABEL)
+    if label == "" then return nil, "podaj nową nazwę pozycji" end
+    local dup = byKey(key(label), it.listId)
+    if dup and dup ~= it then return nil, "„" .. dup.label .. "” już jest na liście" end
+    local was = show(it)
+    it.label = label
+    if hasQty then it.qty = qty end
+    changed(it.listId)
+    return { from = was, to = show(it), text = "Poprawiono: " .. was .. " → " .. show(it) .. "." }
+end
+
 local function refill(kept)
     clear(items)
     for i, it in ipairs(kept) do items[i] = it end
@@ -857,6 +880,15 @@ action("lists", function()
     return { lists = all, text = "Listy: " .. table.concat(said, ", ") .. "." }
 end)
 
+action("edit", function(p)
+    local item, err = itemParam(p)
+    if not item then return nil, err end
+    local to
+    to, err = nameParam(p, "to", "nowa nazwa pozycji")
+    if not to then return nil, err end
+    return plugin:edit(item, to, listParam(p))
+end)
+
 action("create_list", function(p)
     local name, err = nameParam(p, "name", "nazwa nowej listy")
     if not name then return nil, err end
@@ -887,6 +919,19 @@ end)
 -- refresh (visible, getItems, getValue), so creating, renaming and deleting a list needs no rebuild
 -- (the app keeps a built dashboard for a while and does not promise to pick up a new layout).
 -- Slot n shows lists[n]. Deleting a list moves the later ones up a slot.
+
+-- "śmietana 18% > śmietana 36%" -> "śmietana 18%", "śmietana 36%" (also -> => →)
+local function splitEdit(text)
+    if type(text) ~= "string" then return nil end
+    for _, sep in ipairs({ "=>", "->", "\226\134\146", ">" }) do
+        local a, b = text:find(sep, 1, true)
+        if a then
+            local old, new = normalize(text:sub(1, a - 1)), normalize(text:sub(b + 1))
+            if old ~= "" and new ~= "" then return old, new end
+            return nil
+        end
+    end
+end
 
 local function addFromDashboard(slot, text)
     local list = lists[slot]
@@ -973,6 +1018,14 @@ local function sectionFor(b, slot)
             visible = open,
             disabled = function() return not mine() or #inScope(mine().id) == 0 end,
         })
+        :input(wid("edit", slot), "Popraw pozycję", "pencil-square", function(text)
+            if not mine() then return false, "tej listy już nie ma" end
+            local old, new = splitEdit(text)
+            if not old then return false, "wpisz: stara nazwa > nowa nazwa, np. śmietana 18% > śmietana 36%" end
+            local r, err = plugin:edit(old, new, mine().id)
+            if not r then return false, err end
+            return true
+        end, { placeholder = "śmietana 18% > śmietana 36%", visible = open })
         :input(wid("rename", slot), "Zmień nazwę listy", "pencil", function(text)
             if not mine() then return false, "tej listy już nie ma" end
             local r, err = plugin:renameList(mine().id, text)
