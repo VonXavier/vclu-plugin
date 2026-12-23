@@ -237,6 +237,16 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "vaillant",
+      "name": "Vaillant eBusd",
+      "version": "0.1.0",
+      "description": "Ogrzewanie Vaillant przez ebusd i MQTT: temperatury, ciśnienie, stan pracy i błędy (tylko odczyt), z symulatorem",
+      "author": "VonXavier",
+      "path": "plugins/vaillant",
+      "tags": ["vaillant", "ebusd", "ogrzewanie", "mqtt", "grenton"],
+      "requires": { "vclu": ">=1.14.0" }
+    },
+    {
       "id": "zigbee",
       "name": "Zigbee",
       "version": "0.1.2",

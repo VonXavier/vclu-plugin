@@ -1,0 +1,213 @@
+{
+  "code": true,
+  "settings": {
+    "baseTopic": {
+      "type": "string",
+      "default": "ebusd",
+      "label": {
+        "pl": "Temat bazowy ebusd",
+        "en": "ebusd base topic"
+      },
+      "description": {
+        "pl": "Pierwszy człon tematów MQTT ebusd (--mqtttopic), jeden poziom",
+        "en": "First level of ebusd's MQTT topics (--mqtttopic), one level"
+      }
+    },
+    "priority": {
+      "type": "number",
+      "default": 3,
+      "min": 1,
+      "max": 9,
+      "label": {
+        "pl": "Priorytet odczytu",
+        "en": "Poll priority"
+      },
+      "description": {
+        "pl": "1 = ebusd odczytuje najczęściej, 9 = najrzadziej",
+        "en": "1 = ebusd reads most often, 9 = least often"
+      }
+    },
+    "showAll": {
+      "type": "boolean",
+      "default": false,
+      "label": {
+        "pl": "Pokaż wszystkie komunikaty",
+        "en": "Show every message"
+      },
+      "description": {
+        "pl": "Domyślnie kreator pokazuje tylko znane wartości. Włącz, aby zobaczyć wszystko, co zgłasza ebusd",
+        "en": "By default the wizard lists only known values. Turn on to see everything ebusd reports"
+      }
+    },
+    "simulator": {
+      "type": "boolean",
+      "default": false,
+      "label": {
+        "pl": "Piec testowy (symulator)",
+        "en": "Test boiler (simulator)"
+      },
+      "description": {
+        "pl": "Fikcyjny piec i regulator do wypróbowania wtyczki bez ebusd i adaptera",
+        "en": "A fictional boiler and controller to try the plugin without ebusd or an adapter"
+      }
+    }
+  },
+  "devices": {
+    "discover": true,
+    "max": 400,
+    "fields": {
+      "id": {
+        "type": "string",
+        "label": {
+          "pl": "Id",
+          "en": "Id"
+        },
+        "required": true,
+        "readonly": true
+      },
+      "circuit": {
+        "type": "string",
+        "label": {
+          "pl": "Obwód",
+          "en": "Circuit"
+        },
+        "required": true,
+        "readonly": true
+      },
+      "message": {
+        "type": "string",
+        "label": {
+          "pl": "Komunikat",
+          "en": "Message"
+        },
+        "required": true,
+        "readonly": true
+      },
+      "sample": {
+        "type": "string",
+        "label": {
+          "pl": "Wartość teraz",
+          "en": "Value now"
+        },
+        "readonly": true
+      },
+      "kind": {
+        "type": "enum",
+        "readonly": true,
+        "options": [
+          "number",
+          "binary",
+          "text",
+          "fault",
+          "faultcode"
+        ],
+        "label": {
+          "pl": "Rodzaj",
+          "en": "Kind"
+        },
+        "optionLabels": {
+          "number": {
+            "pl": "Liczba",
+            "en": "Number"
+          },
+          "binary": {
+            "pl": "Tak/nie",
+            "en": "Yes/no"
+          },
+          "text": {
+            "pl": "Tekst",
+            "en": "Text"
+          },
+          "fault": {
+            "pl": "Awaria",
+            "en": "Fault"
+          },
+          "faultcode": {
+            "pl": "Kody błędów",
+            "en": "Error codes"
+          }
+        }
+      },
+      "name": {
+        "type": "string",
+        "label": {
+          "pl": "Nazwa",
+          "en": "Name"
+        },
+        "required": true
+      },
+      "area": {
+        "type": "string",
+        "label": {
+          "pl": "Pomieszczenie",
+          "en": "Room"
+        }
+      },
+      "expose": {
+        "type": "enum",
+        "default": "none",
+        "options": [
+          "temperature",
+          "humidity",
+          "number",
+          "binary_sensor",
+          "text",
+          "none"
+        ],
+        "optionLabels": {
+          "temperature": {
+            "pl": "Temperatura",
+            "en": "Temperature"
+          },
+          "humidity": {
+            "pl": "Wilgotność",
+            "en": "Humidity"
+          },
+          "number": {
+            "pl": "Liczba",
+            "en": "Number"
+          },
+          "binary_sensor": {
+            "pl": "Czujnik tak/nie",
+            "en": "Yes/no sensor"
+          },
+          "text": {
+            "pl": "Tekst",
+            "en": "Text"
+          },
+          "none": {
+            "pl": "Nie wystawiaj",
+            "en": "Don't expose"
+          }
+        },
+        "label": {
+          "pl": "Wystaw w vCLU jako",
+          "en": "Expose in vCLU as"
+        }
+      },
+      "grenton": {
+        "type": "string",
+        "label": {
+          "pl": "Obiekt Grenton (opcjonalnie)",
+          "en": "Grenton object (optional)"
+        },
+        "description": {
+          "pl": "Ścieżka obiektu CLU; wartość płynie tylko w stronę Grentona",
+          "en": "Path of a CLU object; the value goes to Grenton only"
+        }
+      },
+      "extra": {
+        "type": "string",
+        "label": {
+          "pl": "Dodatkowe opcje",
+          "en": "Extra options"
+        },
+        "readonly": true,
+        "description": {
+          "pl": "Wypełnia się samo",
+          "en": "Filled in by itself"
+        }
+      }
+    }
+  }
+}
