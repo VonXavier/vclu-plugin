@@ -1,0 +1,24 @@
+{
+  "id": "vaillant",
+  "name": "Vaillant eBusd",
+  "version": "0.1.0",
+  "api": 2,
+  "requires": { "vclu": ">=1.14.0" },
+  "permissions": {
+    "mqtt": {
+      "subscribe": ["+/+/+"],
+      "publish": ["+/list", "+/+/+/get"],
+      "why": {
+        "pl": "Tylko ebusd: odczyt wartości (ebusd/obwód/nazwa) oraz prośby o listę i o odczyt. Ta wersja niczego nie zapisuje do ogrzewania",
+        "en": "ebusd only: reads values (ebusd/circuit/name) and asks for the list and for reads. This version writes nothing to the heating"
+      }
+    }
+  },
+  "description": "Ogrzewanie Vaillant przez ebusd i MQTT: temperatury, ciśnienie, stan pracy i błędy, klikane w kreatorze (tylko odczyt), z symulatorem",
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "docs": [{ "title": "README", "file": "README.md" }],
+  "tags": ["vaillant", "ebusd", "ebus", "ogrzewanie", "mqtt", "grenton"]
+}
