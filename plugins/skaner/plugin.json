@@ -1,0 +1,29 @@
+{
+  "id": "skaner",
+  "name": "Skaner sieci",
+  "version": "0.1.0",
+  "api": 2,
+  "requires": { "vclu": ">=1.14.0" },
+  "permissions": {
+    "lan": {
+      "why": {
+        "pl": "Skanuje urządzenia w sieci domowej i sprawdza, które porty odpowiadają, dlatego potrzebuje dowolnego portu",
+        "en": "Scans devices on the home network and checks which ports answer, so it needs any port"
+      }
+    }
+  },
+  "description": "Skaner sieci domowej: urządzenia, otwarte porty TCP i usługi, z oznaczaniem nowych portów",
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": ["init.lua", "form.json", "README.md"],
+  "dashboards": [
+    { "id": "siec", "name": "Skaner sieci", "description": { "pl": "Otwarte porty i usługi w sieci", "en": "Open ports and services on the network" } }
+  ],
+  "actions": [
+    { "name": "scan", "description": { "pl": "Przeskanuj sieć domową", "en": "Scan the home network" } },
+    { "name": "results", "description": { "pl": "Wynik ostatniego skanu sieci: otwarte porty i usługi", "en": "Last network scan: open ports and services" } }
+  ],
+  "tags": ["siec", "skaner", "porty", "bezpieczenstwo", "diagnostyka"],
+  "docs": [{ "title": "README", "file": "README.md" }]
+}

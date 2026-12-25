@@ -27,6 +27,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | [Obecność domowników](plugins/obecnosc/README.md) | Pokazuje, kto jest w domu, z aplikacji vclu: czujnik dla każdego domownika, „ktoś w domu” i sygnały dla Grentona. |
 | [Rotenso](plugins/rotenso/README.md) | Klimatyzatory Rotenso (NetHome Plus, protokół Midea) lokalnie po TCP: kreator znajduje je w sieci, termostat (temperatura, tryb, wentylator) w Home Assistancie i HomeKit, włącz/wyłącz dla Grentona przez DOUT. |
 | [Shelly](plugins/shelly/README.md) | Łączy Shelly Gen2 i nowsze z Grentonem po HTTP lub MQTT: kreator znajduje urządzenia w sieci, przypisuje je do DOUT i cech użytkownika, z pomiarem mocy. |
+| [Skaner sieci](plugins/skaner/README.md) | Urządzenia w sieci domowej, ich otwarte porty TCP i usługi, z oznaczaniem nowych portów. |
 | [Smartbob](plugins/smartbob/README.md) | Sterowniki Smartbob (ESPHome) lokalnie przez HTTP lub MQTT: wyjścia, światła, rolety, wejścia i czujniki klikane w kreatorze, z wystawieniem do Home Assistanta i Apple Home oraz przypisaniem do obiektów Grenton. |
 | [Strażnik CLU](plugins/straznik-clu/README.md) | Pilnuje CLU Grentona: wykrywa restart i brak odpowiedzi (Uptime co minutę) i wysyła powiadomienie w aplikacji vclu. |
 | [Tuya](plugins/tuya/README.md) | Urządzenia Tuya i Smart Life przez chmurę, z logowaniem kodem QR jak w Home Assistant: przełączniki, światła z jasnością i kolorem, czujniki, termostaty, wentylatory, rolety i sceny. |

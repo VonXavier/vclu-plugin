@@ -1,0 +1,28 @@
+{
+  "settings": {
+    "subnets": {
+      "type": "string",
+      "required": true,
+      "label": { "pl": "Podsieci", "en": "Subnets" },
+      "description": { "pl": "Trzy pierwsze liczby adresu, po przecinku, np. 192.168.1. Najwyżej 4", "en": "First three numbers, comma separated, e.g. 192.168.1. At most 4" }
+    },
+    "ports": {
+      "type": "string",
+      "default": "",
+      "label": { "pl": "Dodatkowe porty", "en": "Extra ports" },
+      "description": { "pl": "Po przecinku, poza domyślną listą. Porty drukarek (515, 9100-9107) są pomijane", "en": "Comma separated, on top of the default list. Printer ports are skipped" }
+    },
+    "hours": {
+      "type": "number",
+      "default": 0,
+      "label": { "pl": "Skan automatyczny co ile godzin", "en": "Scan every (hours)" },
+      "description": { "pl": "0 = tylko ręcznie", "en": "0 = manual only" }
+    },
+    "parallel": {
+      "type": "number",
+      "default": 24,
+      "label": { "pl": "Ile zapytań naraz", "en": "Requests at once" },
+      "description": { "pl": "Zmniejsz, jeśli vCLU lub router zwalnia", "en": "Lower it if vCLU or the router slows down" }
+    }
+  }
+}
