@@ -167,6 +167,10 @@ rejestruje kamerę ponownie przy każdej zmianie. Obraz idzie po sieci domowej, 
 
 ## Zmiany
 
+- 0.3.2: moduł z kreatora wczytuje się także przy ponad 100 encjach. Wcześniej przekraczał limit 200 zmiennych
+  lokalnych w Lua („too many local variables”) i nie powstawał żaden obiekt, a moduły kreatorów innych wtyczek,
+  które są na liście po nim, też się nie wczytywały. Po aktualizacji zapisz kreator jeszcze raz. Każda encja jest
+  teraz w osobnym bloku `do … end`, więc własny kod używający `e1`, `h1` itd. wpisz wewnątrz tego bloku.
 - 0.3.1: encje z Home Assistanta nie wracają do niego przez MQTT jako kopie (`homekitOnly()`, ustawienie
   „Odsyłaj encje z powrotem…”); Wykryj pomija encje `*.vclu_*`; czujniki temperatury i wilgotności jako
   `temperature`/`humidity`.
