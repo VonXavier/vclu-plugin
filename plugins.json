@@ -7,6 +7,16 @@
   "url": "https://github.com/VonXavier/vclu-plugin",
   "plugins": [
     {
+      "id": "skaner",
+      "name": "Skaner sieci",
+      "version": "0.1.0",
+      "description": "Skaner sieci domowej: urządzenia, otwarte porty TCP i usługi, z oznaczaniem nowych portów",
+      "author": "VonXavier",
+      "path": "plugins/skaner",
+      "tags": ["siec", "skaner", "porty", "diagnostyka"],
+      "requires": { "vclu": ">=1.14.0" }
+    },
+    {
       "id": "auto-dashboard",
       "name": "Automatyczny Dashboard",
       "version": "0.3.0",
