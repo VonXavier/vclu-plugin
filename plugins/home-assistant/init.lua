@@ -22,7 +22,7 @@
 
 local plugin = Plugin:new("home-assistant", {
     name = "Home Assistant",
-    version = "0.3.1",
+    version = "0.3.2",
     description = "Home Assistant entities as vclu objects, optionally linked to Grenton objects"
 })
 if type(plugin.discover) ~= "function" or type(plugin.moduleCode) ~= "function" then
@@ -1174,6 +1174,9 @@ plugin:moduleCode(function(cfg, rows)
             local opts = { kind = kind }
             local label = (tostring(r.name):gsub("%s+", " "))
 
+            -- a block per entity: Lua allows 200 local variables at a time, two an entity ran out at 100
+            local from = #out + 1
+            out[from] = "do"
             out[#out + 1] = string.format("local %s = ha:entity(%s, %s) -- %s", v, q(r.entity), lit(opts), label)
 
             if r.expose == "camera" then
@@ -1262,7 +1265,11 @@ plugin:moduleCode(function(cfg, rows)
                     end
                 end
             end
-            out[#out + 1] = ""
+            out[#out + 1] = "end\n"
+            -- one text per entity: table.concat of thousands of lines overflows vclu's Lua registry
+            local block = table.concat(out, "\n", from)
+            for j = #out, from, -1 do out[j] = nil end
+            out[from] = block
         end
     end
     return table.concat(out, "\n")
