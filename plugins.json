@@ -229,12 +229,12 @@
     {
       "id": "zakupy",
       "name": "Lista zakupów",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "description": "Listy zakupów (np. po jednej na sklep) na dashboardzie, dla asystentów głosowych i agentów (akcje) oraz modułów (API Lua, zdarzenie o nowych pozycjach); bez uprawnień",
       "author": "vCLU",
       "path": "plugins/zakupy",
       "tags": ["shopping", "list", "dashboard", "voice", "notifications"],
-      "requires": { "vclu": ">=1.13.0" }
+      "requires": { "vclu": ">=1.15.0" }
     },
     {
       "id": "zdalne-clu",

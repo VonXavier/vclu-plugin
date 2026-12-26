@@ -16,6 +16,10 @@
     of items into one event (the cloud allows 5 notifications a minute). The dashboard marks fresh
     items itself.
 
+    The drawn page /d/zakupy (tiles lista, edytor, czeste; vclu 1.15) also comes from that module: a
+    plugin cannot place its tiles on its own page. With it the plugin's page is built only when the
+    wizard's "page" setting asks for it.
+
         local zakupy = Plugin.getPlugin("@vonxavier/zakupy")
         zakupy:add("mleko, 2 chleby i masło", "Biedronka")
         local off = zakupy:onAdded(function(ev) Cloud.notify("Zakupy", ev.text) end, { delay = 30 })
@@ -24,7 +28,7 @@
 
 local plugin = Plugin:new("zakupy", {
     name = "Lista zakupów",
-    version = "1.4.0",
+    version = "1.5.0",
     description = "Shopping lists: dashboard, voice and agent actions, new-item events"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -35,6 +39,7 @@ end
 local MAX_LABEL = 100    -- characters
 local MAX_ITEMS = 200     -- per list
 local MAX_QTY = 99
+local MAX_OFTEN = 80     -- products remembered for the suggestions
 local MAX_LISTS = 10
 local MAX_LIST_NAME = 40  -- characters
 local DEFAULT_LIST = "Zakupy"
@@ -46,6 +51,7 @@ local lists = {}        -- { id, name }, in the order they were created; the fir
 local items = {}        -- { id, listId, label, done, qty, addedAt }, in the order they were added
 local ids = { next = 1, nextList = 1 }
 local ui = { slot = nil, timer = nil }   -- the list whose ⋮ menu is open on the dashboard (shared by everyone who has it open)
+local often = {}        -- { listId, label, n, hidden }: how many times each product was added, for the suggestions
 local listeners = {}    -- onChange
 local doneListeners = {} -- onCompleted
 local complete = {}       -- listId -> true while every item on the list is bought
@@ -166,6 +172,13 @@ local function restore()
                 id = tostring(it.id), listId = known[listId] and listId or lists[1].id, label = it.label,
                 done = it.done == true, qty = math.floor(tonumber(it.qty) or 1), addedAt = tonumber(it.addedAt) or 0,
             }
+        end
+    end
+    clear(often)
+    local savedOften = plugin:kvGet("often", {})
+    for _, u in ipairs(type(savedOften) == "table" and savedOften or {}) do
+        if type(u) == "table" and type(u.label) == "string" and known[tostring(u.listId)] then
+            often[#often + 1] = { listId = tostring(u.listId), label = u.label, n = tonumber(u.n) or 1, hidden = u.hidden == true or nil }
         end
     end
     ids.next = math.floor(tonumber(plugin:kvGet("nextId", 1)) or 1)
@@ -451,6 +464,27 @@ end
 -- The items
 --------------------------------------------------------------------------------
 
+-- One more use of a product on a list; hide: no longer suggested, until it is typed again
+local function countUse(listId, label, hide)
+    local k, at = key(label), nil
+    for i, u in ipairs(often) do
+        if u.listId == listId and key(u.label) == k then at = i end
+    end
+    local u = at and often[at]
+    if not u then
+        if #often >= MAX_OFTEN then -- the least used goes
+            local least = 1
+            for i, x in ipairs(often) do
+                if x.n < often[least].n then least = i end
+            end
+            table.remove(often, least)
+        end
+        u = { listId = listId, label = label, n = 0 }
+        often[#often + 1] = u
+    end
+    if hide then u.hidden, u.n = true, 0 else u.hidden, u.n = nil, u.n + 1 end
+end
+
 local function addItems(text, listRef, source)
     if type(text) ~= "string" then return nil, "podaj produkty jako tekst" end
     local list, listErr = findList(listRef)
@@ -486,6 +520,11 @@ local function addItems(text, listRef, source)
     local news = newsText(list.id, r.added, r.restored, r.increased)
     local touched = #r.added + #r.increased + #r.restored
     if touched > 0 then
+        for _, part in ipairs(parts) do
+            local it = byKey(key((parseQty(part))), list.id)
+            if it then countUse(list.id, it.label) end
+        end
+        plugin:kvSet("often", often)
         changed(list.id)
         announce({ list = r.list, added = r.added, restored = r.restored, increased = r.increased, text = news,
             source = source })
@@ -582,6 +621,8 @@ function plugin:removeId(id)
     return nil, "nie ma pozycji " .. tostring(id)
 end
 
+local editItem   -- defined below
+
 --- Correct an item's name: edit("śmietana 18%", "śmietana 36%"). The item is found like in remove
 -- (start of the name is enough), keeps its bought state and place; "x3" in the new text sets the
 -- quantity, without it the quantity stays. Not an addition: no onAdded.
@@ -593,6 +634,11 @@ function plugin:edit(old, new, listRef)
     if type(new) ~= "string" or blank(new) then return nil, "podaj nową nazwę pozycji" end
     local it, err = find(old, listId)
     if not it then return nil, err end
+    return editItem(it, new)
+end
+
+function editItem(it, new)
+    if type(new) ~= "string" or blank(new) then return nil, "podaj nową nazwę pozycji" end
     local label, qty, hasQty = parseQty(normalize(new))
     label = normalize(label, MAX_LABEL)
     if label == "" then return nil, "podaj nową nazwę pozycji" end
@@ -802,6 +848,10 @@ function plugin:deleteList(listRef)
         if it.listId == list.id then n = n + 1 else kept[#kept + 1] = it end
     end
     refill(kept)
+    for i = #often, 1, -1 do
+        if often[i].listId == list.id then table.remove(often, i) end
+    end
+    plugin:kvSet("often", often)
     for i, l in ipairs(lists) do
         if l == list then table.remove(lists, i) break end
     end
@@ -1059,7 +1109,7 @@ local function titles()
     return table.concat(out, "\n")
 end
 
-local builtTitles
+local builtTitles   -- nil while the plugin's own page is not built
 
 local function buildDashboard()
     if type(plugin.dashboard) ~= "function" then
@@ -1080,6 +1130,429 @@ end
 
 syncDashboard = function()
     if builtTitles and builtTitles ~= titles() then buildDashboard() end
+end
+
+--------------------------------------------------------------------------------
+-- The drawn tiles: a list, the item open in the editor, products to add with one tap.
+-- A plugin cannot place its tiles on its own page (vclu 1.16): the wizard's module does.
+-- Theme tokens only, so light, dark and theme packs fit. What is open is shared by every screen.
+--------------------------------------------------------------------------------
+
+local tile = {}         -- functions of the tiles
+local W, PAD, TOP, ROW = 400, 14, 112, 48
+local LIST_SIZES, QUICK_SIZES = { 2, 4, 6, 10 }, { 2, 4 }
+local EDIT_SECONDS = 180
+local COMMON = { "mleko", "chleb", "masło", "jajka", "ser żółty", "woda", "pomidory", "ziemniaki", "banany", "jabłka",
+    "makaron", "ryż", "kawa", "herbata", "papier toaletowy", "płyn do naczyń" }
+
+-- The list chosen on the tile, the first until one is
+function tile.current()
+    for _, l in ipairs(lists) do
+        if l.id == ui.list then return l end
+    end
+    return lists[1]
+end
+
+local function openMenu()
+    return ui.menuAt ~= nil and os.time() - ui.menuAt <= MENU_SECONDS
+end
+
+local function edited()
+    if not ui.edit or os.time() - ui.editAt > EDIT_SECONDS then ui.edit = nil return nil end
+    for _, it in ipairs(items) do
+        if it.id == ui.edit then return it end
+    end
+    ui.edit = nil
+end
+
+local function openEditor(id)
+    ui.edit, ui.editAt = id, os.time()
+end
+
+local function sizeFor(n, sizes)
+    for _, size in ipairs(sizes) do
+        if n <= size then return size end
+    end
+    return sizes[#sizes]
+end
+
+local function pickBy(name, when, a, b, tween)
+    return Draw.bind(name, { map = { [when] = a, ["else"] = b }, tween = tween })
+end
+
+-- A pill sending action with arg, lit while variable name is when
+local function chip(s, c)
+    local ink, on = c.ink or "$text", nil
+    if c.name then
+        ink = pickBy(c.name, c.when, "$onAccent", "$text", 150)
+        on = pickBy(c.name, c.when, true, false)
+    end
+    local g = s:group{ x = c.x, y = c.y, press = 0.94, show = c.show,
+        tap = { action = c.action, arg = c.arg, label = c.label or c.text, state = on, area = { 0, -3, c.w, c.h + 6 } } }
+    g:rect{ w = c.w, h = c.h, r = c.h / 2, fill = c.fill or "$raised" }
+    if c.name then g:rect{ w = c.w, h = c.h, r = c.h / 2, fill = pickBy(c.name, c.when, "$accent", "$accent/00", 150) } end
+    g:text{ x = c.w / 2, y = c.h / 2, text = c.text, size = c.size or 13, weight = 600, fill = ink, maxW = c.w - 12 }
+end
+
+local CHECK = "M-6 0.5 L-2 5 L6.5 -4.5"
+local PENCIL = "M-6 6 L-5 2 L3 -6 L6 -3 L-2 5 Z M1 -4 L4 -1"
+
+function tile.draw(s, o)
+    local rows = o.rows
+    if rows % 1 ~= 0 or rows < 2 or rows > 12 then error("rows is a whole number from 2 to 12", 0) end
+    local w, H = W - 2 * PAD, TOP + rows * ROW + (o.pager and 42 or 6)
+    s:size(W, H)
+
+    s:text{ x = PAD, y = 25, text = Draw.bind("name"), size = 19, weight = 700, align = "left", maxW = 214 }
+    s:text{ x = PAD, y = 49, text = Draw.bind("sum"), size = 13, align = "left", maxW = 300,
+        fill = pickBy("clear", true, "$ok", "$text2", 300) }
+    chip(s, { x = W - 166, y = 11, w = 96, h = 28, size = 12, action = "menu", arg = pickBy("menu", true, "off", "on"),
+        text = "Opcje", label = "Opcje listy", name = "menu", when = true })
+    -- how much of the list is bought
+    local ring = s:group{ x = W - 38, y = 36 }
+    ring:ellipse{ rx = 20, ry = 20, stroke = "$dim", sw = 5 }
+    ring:ellipse{ rx = 20, ry = 20, arc = { 0, Draw.bind("part", { range = { 0, 1 }, to = { 0, 360 }, tween = 500 }) },
+        stroke = pickBy("clear", true, "$ok", "$accent", 300), sw = 5, cap = "round", show = Draw.bind("any") }
+    ring:text{ text = Draw.bind("left", { format = "%d" }), size = 15, weight = 700, show = pickBy("clear", true, false, true) }
+    ring:path{ d = CHECK, stroke = "$ok", sw = 3, cap = "round", show = Draw.bind("clear") }
+
+    -- the lists: up to three across, more of them behind an arrow
+    for _, set in ipairs({ { "few", (w - 12) / 3 }, { "many", (w - 58) / 3 } }) do
+        local g = s:group{ show = Draw.bind(set[1]) }
+        for i = 1, 3 do
+            chip(g, { x = PAD + (i - 1) * (set[2] + 6), y = 70, w = set[2], h = 32, action = "list", arg = Draw.bind("l" .. i .. "_id"),
+                text = Draw.bind("l" .. i .. "_t"), show = Draw.bind("l" .. i .. "_on"), name = "l" .. i .. "_sel", when = true })
+        end
+    end
+    local more = s:group{ x = W - PAD - 40, y = 70, press = 0.94, show = Draw.bind("many"), tap = { action = "tabs",
+        arg = Draw.bind("moretabs"), label = "Następne listy", area = { 0, -3, 40, 38 } } }
+    more:rect{ w = 40, h = 32, r = 16, fill = "$raised" }
+    more:path{ d = "M17 10 L23 16 L17 22", stroke = "$text", sw = 2.2, cap = "round" }
+
+    local none = s:group{ x = W / 2, y = TOP + rows * ROW / 2 - 20, show = Draw.bind("none") }
+    none:text{ size = 16, weight = 600, text = "Lista jest pusta" }
+    none:text{ y = 24, size = 12, fill = "$text2", text = "Wpisz, co kupić, albo wybierz z najczęstszych" }
+
+    for i = 1, rows do
+        local k = "r" .. i .. "_"
+        local g = s:group{ x = PAD, y = TOP + (i - 1) * ROW, show = Draw.bind(k .. "on") }
+        local h, ink = ROW - 6, pickBy(k .. "done", true, "$text2", "$text", 200)
+        g:rect{ w = w, h = h, r = 13, fill = "$surface2", stroke = pickBy(k .. "sel", true, "$accent", "$border", 150), sw = 1 }
+        -- the whole row ticks, the pencil opens the editor
+        local c = g:group{ x = 26, y = h / 2, press = 0.95, tap = { action = "toggle", arg = Draw.bind(k .. "arg"),
+            label = Draw.bind(k .. "label", { format = "Kupione: %s" }), state = pickBy(k .. "done", true, true, false),
+            area = { -26, -h / 2, w - 54, h } } }
+        c:ellipse{ rx = 12, ry = 12, fill = pickBy(k .. "done", true, "$ok", "$ok/00", 250), sw = 2,
+            stroke = pickBy(k .. "done", true, "$ok", "$accent", 250) }
+        c:path{ d = CHECK, stroke = "$onAccent", sw = 2.6, cap = "round", show = Draw.bind(k .. "done") }
+        g:text{ x = 52, y = h / 2, text = Draw.bind(k .. "label"), size = 15, weight = 600, align = "left", maxW = w - 108,
+            fill = ink, show = pickBy(k .. "note", "", true, false) }
+        g:group{ show = pickBy(k .. "note", "", false, true) }
+            :text{ x = 52, y = 14, text = Draw.bind(k .. "label"), size = 15, weight = 600, align = "left", maxW = w - 108, fill = ink }
+            :text{ x = 52, y = 31, text = Draw.bind(k .. "note"), size = 11, align = "left", maxW = w - 108, fill = "$accent" }
+        g:group{ x = w - 24, y = h / 2, tap = { action = "edit", arg = Draw.bind(k .. "id"),
+            label = Draw.bind(k .. "label", { format = "Zmień: %s" }), area = { -30, -h / 2, 54, h } } }
+            :path{ d = PENCIL, stroke = "$text2", sw = 1.6, cap = "round" }
+    end
+
+    if not o.pager then return end
+    local pager = s:group{ y = H - 38, show = Draw.bind("paged") }
+    for _, b in ipairs({ { PAD, "prev", "Poprzednia strona", "M4 -6 L-3 0 L4 6" }, { W - PAD - 90, "next", "Następna strona", "M-4 -6 L3 0 L-4 6" } }) do
+        local g = pager:group{ x = b[1], press = 0.94, opacity = pickBy(b[2], "", 0.3, 1), tap = { action = "page", arg = Draw.bind(b[2]),
+            label = b[3], area = { 0, -4, 90, 38 } } }
+        g:rect{ w = 90, h = 30, r = 15, fill = "$raised" }
+        g:group{ x = 45, y = 15 }:path{ d = b[4], stroke = "$text", sw = 2.2, cap = "round" }
+    end
+    pager:text{ x = W / 2, y = 15, text = Draw.bind("pages"), size = 12.5, fill = "$text2" }
+end
+
+function tile.values(o)
+    local list = tile.current()
+    local all = plugin:items(list.id)
+    local left, e = #pendingIn(list.id), edited()
+    local pages = math.max(1, math.ceil(#all / o.rows))
+    local page = math.min(ui.page or 1, pages)
+    local v = {
+        name = list.name, left = left, any = left < #all, clear = left == 0 and #all > 0, none = #all == 0,
+        part = #all > 0 and (#all - left) / #all or 0, menu = openMenu(),
+        sum = #all == 0 and "Nic do kupienia" or left == 0 and "Wszystko kupione" or ("Do kupienia: " .. left .. " z " .. #all),
+        few = #lists > 1 and #lists <= 3, many = #lists > 3,
+        paged = pages > 1, pages = page .. " z " .. pages,
+        prev = page > 1 and tostring(page - 1) or "", next = page < pages and tostring(page + 1) or "",
+    }
+    local tabs = math.ceil(#lists / 3)
+    local tab = math.min(ui.tabs or 1, tabs)
+    v.moretabs = tostring(tab % tabs + 1)
+    for i = 1, 3 do
+        local l, k = lists[(tab - 1) * 3 + i], "l" .. i .. "_"
+        local n = l and #pendingIn(l.id) or 0
+        v[k .. "on"], v[k .. "id"], v[k .. "sel"] = l ~= nil, l and l.id or "", l == list
+        v[k .. "t"] = l and (l.name .. (n > 0 and " · " .. n or "")) or ""
+    end
+    for i = 1, o.rows do
+        local it, k = all[(page - 1) * o.rows + i], "r" .. i .. "_"
+        v[k .. "on"] = it ~= nil
+        if it then
+            v[k .. "id"], v[k .. "label"], v[k .. "done"] = it.id, show(it), it.done
+            v[k .. "arg"] = it.id .. (it.done and ":0" or ":1") -- what the tap wants: a second phone's tap does not take it back
+            v[k .. "note"], v[k .. "sel"] = freshNote(it) or "", e ~= nil and e.id == it.id
+        end
+    end
+    return v
+end
+
+local function whole(v, hi)
+    v = tonumber(v)
+    if v and v % 1 == 0 and v >= 1 and v <= hi then return v end
+end
+
+tile.actions = {
+    list = function(_, id)
+        for _, l in ipairs(lists) do
+            if l.id == id then ui.list, ui.page = id, 1 end
+        end
+    end,
+    tabs = function(_, n) ui.tabs = whole(n, MAX_LISTS) or 1 end,
+    page = function(_, n) ui.page = whole(n, MAX_ITEMS) or ui.page end,
+    menu = function(_, to) ui.menuAt = to == "on" and os.time() or nil end,
+    toggle = function(_, arg)
+        local id, done = tostring(arg):match("^(%d+):([01])$")
+        if id then plugin:setDone(id, done == "1") end
+    end,
+    edit = function(_, id)
+        for _, it in ipairs(items) do
+            if it.id == id then openEditor(id) end
+        end
+    end,
+}
+
+function tile.drawEditor(s)
+    s:size(W, 158)
+    s:text{ x = PAD, y = 24, text = Draw.bind("label"), size = 18, weight = 700, align = "left", maxW = W - 2 * PAD }
+    s:text{ x = PAD, y = 47, text = Draw.bind("where"), size = 13, fill = "$accent", align = "left", maxW = W - 2 * PAD }
+    s:text{ x = PAD, y = 82, text = "Ilość", size = 14, weight = 600, align = "left" }
+    for _, b in ipairs({ { 232, "less", "Mniej", "M-6 0 H6" }, { 342, "more", "Więcej", "M-6 0 H6 M0 -6 V6" } }) do
+        local g = s:group{ x = b[1], y = 64, press = 0.94, opacity = pickBy(b[2], "", 0.3, 1),
+            tap = { action = "qty", arg = Draw.bind(b[2]), label = b[3], area = { -4, -4, 52, 44 } } }
+        g:rect{ w = 44, h = 36, r = 18, fill = "$raised" }
+        g:group{ x = 22, y = 18 }:path{ d = b[4], stroke = "$accent", sw = 2.4, cap = "round" }
+    end
+    s:text{ x = 309, y = 82, text = Draw.bind("qty", { format = "%d" }), size = 18, weight = 700 }
+    chip(s, { x = PAD, y = 116, w = 183, h = 32, action = "remove", arg = Draw.bind("id"), label = "Usuń z listy", text = "Usuń",
+        fill = "$danger/22", ink = "$danger" })
+    chip(s, { x = PAD + 189, y = 116, w = 183, h = 32, action = "close", arg = Draw.bind("id"), text = "Gotowe",
+        fill = "$accent", ink = "$onAccent" })
+end
+
+function tile.editorValues()
+    local it = edited()
+    if not it then return { id = "", label = "", where = "", qty = 1, less = "", more = "" } end
+    return { id = it.id, label = it.label, where = listName(it.listId) or "", qty = it.qty,
+        less = it.qty > 1 and (it.id .. ":" .. it.qty - 1) or "", more = it.qty < MAX_QTY and (it.id .. ":" .. it.qty + 1) or "" }
+end
+
+tile.editorActions = {
+    qty = function(_, arg)
+        local id, n = tostring(arg):match("^(%d+):(%d+)$")
+        n = whole(n, MAX_QTY)
+        for _, it in ipairs(items) do
+            if n and it.id == id then
+                it.qty = n
+                openEditor(id)
+                changed(it.listId)
+                return
+            end
+        end
+    end,
+    remove = function(_, id)
+        for _, it in ipairs(items) do
+            if it.id == id then
+                ui.edit = nil
+                plugin:removeId(id)
+                return "Usunięto: " .. it.label
+            end
+        end
+    end,
+    close = function(_, id)
+        if ui.edit == id then ui.edit = nil end
+    end,
+}
+
+-- Products to add with one tap: what this list was given most, the common ones fill up the first list
+function tile.often()
+    local list = tile.current()
+    local out, seen = {}, {}
+    local mine = {}
+    for i, u in ipairs(often) do
+        if u.listId == list.id then mine[#mine + 1] = { u = u, i = i } end
+    end
+    table.sort(mine, function(a, b)
+        if a.u.n ~= b.u.n then return a.u.n > b.u.n end
+        return a.i < b.i
+    end)
+    local function offer(label)
+        local k = key(label)
+        local on = byKey(k, list.id)
+        if not seen[k] and not (on and not on.done) and #out < QUICK_SIZES[#QUICK_SIZES] * 2 then out[#out + 1] = label end
+        seen[k] = true
+    end
+    for _, m in ipairs(mine) do
+        if m.u.hidden then seen[key(m.u.label)] = true else offer(m.u.label) end
+    end
+    if list == lists[1] then
+        for _, label in ipairs(COMMON) do offer(label) end
+    end
+    return out
+end
+
+local function tidying()
+    return ui.tidyAt ~= nil and os.time() - ui.tidyAt <= EDIT_SECONDS
+end
+
+function tile.drawQuick(s, o)
+    if o.rows % 1 ~= 0 or o.rows < 1 or o.rows > 4 then error("rows is a whole number from 1 to 4", 0) end
+    s:size(W, 52 + o.rows * 50)
+    s:text{ x = PAD, y = 28, text = pickBy("tidy", true, "Dotknij, żeby usunąć z podpowiedzi", "Dotknij, żeby dodać"), size = 13,
+        fill = pickBy("tidy", true, "$danger", "$text2"), align = "left" }
+    chip(s, { x = W - PAD - 84, y = 12, w = 84, h = 30, action = "tidy", arg = pickBy("tidy", true, "off", "on"),
+        text = pickBy("tidy", true, "Koniec", "Zmień"), label = "Zmień podpowiedzi", name = "tidy", when = true, size = 12 })
+    local cw = (W - 2 * PAD - 8) / 2
+    for i = 1, o.rows * 2 do
+        local k = "q" .. i .. "_"
+        local g = s:group{ x = PAD + ((i - 1) % 2) * (cw + 8), y = 52 + math.floor((i - 1) / 2) * 50, press = 0.96,
+            show = Draw.bind(k .. "on"), tap = { action = "quick", arg = Draw.bind(k .. "arg"), label = Draw.bind(k .. "say"),
+                area = { 0, 0, cw, 44 } } }
+        g:rect{ w = cw, h = 44, r = 13, fill = "$surface2", stroke = pickBy("tidy", true, "$danger/88", "$border"), sw = 1 }
+        g:text{ x = 14, y = 22, text = Draw.bind(k .. "label"), size = 14, weight = 600, align = "left", maxW = cw - 44 }
+        g:group{ x = cw - 19, y = 22, show = pickBy("tidy", true, false, true) }
+            :path{ d = "M-6 0 H6 M0 -6 V6", stroke = "$accent", sw = 2.4, cap = "round" }
+        g:group{ x = cw - 19, y = 22, show = Draw.bind("tidy") }
+            :path{ d = "M-5 -5 L5 5 M5 -5 L-5 5", stroke = "$danger", sw = 2.4, cap = "round" }
+    end
+end
+
+function tile.quickValues(o)
+    local list, tidy = tile.current(), tidying()
+    local v, all = { tidy = tidy }, tile.often()
+    for i = 1, o.rows * 2 do
+        local k, label = "q" .. i .. "_", all[i]
+        v[k .. "on"] = label ~= nil
+        if label then
+            v[k .. "label"] = label
+            v[k .. "arg"] = (tidy and "del:" or "add:") .. list.id .. ":" .. label -- what the screen showed
+            v[k .. "say"] = (tidy and "Usuń z podpowiedzi: " or "Dodaj: ") .. label
+        end
+    end
+    return v
+end
+
+tile.quickActions = {
+    tidy = function(_, to) ui.tidyAt = to == "on" and os.time() or nil end,
+    quick = function(_, arg)
+        local mode, listId, label = tostring(arg):match("^(%a+):(%d+):(.+)$")
+        if not mode or not listName(listId) then return end
+        if mode == "del" then
+            ui.tidyAt = os.time()
+            countUse(listId, label, true)
+            plugin:kvSet("often", often)
+            return "Usunięto z podpowiedzi: " .. label
+        end
+        local r, err = addItems(label, listId, "dashboard")
+        return r and r.text or err
+    end,
+}
+
+if type(plugin.widget) == "function" then
+    plugin:widget("lista", {
+        options = { rows = { type = "number", default = 6 }, pager = { type = "bool", default = true } },
+        draw = tile.draw, values = tile.values, actions = tile.actions,
+        strings = { en = {
+            ["Opcje"] = "Options", ["Opcje listy"] = "List options", ["Następne listy"] = "More lists",
+            ["Lista jest pusta"] = "The list is empty", ["Wpisz, co kupić, albo wybierz z najczęstszych"] = "Type what to buy or pick one below",
+            ["Kupione: %s"] = "Bought: %s", ["Zmień: %s"] = "Edit: %s",
+            ["Poprzednia strona"] = "Previous page", ["Następna strona"] = "Next page",
+        } },
+    })
+    plugin:widget("edytor", { draw = tile.drawEditor, values = tile.editorValues, actions = tile.editorActions,
+        strings = { en = { ["Ilość"] = "Quantity", ["Mniej"] = "Less", ["Więcej"] = "More", ["Usuń"] = "Delete",
+            ["Usuń z listy"] = "Take off the list", ["Gotowe"] = "Done" } } })
+    plugin:widget("czeste", {
+        options = { rows = { type = "number", default = 4 } },
+        draw = tile.drawQuick, values = tile.quickValues, actions = tile.quickActions,
+        strings = { en = { ["Dotknij, żeby dodać"] = "Tap to add", ["Dotknij, żeby usunąć z podpowiedzi"] = "Tap to take off",
+            ["Zmień"] = "Change", ["Koniec"] = "Finish", ["Zmień podpowiedzi"] = "Change the suggestions" } },
+    })
+end
+
+--------------------------------------------------------------------------------
+-- For the module's page: when each tile shows and what its plain fields and buttons do
+--------------------------------------------------------------------------------
+
+--- Rows of the list's tile that fits the chosen list: 2, 4, 6 or 10
+function plugin:listRows() return sizeFor(#inScope(tile.current().id), LIST_SIZES) end
+
+--- Rows of the suggestions' tile: 2 or 4, 0 when there is nothing to suggest
+function plugin:quickRows()
+    local n = #tile.often()
+    return n == 0 and 0 or sizeFor(math.ceil(n / 2), QUICK_SIZES)
+end
+
+--- Whether an item is open in the editor
+function plugin:editing() return edited() ~= nil end
+
+--- Whether the options of the list are open
+function plugin:menuOpen() return openMenu() end
+
+--- The list chosen on the tile: { id, name, count (to buy), total, last }; last: it is the only one
+function plugin:current()
+    local l = tile.current()
+    return { id = l.id, name = l.name, count = #pendingIn(l.id), total = #inScope(l.id), last = #lists <= 1 }
+end
+
+-- What a field gets: true or a text, or false and why not
+local function fieldAnswer(r, err)
+    if not r then return false, err end
+    return r.text or true
+end
+
+--- The field over the list: adds to the chosen list
+function plugin:submit(text)
+    local list = tile.current()
+    local r, err = addItems(text, list.id, "dashboard")
+    if r and #r.added + #r.increased + #r.restored > 0 then ui.page = 1 end
+    return fieldAnswer(r, err)
+end
+
+--- The field under the editor: a new name, "x3" at the end sets the quantity
+function plugin:renameItem(text)
+    local it = edited()
+    if not it then return false, "Najpierw dotknij ołówka przy produkcie" end
+    local r, err = editItem(it, text)
+    if r then openEditor(it.id) end
+    return fieldAnswer(r, err)
+end
+
+--- A new list from the page, chosen at once
+function plugin:submitList(name)
+    local r, err = plugin:createList(name)
+    if r then ui.list, ui.page, ui.menuAt, ui.tabs = r.id, 1, nil, math.ceil(#lists / 3) end
+    return fieldAnswer(r, err)
+end
+
+--- Empties or deletes the chosen list, or takes the bought off it
+function plugin:clearCurrent() return plugin:clearAll(tile.current().id) end
+function plugin:clearBought() return plugin:clearDone(tile.current().id) end
+function plugin:renameCurrent(name) return fieldAnswer(plugin:renameList(tile.current().id, name)) end
+function plugin:deleteCurrent()
+    local r = plugin:deleteList(tile.current().id)
+    if r then ui.list, ui.page, ui.menuAt, ui.tabs = nil, 1, nil, 1 end
+    return r
+end
+
+--- Said by the wizard's module on every load: whether the plugin's own page is wanted beside the tiles
+function plugin:ownPage(wanted)
+    ui.told = true
+    if (plugin:kvGet("ownPage", true) ~= false) ~= wanted then plugin:kvSet("ownPage", wanted) end
 end
 
 --------------------------------------------------------------------------------
@@ -1105,6 +1578,68 @@ local function dashboardCode(d)
     return table.concat(out, "\n")
 end
 
+local PAGE = [==[
+    -- Strona z kafelkami: /d/zakupy
+    local edycja = function() return zakupy:editing() end
+    local opcje = function() return zakupy:menuOpen() end
+    Dashboard.new("zakupy"):name(@@NAME@@):icon("cart"):auth(@@AUTH@@):poll(2)@@REMOTE@@
+      -- produkt otwarty ołówkiem i opcje listy pokazują się na samej górze
+      :section("Zmień produkt", "pencil", { visible = edycja })
+        :widget("zakupy.edytor", "edytor", "Ilość", {}, { icon = "pencil", visible = edycja })
+        :input("nazwa", "Nowa nazwa", "pencil", function(text) return zakupy:renameItem(text) end,
+            { placeholder = "śmietana 36%", visible = edycja })
+      :section("Opcje listy", "three-dots-vertical", { visible = opcje })
+        :input("zmien_liste", "Zmień nazwę listy", "pencil", function(text) return zakupy:renameCurrent(text) end,
+            { placeholder = "Biedronka", visible = opcje })
+        :input("nowa_lista", "Nowa lista", "plus-circle", function(text) return zakupy:submitList(text) end,
+            { placeholder = "Apteka", visible = opcje })
+        :button("wyczysc", "Wyczyść listę", "trash", function() zakupy:clearCurrent() end,
+            { hold = true, visible = opcje, disabled = function() return zakupy:current().total == 0 end })
+        :button("usun_liste", "Usuń listę", "x-circle", function() zakupy:deleteCurrent() end,
+            { hold = true, visible = opcje, disabled = function() return zakupy:current().last end })
+      :section("Do kupienia", "cart")
+        :input("nowe", "Co kupić?", "plus-lg", function(text) return zakupy:submit(text) end,
+            { placeholder = "mleko, 2 chleby i masło" })
+@@LISTS@@
+        :button("usun_kupione", "Usuń kupione", "check2-all", function() zakupy:clearBought() end,
+            { visible = function() local l = zakupy:current() return l.total > l.count end })
+      :section("Szybkie dodawanie", "lightning", { visible = function() return zakupy:quickRows() > 0 end })
+@@QUICK@@
+    :build()
+]==]
+
+-- The same tile in a few heights (a tile's height is fixed): the one that fits shows
+local function sized(wtype, id, label, icon, method, sizes, pager)
+    local out = {}
+    for _, n in ipairs(sizes) do
+        out[#out + 1] = '        :widget("zakupy.' .. wtype .. '", "' .. id .. n .. '", ' .. q(label) .. ", { rows = " .. n
+            .. (pager and n < sizes[#sizes] and ", pager = false" or "") .. ' },\n            { icon = "' .. icon
+            .. '", visible = function() return zakupy:' .. method .. "() == " .. n .. " end })"
+    end
+    return table.concat(out, "\n")
+end
+
+-- Who opens the drawn page: the same as chosen for the plugin's in the wizard's Dashboards step. A PIN
+-- is not written into a file and "off" is about the other page: both mean login here.
+local function pageCode(d)
+    d = type(d) == "table" and d or {}
+    local remote = ""
+    if d.remote then
+        remote = ":remote({ pin = " .. tostring(d.remotePin == true) .. " })"
+        if type(d.roles) == "table" and #d.roles > 0 then
+            local r = {}
+            for i, v in ipairs(d.roles) do r[i] = q(v) end
+            remote = remote .. ":roles(" .. table.concat(r, ", ") .. ")"
+        end
+    end
+    local fill = {
+        NAME = q(d.name and d.name ~= "" and d.name or "Zakupy"), AUTH = q(d.auth == "public" and "public" or "session"), REMOTE = remote,
+        LISTS = sized("lista", "lista", "Lista", "list-check", "listRows", LIST_SIZES, true),
+        QUICK = sized("czeste", "czeste", "Najczęstsze", "lightning", "quickRows", QUICK_SIZES),
+    }
+    return (PAGE:gsub("@@(%u+)@@", fill))
+end
+
 local NOTIFY = [==[
     -- Powiadomienia w aplikacji vclu (przez chmurę), gdy ktoś dopisze coś do listy.
     -- Wtyczka nie może wysłać push sama: Cloud.notify jest tylko w modułach.
@@ -1116,7 +1651,7 @@ local NOTIFY = [==[
                 title = "Zakupy: " .. ev.list.name,
                 body = ev.text,                  -- np. „Dodano („Biedronka”): mleko, chleb.”
                 tag = "zakupy-" .. ev.list.id,   -- nowsze powiadomienie z tej listy zastępuje starsze
-                open = "zakupy_lista",           -- dotknięcie otwiera dashboard z listą@@TO@@
+                open = "@@OPEN@@",           -- dotknięcie otwiera dashboard z listą@@TO@@
             }
         end, { delay = @@DELAY@@ })                -- dopisania z tego czasu = jedno powiadomienie
         Logger:getShared():info("[Zakupy] powiadomienia włączone (zbieranie @@DELAY@@ s)")
@@ -1130,7 +1665,7 @@ local NOTIFY_DONE = [==[
                 title = "Zakupy: " .. ev.list.name,
                 body = ev.text,                      -- np. „Wszystko kupione („Biedronka”): 5 pozycji.”
                 tag = "zakupy-done-" .. ev.list.id,
-                open = "zakupy_lista",@@TO@@
+                open = "@@OPEN@@",@@TO@@
             }
         end)
 ]==]
@@ -1143,7 +1678,13 @@ plugin:moduleCode(function(cfg)
         '    Logger:getShared():warn("[Zakupy] plugin nie jest wczytany (Plugins -> Installed, ma byc enabled)")',
         "else",
     }
-    local dash = dashboardCode(type(cfg._dashboards) == "table" and cfg._dashboards.lista or nil)
+    local access = type(cfg._dashboards) == "table" and cfg._dashboards.lista or nil
+    local tiles = cfg.tiles ~= false and type(plugin.widget) == "function"
+    local own = not tiles or cfg.page == true
+    out[#out + 1] = "    zakupy:ownPage(" .. tostring(own) .. ")   -- czy powstaje też prosta strona wtyczki"
+    out[#out + 1] = ""
+    if tiles then out[#out + 1] = pageCode(access) end
+    local dash = own and dashboardCode(access)
     if dash then
         out[#out + 1] = "    -- Dostęp do dashboardu (krok Dashboardy w kreatorze)"
         out[#out + 1] = dash
@@ -1164,16 +1705,24 @@ plugin:moduleCode(function(cfg)
         out[#out + 1] = "    -- Powiadomienia wyłączone w kreatorze."
     end
     out[#out + 1] = "end"
-    return table.concat(out, "\n")
+    return (table.concat(out, "\n"):gsub("@@OPEN@@", tiles and "zakupy" or "zakupy_lista"))
 end)
 
-plugin:onInit(function()
+plugin:onInit(function(cfg)
+    cfg = type(cfg) == "table" and cfg or {}
     restore()
     checkComplete(nil, false)   -- what is complete now does not count as news
-    buildDashboard()
+    -- Without the plugin's own page once the wizard's module has the drawn one instead
+    local without = plugin:kvGet("ownPage", true) == false
+    if cfg.page ~= nil then without = cfg.page == false and cfg.tiles ~= false and type(plugin.widget) == "function" end
+    if not without then buildDashboard() end
     plugin:log("info", #lists .. " lists, " .. #pendingIn(nil) .. " to buy, " .. #items .. " in all")
     -- Modules load after plugins: give them time, then say once if no module sends notifications
     after(60 * 1000, function()
+        if without and not ui.told then -- the module is gone: the lists still need a page
+            plugin:kvSet("ownPage", true)
+            buildDashboard()
+        end
         if #addListeners == 0 then
             plugin:log("info", "no module listens to onAdded, so no phone notifications: turn them on "
                 .. "in the plugin wizard (Plugins -> Lista zakupów -> Configure) and reload Lua (README, Powiadomienia)")
