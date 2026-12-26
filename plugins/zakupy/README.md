@@ -26,8 +26,8 @@ Kreator (ustawienie **Strona z kafelkami**, domyślnie włączone) zapisuje w mo
   Liczenie zaczyna się od wersji 1.5.0.
 
 Wybrana lista, otwarta edycja i opcje są wspólne dla wszystkich ekranów (plugin nie rozróżnia osób).
-Dostęp (nazwa, aplikacja, role) jest taki, jak wybrany w kroku **Dashboardy**. Kod PIN nie jest
-wpisywany do pliku, więc przy nim strona z kafelkami wymaga zalogowania.
+Strona wymaga zalogowania. W aplikacji vclu widzą ją wszyscy domownicy, chyba że wyłączysz
+**Dostęp w aplikacji vclu**. Krok **Dashboardy** (nazwa, PIN, role) dotyczy tylko prostej strony.
 
 Dotychczasowa strona `/d/zakupy_lista`, opisana niżej, powstaje obok tylko po włączeniu
 **Także prosta strona z listami** albo gdy strona z kafelkami jest wyłączona.
@@ -249,6 +249,11 @@ wszystkie listy przy reszcie.
 - Kafelki wymagają vclu 1.15 (`plugin:widget`).
 
 ## Zmiany
+
+### 1.5.1
+- Poprawka: strony z kafelkami nie było w aplikacji vclu, bo kreator nie przekazuje jej ustawień z kroku
+  Dashboardy. Decyduje o tym nowe ustawienie **Dostęp w aplikacji vclu**, domyślnie włączone.
+  Po aktualizacji zapisz kreator ponownie i przeładuj Lua.
 
 ### 1.5.0
 - Strona z kafelkami `/d/zakupy` w stylu Zadań Pro: przyciski list, postęp, odhaczanie całym wierszem,

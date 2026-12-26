@@ -13,6 +13,21 @@
         "en": "The drawn page /d/zakupy with the lists, editing and one-tap adding."
       }
     },
+    "app": {
+      "type": "boolean",
+      "default": true,
+      "showIf": {
+        "tiles": true
+      },
+      "label": {
+        "pl": "Dostęp w aplikacji vclu",
+        "en": "Access in the vclu app"
+      },
+      "description": {
+        "pl": "Strona z kafelkami w telefonie, także poza domem, dla wszystkich domowników. Krok Dashboardy dotyczy tylko prostej strony.",
+        "en": "The drawn page on the phone, also away from home, for the whole household. The Dashboards step is about the plain page only."
+      }
+    },
     "page": {
       "type": "boolean",
       "default": false,
