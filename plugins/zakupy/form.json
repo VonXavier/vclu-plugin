@@ -1,6 +1,33 @@
 {
   "code": true,
   "settings": {
+    "tiles": {
+      "type": "boolean",
+      "default": true,
+      "label": {
+        "pl": "Strona z kafelkami",
+        "en": "A page with drawn tiles"
+      },
+      "description": {
+        "pl": "Rysowana strona /d/zakupy z listami, edycją i szybkim dodawaniem.",
+        "en": "The drawn page /d/zakupy with the lists, editing and one-tap adding."
+      }
+    },
+    "page": {
+      "type": "boolean",
+      "default": false,
+      "showIf": {
+        "tiles": true
+      },
+      "label": {
+        "pl": "Także prosta strona z listami",
+        "en": "Also the plain page with lists"
+      },
+      "description": {
+        "pl": "Dotychczasowa strona, druga zakładka w aplikacji. Bez strony z kafelkami jest zawsze.",
+        "en": "The page as before, a second tab in the app. Without the tiles' page it is always there."
+      }
+    },
     "notify": {
       "type": "boolean",
       "default": true,

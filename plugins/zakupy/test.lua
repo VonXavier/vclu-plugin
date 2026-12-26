@@ -569,5 +569,232 @@ do
     check("module code without the option", not plugin._moduleCode({ notify = true, notifyDone = false }):find("onCompleted", 1, true))
 end
 
+--------------------------------------------------------------------------------
+-- The drawn tiles and the wizard's page
+--------------------------------------------------------------------------------
+
+do
+    env.dashboards, env.actions, env.kv = {}, {}, {}
+    plugin._cleanup()
+    local p = dofile(here .. "/init.lua")
+    p._init({ page = false, tiles = true })
+    check("no plain page beside the tiles", env.dashboards.zakupy_lista == nil)
+
+    local function values(name, o) return env.widgets[name].values(o or {}) end
+    local function act(name, a, arg) return env.widgets[name].actions[a](nil, arg) end
+    -- every variable a tile binds has a value while its group shows; every tap has its action
+    local function sound(name, o)
+        local s, err = env.drawWidget(name, o)
+        if not s then return false, err end
+        local v = values(name, s.o)
+        local function get(x)
+            if type(x) ~= "table" or not x.var then return x end
+            local val = v[x.var]
+            if val == nil then error("no value: " .. x.var, 0) end
+            local m = x.opt.map
+            if m then
+                if m[val] ~= nil then return m[val] end
+                return m["else"]
+            end
+            return val
+        end
+        local function walk(n)
+            if n.p and n.p.show ~= nil and not get(n.p.show) then return end
+            for _, x in pairs(n.p or {}) do get(x) end
+            if n.p and n.p.tap then
+                for _, x in pairs(n.p.tap) do get(x) end
+                if not env.widgets[name].actions[n.p.tap.action] then error("no action: " .. n.p.tap.action, 0) end
+            end
+            for _, c in ipairs(n.kids) do walk(c) end
+        end
+        return pcall(walk, s)
+    end
+    local function allSound(what)
+        for name, opts in pairs({ lista = { { rows = 2, pager = false }, { rows = 10 }, {} }, edytor = { {} }, czeste = { { rows = 2 }, { rows = 4 } } }) do
+            for _, o in ipairs(opts) do
+                local fine, why = sound(name, o)
+                check("tile " .. name .. ", " .. what .. (fine and "" or ": " .. tostring(why)), fine)
+            end
+        end
+    end
+    allSound("empty list")
+    local v = values("lista", { rows = 4 })
+    check("an empty list", v.none and not v.clear and v.sum == "Nic do kupienia" and not v.few and not v.many and p:listRows() == 2)
+
+    check("the field adds", p:submit("mleko, 2 chleby i masło") == "Dodano: mleko, chleby ×2, masło.")
+    local no, why = p:submit("  ")
+    check("the field says what is wrong", no == false and why == "podaj nazwę produktu")
+    v = values("lista", { rows = 4 })
+    check("rows and the sum", v.sum == "Do kupienia: 3 z 3" and v.r2_label == "chleby ×2" and v.r3_on and not v.r4_on and p:listRows() == 4)
+    act("lista", "toggle", v.r1_arg)
+    act("lista", "toggle", v.r1_arg)
+    check("a second tap of the same screen does not take it back", p:pending().count == 2)
+    v = values("lista", { rows = 4 })
+    check("bought goes last", v.r3_label == "mleko" and v.r3_done and v.part > 0.3 and v.any)
+    act("lista", "toggle", v.r3_arg)
+    check("and can be taken back", p:pending().count == 3)
+    act("lista", "toggle", "x")
+    act("lista", "toggle", "999:1")
+    check("a wrong tap changes nothing", p:pending().count == 3)
+
+    check("the editor is closed", not p:editing() and p:renameItem("x") == false)
+    v = values("lista", { rows = 4 })
+    act("lista", "edit", v.r2_id)
+    local e = values("edytor")
+    check("the pencil opens the editor", p:editing() and e.label == "chleby" and e.qty == 2 and values("lista", { rows = 4 }).r2_sel)
+    allSound("editor open")
+    act("edytor", "qty", e.more)
+    act("edytor", "qty", e.more)
+    check("a repeated tap sets the same quantity", values("edytor").qty == 3)
+    act("edytor", "qty", e.id .. ":0")
+    act("edytor", "qty", e.id .. ":100")
+    check("quantity stays in range", values("edytor").qty == 3)
+    check("a new name", p:renameItem("bułki x6") == "Poprawiono: chleby ×3 → bułki ×6." and values("edytor").label == "bułki")
+    check("a taken name", select(2, p:renameItem("Mleko")) == "„mleko” już jest na liście")
+    act("edytor", "close", e.id)
+    check("done closes it", not p:editing())
+    act("lista", "edit", e.id)
+    check("delete says what went", act("edytor", "remove", e.id) == "Usunięto: bułki" and not p:editing() and p:pending().count == 2)
+
+    check("options open and close", (function()
+        act("lista", "menu", "on")
+        local open = p:menuOpen()
+        act("lista", "menu", "off")
+        return open and not p:menuOpen()
+    end)())
+    check("a new list is chosen at once", p:submitList("Apteka") == "Utworzono listę „Apteka”." and p:current().name == "Apteka")
+    p:submit("aspiryna")
+    v = values("lista", { rows = 4 })
+    check("two lists have buttons", v.few and not v.many and v.l1_t == "Zakupy · 2" and v.l2_sel and not v.l1_sel and v.l3_on == false)
+    check("only this list's items", v.r1_label == "aspiryna" and not v.r2_on)
+    act("lista", "list", v.l1_id)
+    check("a button changes the list", p:current().name == "Zakupy")
+    act("lista", "list", "999")
+    check("a missing list changes nothing", p:current().name == "Zakupy")
+    for i = 1, 3 do p:createList("sklep" .. i) end
+    v = values("lista", { rows = 4 })
+    check("more than three: an arrow", v.many and not v.few and v.moretabs == "2")
+    act("lista", "tabs", v.moretabs)
+    v = values("lista", { rows = 4 })
+    check("the arrow shows the next lists", v.l1_t == "sklep2" and v.l2_t == "sklep3" and not v.l3_on and v.moretabs == "1")
+    allSound("many lists")
+    for i = 1, 3 do p:deleteList("sklep" .. i) end
+    check("rename from the page", p:renameCurrent("Dom") == "Lista „Zakupy” nazywa się teraz „Dom”." and p:renameCurrent("apteka") == false)
+
+    for i = 1, 25 do p:submit("rzecz " .. i) end
+    v = values("lista", { rows = 10 })
+    check("pages", p:listRows() == 10 and v.paged and v.pages == "1 z 3" and v.prev == "" and v.next == "2")
+    act("lista", "page", "3")
+    v = values("lista", { rows = 10 })
+    check("the last page", v.r7_on and not v.r8_on and v.next == "" and v.prev == "2")
+    act("lista", "page", "x")
+    check("a wrong page stays", values("lista", { rows = 10 }).pages == "3 z 3")
+    allSound("many items")
+    p:clearCurrent()
+    check("clearing leaves the other list", p:current().total == 0 and p:pending("Apteka").count == 1)
+
+    -- suggestions
+    p:add("kefir")
+    p:done("kefir")
+    p:add("kefir")
+    p:done("kefir")
+    v = values("czeste", { rows = 4 })
+    check("the most added is first, bought ones are offered", v.q1_label == "kefir" and not v.tidy)
+    check("one tap adds", act("czeste", "quick", v.q1_arg):find("kefir") and p:pending("Dom").count == 1)
+    check("what is on the list is not offered", values("czeste", { rows = 4 }).q1_label ~= "kefir")
+    p:done("kefir")
+    act("czeste", "tidy", "on")
+    allSound("tidying")
+    v = values("czeste", { rows = 4 })
+    act("czeste", "quick", v.q1_arg)
+    check("a suggestion can be taken off", v.tidy and v.q1_label == "kefir" and values("czeste", { rows = 4 }).q1_label ~= "kefir")
+    act("czeste", "tidy", "off")
+    for _ = 1, 3 do -- counted from nothing again
+        p:add("kefir")
+        p:done("kefir")
+    end
+    v = values("czeste", { rows = 4 })
+    local back = false
+    for i = 1, 8 do back = back or v["q" .. i .. "_label"] == "kefir" end
+    check("and comes back when typed again", back)
+    act("czeste", "quick", "add:999:mleko")
+    act("czeste", "quick", "zle")
+    check("a wrong suggestion adds nothing", p:pending("Dom").count == 0)
+    p:add("syrop", "Apteka")
+    act("lista", "list", p:lists()[2].id)
+    check("another list has its own", p:quickRows() == 0 and values("czeste", { rows = 2 }).q1_on == false)
+    for i = 1, 100 do p:add("towar " .. i) end
+    check("a bounded memory", #env.kv.often <= 80)
+    p:deleteCurrent()
+    check("deleting goes back to the first", p:current().name == "Dom" and p:current().last)
+    local gone = true
+    for _, u in ipairs(env.kv.often) do gone = gone and u.listId == p:current().id end
+    check("a deleted list's products are forgotten", gone)
+
+    -- the module of the wizard
+    local function run(cfg)
+        env.dashboards = {}
+        local code = p._moduleCode(cfg)
+        _G.Cloud = { notify = function(n) env.sent = n end }
+        _G.Dashboard = { new = function(id) return env.builder(id) end }
+        local chunk, bad = load(code)
+        if not chunk then return nil, bad end
+        local fine, bad2 = pcall(chunk)
+        return fine and code or nil, bad2
+    end
+    local access = { lista = { name = "Zakupy", auth = "session", remote = true, remotePin = false, roles = {} } }
+    local code, bad = run({ notify = true, delay = 0, to = "all", _dashboards = access })
+    check("the module runs" .. (code and "" or ": " .. tostring(bad)), code ~= nil)
+    local d = env.dashboards.zakupy
+    check("the drawn page: login, app, name", d and d.built and d._auth == "session" and d._remote and d._name == "Zakupy" and d._poll == 2)
+    check("nothing left to fill in", code and not code:find("@@", 1, true) and not code:find("zakupy_lista", 1, true))
+    check("the plain page is off", env.kv.ownPage == false and env.dashboards.zakupy_lista == nil)
+    local function shown(prefix)
+        local out = {}
+        for _, id in ipairs(d.order) do
+            local w = d.widgets[id]
+            if id:match("^" .. prefix .. "%d+$") and w.opts.visible() then out[#out + 1] = id end
+        end
+        return table.concat(out, ",")
+    end
+    p:clearAll()
+    check("one height at a time", shown("lista") == "lista2" and shown("czeste") == "czeste4")
+    d.widgets.nowe.fn("a, b, c, d, e")
+    check("a longer list, a higher tile", shown("lista") == "lista6" and env.sent.open == "zakupy")
+    check("only the highest has pages", d.widgets.lista10.options.pager and not d.widgets.lista6.options.pager)
+    for _, n in ipairs({ 2, 4, 6, 10 }) do
+        check("height of " .. n, d.widgets["lista" .. n].scene.h == 112 + n * 48 + (n == 10 and 42 or 6))
+    end
+    check("nothing bought: no button", not d.widgets.usun_kupione.opts.visible())
+    p:done("a")
+    check("something bought: the button", d.widgets.usun_kupione.opts.visible())
+    d.widgets.usun_kupione.onTap()
+    check("it takes the bought off", p:current().total == 4)
+    check("the editor and options hide", not d.widgets.edytor.opts.visible() and not d.widgets.usun_liste.opts.visible())
+    act("lista", "menu", "on")
+    check("options show; the only list stays", d.widgets.usun_liste.opts.visible() and d.widgets.usun_liste.opts.disabled()
+        and d.widgets.usun_liste.opts.hold and d.widgets.wyczysc.opts.hold and not d.widgets.wyczysc.opts.disabled())
+    d.widgets.wyczysc.onTap()
+    check("clear from the page", p:current().total == 0 and d.widgets.wyczysc.opts.disabled())
+
+    code = p._moduleCode({ page = true, _dashboards = access })
+    check("both pages", load(code) and code:find('dashboard("lista")', 1, true) and code:find("ownPage(true)", 1, true))
+    code = p._moduleCode({ tiles = false, _dashboards = access })
+    check("without tiles the plain page", load(code) and not code:find("Dashboard.new", 1, true) and code:find("ownPage(true)", 1, true)
+        and code:find('open = "zakupy_lista"', 1, true))
+    code = p._moduleCode({ _dashboards = { lista = { auth = "pin", pin = "1234", name = 'Dom "A" 100%', roles = { "gosia" }, remote = true } } })
+    check("a PIN is not written down, login instead", load(code) and not code:find("1234", 1, true) and code:find(':auth("session")', 1, true)
+        and code:find('100%"', 1, true) and code:find('roles("gosia")', 1, true))
+
+    -- the wizard's module is gone: after a minute the plain page is back
+    env.dashboards, env.actions, env.timers = {}, {}, {}
+    p._cleanup()
+    local again = dofile(here .. "/init.lua")
+    again._init({})
+    check("remembered without the setting", env.dashboards.zakupy_lista == nil)
+    env.runTimers()
+    check("no module: the plain page is back", env.dashboards.zakupy_lista ~= nil and env.kv.ownPage == true)
+end
+
 os.exit(harness.report())
 

@@ -5,11 +5,39 @@ albo agenta i z kodu w module. Listy są zapisane w pluginie i przetrwają
 restart vclu. Plugin zgłasza też każdą nową pozycję, a krótki moduł zamienia to na powiadomienie
 w aplikacji vclu u wszystkich domowników (przez chmurę vclu, bez Telegrama).
 Plugin nie potrzebuje żadnych uprawnień: nie łączy się z siecią ani z urządzeniami.
-Wymaga vclu 1.13.
+Wymaga vclu 1.15.
+
+## Strona z kafelkami
+
+Kreator (ustawienie **Strona z kafelkami**, domyślnie włączone) zapisuje w module stronę `/d/zakupy`:
+
+- **lista**: u góry nazwa, ile zostało i kółko postępu; pod spodem przyciski list z liczbą rzeczy do
+  kupienia (przy więcej niż trzech listach strzałka pokazuje następne). Dotknięcie produktu odhacza go
+  albo cofa, ołówek otwiera edycję. Kafelek ma wysokość na 2, 4, 6 albo 10 pozycji, zależnie od listy,
+  a dłuższa lista ma strony;
+- **Co kupić?**: dopisuje do wybranej listy jeden albo kilka produktów (`mleko, 2 chleby i masło`);
+- **edycja** (po dotknięciu ołówka, na samej górze strony): ilość − / +, usunięcie, nowa nazwa;
+  zamyka się przyciskiem „Gotowe” albo sama po 3 minutach;
+- **Opcje** (przycisk na liście): zmiana nazwy listy, nowa lista, „Wyczyść listę” i „Usuń listę”
+  (oba trzeba przytrzymać); zamykają się same po 5 minutach;
+- **Usuń kupione**: pojawia się, gdy na liście jest coś kupionego;
+- **Szybkie dodawanie**: produkty najczęściej dopisywane do tej listy, na pierwszej liście uzupełnione
+  zwykłymi zakupami. „Zmień” pozwala usunąć podpowiedź; dopisywany znowu produkt jest liczony od nowa.
+  Liczenie zaczyna się od wersji 1.5.0.
+
+Wybrana lista, otwarta edycja i opcje są wspólne dla wszystkich ekranów (plugin nie rozróżnia osób).
+Dostęp (nazwa, aplikacja, role) jest taki, jak wybrany w kroku **Dashboardy**. Kod PIN nie jest
+wpisywany do pliku, więc przy nim strona z kafelkami wymaga zalogowania.
+
+Dotychczasowa strona `/d/zakupy_lista`, opisana niżej, powstaje obok tylko po włączeniu
+**Także prosta strona z listami** albo gdy strona z kafelkami jest wyłączona.
+
+Kafelki można też wstawić na własną stronę w module: `zakupy.lista` (`rows` 2 do 12, `pager`),
+`zakupy.edytor` i `zakupy.czeste` (`rows` 1 do 4).
 
 ## Kto otwiera listę
 
-Lista jest pod `/d/zakupy_lista`, domyślnie tylko dla zalogowanych do panelu. Kto jeszcze ją
+Prosta strona jest pod `/d/zakupy_lista`, domyślnie tylko dla zalogowanych do panelu. Kto jeszcze ją
 otwiera, ustawiasz Ty, nie plugin: Pluginy → Lista zakupów → Konfiguruj, krok **Dashboardy**:
 
 - **Nazwa**: domyślnie „Zakupy”;
@@ -46,7 +74,7 @@ Pierwsza lista jest domyślna: dodawanie bez podania listy trafia na nią. „Ku
 bez listy szuka produktu na wszystkich listach; jeśli to samo jest na kilku, plugin prosi
 o wskazanie listy.
 
-## Dashboard
+## Prosta strona
 
 Na co dzień każda lista to karta z tytułem „<nazwa> - do kupienia” (np. „Apteka - do kupienia”),
 pozycjami, polem dopisywania i małym przyciskiem **⋮** pod spodem. Sekcji bez listy nie widać.
@@ -107,7 +135,7 @@ if zakupy and Cloud then
             title = "Zakupy: " .. ev.list.name,
             body = ev.text,                       -- np. „Dodano („Biedronka”): mleko, chleb.”
             tag = "zakupy-" .. ev.list.id,        -- nowsze powiadomienie z tej listy zastępuje starsze
-            open = "zakupy_lista",                -- dotknięcie otwiera dashboard z listą
+            open = "zakupy",                      -- dotknięcie otwiera dashboard z listą
         }
     end, { delay = 20 })
 end
@@ -218,10 +246,15 @@ wszystkie listy przy reszcie.
 - Do 10 list, na każdej do 200 pozycji, nazwa produktu do 100 znaków, listy do 40.
 - Bez kategorii w obrębie listy.
 - Odmiana nie jest rozpoznawana: `2 mleka` i `mleko` to dwa różne produkty.
-- Dashboard, pole „Dodaj”, lista i akcje wymagają vclu 1.13 (dashboardy pluginów i
-  `dashboardAccess`, widgety `input` i `list`, akcje pluginów).
+- Kafelki wymagają vclu 1.15 (`plugin:widget`).
 
 ## Zmiany
+
+### 1.5.0
+- Strona z kafelkami `/d/zakupy` w stylu Zadań Pro: przyciski list, postęp, odhaczanie całym wierszem,
+  edycja ilości i nazwy, opcje na żądanie, szybkie dodawanie najczęstszych produktów. Prosta strona
+  tylko na życzenie. Powiadomienia otwierają nową stronę. Listy, akcje głosowe i API bez zmian.
+- Po aktualizacji zapisz kreator ponownie i przeładuj Lua. Wymaga vclu 1.15.
 
 ### 1.2.3
 - Moduł powiadomień zapisuje kreator wtyczki (`form.json`, krok „Kod modułu”) do
