@@ -10,7 +10,7 @@
 
 local plugin = Plugin:new("zadania-pro", {
     name = "Zadania Pro",
-    version = "1.1.0",
+    version = "1.1.1",
     description = "Household jobs with people, turns, points, steps and notifications"
 })
 if type(plugin.widget) ~= "function" then
@@ -1274,8 +1274,8 @@ local VIEWS = { "dzis", "pozniej", "stale" }
 
 local function drawToday(s, o)
     local rows = o.rows
-    if rows % 1 ~= 0 or rows < 3 or rows > 12 then error("rows is a whole number from 3 to 12", 0) end
-    local H = TOP + rows * ROW + 42
+    if rows % 1 ~= 0 or rows < 2 or rows > 12 then error("rows is a whole number from 2 to 12", 0) end
+    local H = TOP + rows * ROW + (o.pager and 42 or 6)
     s:size(W, H)
 
     s:text{ x = PAD, y = 25, text = Draw.bind("date"), size = 19, weight = 700, align = "left", maxW = 210 }
@@ -1294,7 +1294,7 @@ local function drawToday(s, o)
     ring:path{ d = CHECK, stroke = "$ok", sw = 3, cap = "round", show = Draw.bind("clear") }
 
     -- nothing at all: a calm picture instead of an empty tile
-    local none = s:group{ x = W / 2, y = TOP + rows * ROW / 2 - 14, show = Draw.bind("none") }
+    local none = s:group{ x = W / 2, y = TOP + rows * ROW / 2 - (rows < 3 and 24 or 14), show = Draw.bind("none") }
     none:group{ behave = { type = "pulse", scale = { 1, 1.08 }, period = 3 } }
         :ellipse{ rx = 34, ry = 34, fill = "$ok/22" }
     none:group{ scale = 2.2 }:path{ d = CHECK, stroke = "$ok", sw = 2.4, cap = "round" }
@@ -1343,13 +1343,13 @@ local function drawToday(s, o)
         p:text{ x = 28, y = 15, text = "Jutro", size = 12, weight = 600 }
         p:path{ d = "M51 11 L55 15 L51 19", stroke = "$text2", sw = 1.8, cap = "round" }
     end
-    ext.pager(s, H - 38, "page")
+    if o.pager then ext.pager(s, H - 38, "page") end
 end
 
-local function todayValues(o)
+-- What the list shows now: the rows of the view, the later ones, how many stand, how many are left today, whose
+function ext.viewRows()
     prune()
     local now, list = today(), sorted()
-    local _, m, d = civil(now)
     if math.abs(os.time() - state.viewAt) > VIEW_IDLE then state.view, state.page = "dzis", 1 end
     local rows, later, fixed, left = {}, {}, {}, 0
     local byTask, place = {}, {}
@@ -1387,8 +1387,28 @@ local function todayValues(o)
                 sub = joined("zrobione " .. f.at, #people > 0 and (f.by or "kto? dotknij") or nil) }
         end
     end
+    if state.view == "pozniej" then rows = later elseif state.view == "stale" then rows = fixed end
+    return rows, later, #fixed, left, who
+end
+
+-- A tile has one height, so the page places a few of them and shows the one of this size
+local SIZES = { 2, 3, 4, 6 }
+
+--- Rows of the list's tile that fits what it shows now: 2, 3, 4 or 6. For the visible of tiles of these sizes.
+function plugin:listRows()
+    local rows, later = ext.viewRows()
+    local n = #rows + (state.view == "dzis" and #later or 0)
+    for _, size in ipairs(SIZES) do
+        if n <= size then return size end
+    end
+    return SIZES[#SIZES]
+end
+
+local function todayValues(o)
+    local now = today()
+    local _, m, d = civil(now)
+    local rows, later, fixed, left, who = ext.viewRows()
     local view = state.view
-    if view == "pozniej" then rows = later elseif view == "stale" then rows = fixed end
     -- today with room left shows what comes
     for _, x in ipairs(later) do
         if view ~= "dzis" or #rows >= o.rows then break end
@@ -1417,7 +1437,7 @@ local function todayValues(o)
             or (plural(left, "Została ", "Zostały ", "Zostało ") .. left .. " " .. plural(left, "sprawa", "sprawy", "spraw")),
         view = view, paged = pages > 1, pages = page .. " z " .. pages,
         prev = page > 1 and (view .. ":" .. page - 1) or "", next = page < pages and (view .. ":" .. page + 1) or "",
-        tab1 = "Dziś", tab2 = "Później" .. (#later > 0 and " · " .. #later or ""), tab3 = "Stałe" .. (#fixed > 0 and " · " .. #fixed or ""),
+        tab1 = "Dziś", tab2 = "Później" .. (#later > 0 and " · " .. #later or ""), tab3 = "Stałe" .. (fixed > 0 and " · " .. fixed or ""),
     }
     local e = edited()
     for i = 1, o.rows do
@@ -1438,7 +1458,7 @@ local function todayValues(o)
 end
 
 plugin:widget("dzis", {
-    options = { rows = { type = "number", default = 6 } },
+    options = { rows = { type = "number", default = 6 }, pager = { type = "bool", default = true } },
     draw = drawToday,
     values = todayValues,
     actions = {
@@ -2481,7 +2501,7 @@ plugin:moduleCode(function(cfg)
       :section("Dziś", "check2-square")
         :input("nowe", "Co trzeba zrobić?", "plus-lg", function(text) return zadania:submit(text) end,
             { placeholder = "podlać kwiaty co niedziela" })
-        :widget("zadania-pro.dzis", "dzis", "Lista zadań", { rows = 4 }, { icon = "list-check" })
+@@LISTS@@
       :section("Kroki na dziś", "list-check", { visible = function() return #zadania:steps() > 0 end })
         :list("kroki", "Kroki", function() return zadania:steps() end,
             { onToggle = function(id, done) zadania:toggleStep(id, done) end })
@@ -2492,7 +2512,13 @@ plugin:moduleCode(function(cfg)
       :section("Ranking i historia", "trophy")
         :widget("zadania-pro.historia", "historia", "Punkty", {}, { icon = "trophy" })
     :build()]==])
-        out[#out] = out[#out]:gsub("@@REMOTE@@", cfg.app ~= false and ":remote()" or "")
+        local lists = { "        -- jedna lista w kilku wysokościach: widać tę, która pasuje do liczby zadań" }
+        for _, n in ipairs(SIZES) do
+            lists[#lists + 1] = '        :widget("zadania-pro.dzis", "dzis' .. n .. '", "Lista zadań", { rows = ' .. n
+                .. (n < SIZES[#SIZES] and ", pager = false" or "") .. ' },\n            { icon = "list-check", visible = function() return zadania:listRows() == '
+                .. n .. " end })"
+        end
+        out[#out] = out[#out]:gsub("@@REMOTE@@", cfg.app ~= false and ":remote()" or ""):gsub("@@LISTS@@", (table.concat(lists, "\n")))
     end
     add([==[
 

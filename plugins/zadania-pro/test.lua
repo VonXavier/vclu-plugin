@@ -235,7 +235,7 @@ local function values(rows) return today.values({ rows = rows or 6 }) end
 at(2026, 12, 22, 18)
 reset()
 check("both draw", env.drawWidget("dzis") ~= nil and env.drawWidget("edytor") ~= nil)
-check("options are checked", env.drawWidget("dzis", { rows = 2 }) == nil and env.drawWidget("edytor", { ready = {} }) == nil
+check("options are checked", env.drawWidget("dzis", { rows = 1 }) == nil and env.drawWidget("edytor", { ready = {} }) == nil
     and env.drawWidget("edytor", { ready = { 5 } }) == nil)
 check("nothing to do", values().none == true and values().clear == true)
 
@@ -805,7 +805,7 @@ assert(load(code, "module", "t", G))()
 local d = built.zadaniapro
 check("the module runs; its page wants a login and is in the app", d ~= nil and d._auth == "session" and d._remote == true)
 check("every tile draws and has its icon", (function()
-    for _, id in ipairs({ "edytor", "dzis", "gotowe", "historia" }) do
+    for _, id in ipairs({ "edytor", "dzis2", "dzis3", "dzis4", "dzis6", "gotowe", "historia" }) do
         if not d.widgets[id].scene or not d.widgets[id].opts.icon then return false end
     end
     return true
@@ -815,6 +815,43 @@ check("the editor first, only with a job open", d.order[1] == "edytor" and d.wid
 check("the plugin's page out of the app beside the tiles, unless asked for", not code:find(':dashboard("zadania")', 1, true)
     and plugin._moduleCode({ page = true }):find(':dashboard("zadania"):remote()', 1, true) ~= nil
     and plugin._moduleCode({ tiles = false }):find(':dashboard("zadania"):remote()', 1, true) ~= nil)
+-- the list's height
+local function shownLists()
+    local out = {}
+    for _, n in ipairs({ 2, 3, 4, 6 }) do
+        if d.widgets["dzis" .. n].opts.visible() then out[#out + 1] = n end
+    end
+    return table.concat(out, ",")
+end
+check("one list at a time, as high as the jobs need", (function()
+    reset()
+    local got = { shownLists() }
+    for i = 1, 8 do plugin:add("w" .. i .. (i % 2 == 0 and " jutro" or "")) got[#got + 1] = shownLists() end
+    return table.concat(got, " ") == "2 2 2 3 4 6 6 6 6"
+end)())
+check("later ones only fill today's list", values(6).paged == false and values(6).r6_kind == "later")
+today.actions.view({}, "pozniej")
+check("each view its own height", shownLists() == "4" and values(4).paged == false)
+today.actions.view({}, "stale")
+check("an empty view is the lowest", shownLists() == "2" and values(2).none == true)
+today.actions.view({}, "dzis")
+today.actions.filter({}, "1")
+plugin:add("w9 @Tomek")
+check("the height follows the person", shownLists() == "6")
+today.actions.view({}, "pozniej")
+plugin:postpone("w9", "jutro")
+check("another's job takes no row", shownLists() == "4")
+today.actions.filter({}, "0")
+check("until everybody's are shown", shownLists() == "6")
+plugin:submit("w10 jutro")
+check("a job just added stays in sight", shownLists() == "6" and values(6).view == "pozniej")
+check("a low tile has no arrows and is lower", env.drawWidget("dzis", { rows = 2, pager = false }).h
+    and env.drawWidget("dzis", { rows = 2, pager = false }).h < env.drawWidget("dzis", { rows = 2 }).h)
+reset()
+for i = 1, 8 do plugin:add("d" .. i) end
+v = values(6)
+check("the highest has pages", shownLists() == "6" and v.pages == "1 z 2" and v.paged)
+reset()
 local function pageBuilt(cfg)
     local n = 0
     plugin.dashboard = function(...) n = n + 1 return realDashboard(...) end
