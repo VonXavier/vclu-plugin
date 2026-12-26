@@ -1,0 +1,73 @@
+{
+  "code": true,
+  "settings": {
+    "people": {
+      "type": "string",
+      "default": "",
+      "label": {
+        "pl": "Domownicy",
+        "en": "Household"
+      },
+      "description": {
+        "pl": "Imiona po przecinku, najwyżej 5, np. „Ania, Tomek”. Takie same jak w aplikacji vclu, żeby przypomnienie trafiło do właściwej osoby.",
+        "en": "Names with commas, at most 5. The same as in the vclu app, so a reminder reaches the right person."
+      }
+    },
+    "tiles": {
+      "type": "boolean",
+      "default": true,
+      "label": {
+        "pl": "Strona z kafelkami",
+        "en": "A page with drawn tiles"
+      }
+    },
+    "app": {
+      "type": "boolean",
+      "default": true,
+      "label": {
+        "pl": "Dostęp w aplikacji vclu i głos",
+        "en": "Access in the vclu app and voice"
+      }
+    },
+    "atTime": {
+      "type": "boolean",
+      "default": true,
+      "label": {
+        "pl": "Przypomnienie o godzinie zadania",
+        "en": "A reminder at the job's time"
+      }
+    },
+    "morning": {
+      "type": "string",
+      "default": "07:30",
+      "label": {
+        "pl": "Poranne podsumowanie (GG:MM)",
+        "en": "Morning summary (HH:MM)"
+      },
+      "description": {
+        "pl": "Puste pole wyłącza.",
+        "en": "Empty turns it off."
+      }
+    },
+    "evening": {
+      "type": "string",
+      "default": "20:00",
+      "label": {
+        "pl": "Wieczorem o niezrobionych (GG:MM)",
+        "en": "Evening, what is left (HH:MM)"
+      },
+      "description": {
+        "pl": "Puste pole wyłącza.",
+        "en": "Empty turns it off."
+      }
+    },
+    "changes": {
+      "type": "boolean",
+      "default": true,
+      "label": {
+        "pl": "Gdy ktoś doda lub wykona",
+        "en": "When somebody adds or does a job"
+      }
+    }
+  }
+}

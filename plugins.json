@@ -275,6 +275,23 @@
       "path": "plugins/analiza",
       "tags": ["grenton", "analiza", "audyt", "diagnostyka"],
       "requires": { "vclu": ">=1.14.0" }
+    },
+    {
+      "id": "zadania-pro",
+      "name": "Zadania Pro",
+      "version": "1.0.0",
+      "description": "Zadania domowe z osobami i kolejką, punktami i historią, priorytetami, krokami i powiadomieniami; własna strona dashboardu",
+      "author": "VonXavier",
+      "path": "plugins/zadania-pro",
+      "tags": [
+        "zadania",
+        "obowiazki",
+        "dashboard",
+        "powiadomienia"
+      ],
+      "requires": {
+        "vclu": ">=1.15.0"
+      }
     }
   ]
 }
