@@ -35,6 +35,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | [Vaillant eBusd](plugins/vaillant/README.md) | Ogrzewanie Vaillant przez ebusd i MQTT: temperatury, ciśnienie, płomień i błędy w vCLU i Grentonie (na razie tylko odczyt), z symulatorem pieca. |
 | [Xiaomi](plugins/xiaomi/README.md) | Urządzenia Xiaomi Home z logowaniem kodem QR, przez chmurę lub lokalnie: odkurzacze, lampki, czujniki, oczyszczacze, klimatyzacja, rolety i sceny. |
 | [Lista zakupów](plugins/zakupy/README.md) | Kilka list zakupów (np. po sklepach) na dashboardzie, z obsługą głosową i przez agentów, z powiadomieniami o nowych pozycjach w aplikacji vclu. |
+| [Zadania Pro](plugins/zadania-pro/README.md) | Zadania domowe z osobami i kolejką, punktami i rankingiem, priorytetami, krokami i powiadomieniami w aplikacji vclu; własna strona dashboardu i obsługa głosem. |
 | [Zdalne CLU](plugins/zdalne-clu/README.md) | Reguły „gdy X, zrób Y” na obiektach CLU klikane w kreatorze, bez kodu: włącz, wyłącz, impuls, wartość, cecha i skrypt CLU, powiadomienie w aplikacji vclu. |
 | [Zigbee](plugins/zigbee/README.md) | Urządzenia Zigbee z Zigbee2MQTT jednym kreatorem: czujniki, światła, gniazda, rolety, termostaty i przyciski, do Home Assistanta i Apple Home, opcjonalnie przypisane do obiektów Grenton. |
 
