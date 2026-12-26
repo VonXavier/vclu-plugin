@@ -22,7 +22,7 @@
 
 local plugin = Plugin:new("home-assistant", {
     name = "Home Assistant",
-    version = "0.3.2",
+    version = "0.3.3",
     description = "Home Assistant entities as vclu objects, optionally linked to Grenton objects"
 })
 if type(plugin.discover) ~= "function" or type(plugin.moduleCode) ~= "function" then
@@ -1152,6 +1152,20 @@ local function lit(v)
     return "{ " .. table.concat(out, ", ") .. " }"
 end
 
+-- a camera's id for the app: vclu takes up to 32 characters. A longer one loses "camera_",
+-- then its end for a number counted from the whole id, the same at every run of the wizard
+local function cameraId(id, used)
+    local out = id
+    if #out > 32 then out = id:gsub("^camera_", "") end
+    if #out > 32 or used[out] then
+        local n = 0
+        for j = 1, #id do n = (n * 31 + id:byte(j)) % 99991 end
+        out = out:sub(1, 26) .. "_" .. n
+    end
+    used[out] = true
+    return out
+end
+
 plugin:moduleCode(function(cfg, rows)
     local mqttBack = type(cfg) == "table" and cfg.mqttBack == true
     local out = {
@@ -1159,7 +1173,7 @@ plugin:moduleCode(function(cfg, rows)
         "if not ha then return end",
         "",
     }
-    local seen = {}
+    local seen, cams = {}, {}
     for i, r in ipairs(rows) do
         local grenton = type(r.grenton) == "string" and r.grenton:match("^%s*(.-)%s*$") or ""
         -- a row is wanted when it is exposed, or assigned to a Grenton object (or both)
@@ -1181,7 +1195,7 @@ plugin:moduleCode(function(cfg, rows)
 
             if r.expose == "camera" then
                 -- the vclu app shows it: registered with the address that has Home Assistant's token, again when it changes
-                local cam = q(id)
+                local cam = q(cameraId(id, cams))
                 out[#out + 1] = "if Camera then"
                 out[#out + 1] = string.format("    local function reg%d() local u = %s:getUrl() if u then Camera.register(%s, { url = u }) end end", i, v, cam)
                 out[#out + 1] = string.format("    reg%d()\n    %s:onChange(reg%d)", i, v, i)
