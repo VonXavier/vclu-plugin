@@ -28,7 +28,7 @@
 
 local plugin = Plugin:new("zakupy", {
     name = "Lista zakupów",
-    version = "1.5.0",
+    version = "1.5.1",
     description = "Shopping lists: dashboard, voice and agent actions, new-item events"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -1582,7 +1582,7 @@ local PAGE = [==[
     -- Strona z kafelkami: /d/zakupy
     local edycja = function() return zakupy:editing() end
     local opcje = function() return zakupy:menuOpen() end
-    Dashboard.new("zakupy"):name(@@NAME@@):icon("cart"):auth(@@AUTH@@):poll(2)@@REMOTE@@
+    Dashboard.new("zakupy"):name("Zakupy"):icon("cart"):auth("session"):poll(2)@@REMOTE@@
       -- produkt otwarty ołówkiem i opcje listy pokazują się na samej górze
       :section("Zmień produkt", "pencil", { visible = edycja })
         :widget("zakupy.edytor", "edytor", "Ilość", {}, { icon = "pencil", visible = edycja })
@@ -1619,21 +1619,11 @@ local function sized(wtype, id, label, icon, method, sizes, pager)
     return table.concat(out, "\n")
 end
 
--- Who opens the drawn page: the same as chosen for the plugin's in the wizard's Dashboards step. A PIN
--- is not written into a file and "off" is about the other page: both mean login here.
-local function pageCode(d)
-    d = type(d) == "table" and d or {}
-    local remote = ""
-    if d.remote then
-        remote = ":remote({ pin = " .. tostring(d.remotePin == true) .. " })"
-        if type(d.roles) == "table" and #d.roles > 0 then
-            local r = {}
-            for i, v in ipairs(d.roles) do r[i] = q(v) end
-            remote = remote .. ":roles(" .. table.concat(r, ", ") .. ")"
-        end
-    end
+-- The drawn page: behind login, in the app unless the "app" setting is off. The wizard's Dashboards step
+-- is about the plugin's own page, and vclu does not hand its choice to this function.
+local function pageCode(app)
     local fill = {
-        NAME = q(d.name and d.name ~= "" and d.name or "Zakupy"), AUTH = q(d.auth == "public" and "public" or "session"), REMOTE = remote,
+        REMOTE = app and ":remote({ pin = false })" or "",
         LISTS = sized("lista", "lista", "Lista", "list-check", "listRows", LIST_SIZES, true),
         QUICK = sized("czeste", "czeste", "Najczęstsze", "lightning", "quickRows", QUICK_SIZES),
     }
@@ -1683,7 +1673,7 @@ plugin:moduleCode(function(cfg)
     local own = not tiles or cfg.page == true
     out[#out + 1] = "    zakupy:ownPage(" .. tostring(own) .. ")   -- czy powstaje też prosta strona wtyczki"
     out[#out + 1] = ""
-    if tiles then out[#out + 1] = pageCode(access) end
+    if tiles then out[#out + 1] = pageCode(cfg.app ~= false) end
     local dash = own and dashboardCode(access)
     if dash then
         out[#out + 1] = "    -- Dostęp do dashboardu (krok Dashboardy w kreatorze)"

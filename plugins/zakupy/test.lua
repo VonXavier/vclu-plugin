@@ -743,7 +743,7 @@ do
         return fine and code or nil, bad2
     end
     local access = { lista = { name = "Zakupy", auth = "session", remote = true, remotePin = false, roles = {} } }
-    local code, bad = run({ notify = true, delay = 0, to = "all", _dashboards = access })
+    local code, bad = run({ notify = true, delay = 0, to = "all" }) -- as vclu calls it: no _dashboards
     check("the module runs" .. (code and "" or ": " .. tostring(bad)), code ~= nil)
     local d = env.dashboards.zakupy
     check("the drawn page: login, app, name", d and d.built and d._auth == "session" and d._remote and d._name == "Zakupy" and d._poll == 2)
@@ -782,9 +782,10 @@ do
     code = p._moduleCode({ tiles = false, _dashboards = access })
     check("without tiles the plain page", load(code) and not code:find("Dashboard.new", 1, true) and code:find("ownPage(true)", 1, true)
         and code:find('open = "zakupy_lista"', 1, true))
-    code = p._moduleCode({ _dashboards = { lista = { auth = "pin", pin = "1234", name = 'Dom "A" 100%', roles = { "gosia" }, remote = true } } })
-    check("a PIN is not written down, login instead", load(code) and not code:find("1234", 1, true) and code:find(':auth("session")', 1, true)
-        and code:find('100%"', 1, true) and code:find('roles("gosia")', 1, true))
+    code = p._moduleCode({ app = false })
+    check("the app can be turned off, login stays", load(code) and not code:find(":remote(", 1, true) and code:find(':auth("session")', 1, true))
+    code = p._moduleCode({ _dashboards = { lista = { auth = "public" } } })
+    check("the plain page's access does not open this one", load(code) and not code:find("public", 1, true))
 
     -- the wizard's module is gone: after a minute the plain page is back
     env.dashboards, env.actions, env.timers = {}, {}, {}
