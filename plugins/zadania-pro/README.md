@@ -1,4 +1,4 @@
-# Zadania Pro (@vonxavier/zadania-pro) 1.0.0
+# Zadania Pro (@vonxavier/zadania-pro) 1.1.0
 
 Domowe zadania, jednorazowe i powtarzane, z osobami, punktami i przypomnieniami. Na podstawie wtyczki
 [Zadania](https://github.com/Domktorymysli/vclu-plugins/tree/main/plugins/zadania) 1.0.0 (vCLU, MIT).
@@ -9,14 +9,19 @@ Wymaga vCLU 1.15 lub nowszego. Bez dodatkowych zgód.
 1. **Plugins → Repositories**: dodaj `https://github.com/VonXavier/vclu-plugin`.
 2. **Install** przy Zadania Pro. Od razu powstaje strona `/d/zadania_pro_zadania`.
 3. **⚙**: wpisz domowników (`Ania, Tomek`), wybierz powiadomienia, zapisz moduł w kroku **Kod**.
-4. **Editor → Reload Lua Runtime**. Powstaje druga strona, z kafelkami: `/d/zadaniapro`.
+4. **Editor → Reload Lua Runtime**. Powstaje strona z kafelkami: `/d/zadaniapro`. Zastępuje prostą, chyba że
+   w kreatorze włączysz „Także prosta strona z listami”.
 
 | Strona | Skąd | Co ma |
 |---|---|---|
 | `/d/zadania_pro_zadania` | wtyczka | listy na dziś i później, kroki, zmiana zadania, ranking, historia |
-| `/d/zadaniapro` | moduł z kreatora | rysowane kafelki: lista, edytor, gotowe zadania, ranking |
+| `/d/zadaniapro` | moduł z kreatora | rysowane kafelki: lista, edytor, kroki na dziś, gotowe zadania, ranking i historia |
 
 vCLU (do 1.16.1) nie pozwala wtyczce wstawić własnych kafelków na swoją stronę, stąd dwie strony.
+
+Na stronie z kafelkami dotknij nazwy zadania (ołówek), a na górze otworzy się edytor: termin, osoba, punkty,
+priorytet, kroki. W polu „Inny termin” wpiszesz to, czego nie ma na przyciskach: `co 2 tygodnie w piątek`,
+`24 grudnia o 15`, `@Ania`. Pole na nowe gotowe zadanie pojawia się po dotknięciu „Zmień”.
 
 ## Co wpisywać
 
@@ -52,9 +57,29 @@ udostępnia obecność. W przeciwnym razie dostają je wszyscy.
 ## Głos i moduły
 
 Akcje `add`, `done` (z `who`), `postpone`, `list` (z `who`), `remove`. Z modułu także
-`add`, `done(nazwa, kto)`, `note`, `change`, `ranking("week"|"month")`, `history()`, `pending(kto)`, `onChange`.
+`add`, `done(nazwa, kto)`, `steps()`, `toggleStep(id, zrobiony)`, `note`, `change`, `ranking("week"|"month")`, `history()`, `pending(kto)`, `onChange`.
 
 ## Ograniczenia
 
 Zadania z wtyczki Zadania nie przenoszą się same. Obie wtyczki mogą działać obok siebie, ale głos
 powinien mieć włączony tylko jedną, bo mają te same akcje.
+
+## Aktualizacja z 1.0.0
+
+Zaktualizuj wtyczkę, przejdź jeszcze raz kreator (**⚙**), zapisz moduł w kroku **Kod** i przeładuj Lua. Zadania,
+punkty i historia zostają. Do tego czasu działa poprzedni wygląd stron.
+
+## Zmiany
+
+### 1.1.0
+
+- Edytor otwiera się na górze strony, a przy zadaniach jest ołówek.
+- Pole „Inny termin”, kroki na dziś do odhaczania na stronie, historia do 40 pozycji na stronach.
+- Jedna strona w aplikacji: prosta tylko na życzenie (ustawienie w kreatorze) albo bez kafelków.
+- Strona z kafelkami wymaga logowania.
+- Niższe kafelki, ikony, nagłówki bez powtórzeń, pole na gotowe zadanie tylko podczas zmieniania.
+- Notatka i kroki z edytora trafiają do otwartego zadania także wtedy, gdy dwa mają tę samą nazwę.
+
+### 1.0.0
+
+- Pierwsza wersja.

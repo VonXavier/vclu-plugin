@@ -21,6 +21,18 @@
         "en": "A page with drawn tiles"
       }
     },
+    "page": {
+      "type": "boolean",
+      "default": false,
+      "label": {
+        "pl": "Także prosta strona z listami",
+        "en": "Also the plain page with lists"
+      },
+      "description": {
+        "pl": "Te same zadania na zwykłych listach, druga zakładka w aplikacji. Bez strony z kafelkami jest zawsze.",
+        "en": "The same jobs on plain lists, a second tab in the app. Without the tiles' page it is always there."
+      }
+    },
     "app": {
       "type": "boolean",
       "default": true,

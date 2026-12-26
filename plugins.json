@@ -279,7 +279,7 @@
     {
       "id": "zadania-pro",
       "name": "Zadania Pro",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Zadania domowe z osobami i kolejką, punktami i historią, priorytetami, krokami i powiadomieniami; własna strona dashboardu",
       "author": "VonXavier",
       "path": "plugins/zadania-pro",

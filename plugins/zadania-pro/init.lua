@@ -4,12 +4,13 @@
 
     Its own page /d/zadania_pro_zadania is built by the plugin (plain controls). The drawn tiles
     (dzis, edytor, historia) and the notifications come from the module the wizard writes: a plugin
-    cannot place its tiles on its own page (vclu 1.16) nor push to phones.
+    cannot place its tiles on its own page (vclu 1.16) nor push to phones. With the tiles' page the
+    plugin's own one is built only when the wizard's "page" setting asks for it.
 ]]
 
 local plugin = Plugin:new("zadania-pro", {
     name = "Zadania Pro",
-    version = "1.0.0",
+    version = "1.1.0",
     description = "Household jobs with people, turns, points, steps and notifications"
 })
 if type(plugin.widget) ~= "function" then
@@ -37,7 +38,7 @@ local notify = { atTime = true, changes = true, morning = "07:30", evening = "20
 local history = {}      -- { fid, label, by, pts, day, at }: the last 90 days
 local outbox = { added = {}, done = {} }    -- changes waiting for a notification
 local sent = { day = 0, keys = {}, times = {} }
-local page = { filter = "" }    -- the person shown on the plugin's page
+local page = { filter = "", off = false }    -- the person shown on the plugin's page; off: it is not built
 local ext = {}          -- functions defined further down
 local MAX_PEOPLE, MAX_STEPS, MAX_HISTORY, HISTORY_DAYS = 5, 6, 600, 90
 
@@ -1218,6 +1219,7 @@ end)
 
 local W, PAD = 400, 14
 local CHECK = "M-6 0.5 L-2 5 L6.5 -4.5"
+local PENCIL = "M-6 6 L-5 2 L3 -6 L6 -3 L-2 5 Z M1 -4 L4 -1"
 
 local function pick(name, when, a, b, tween)
     return Draw.bind(name, { map = { [when] = a, ["else"] = b }, tween = tween })
@@ -1254,6 +1256,18 @@ end
 --------------------------------------------------------------------------------
 -- zadania.dzis: today's jobs as cards, then what is done, then what comes
 --------------------------------------------------------------------------------
+
+-- "‹ 1 z 3 ›": the arrows send action with the variables prev and next, "" at the end
+function ext.pager(s, y, action)
+    local pager = s:group{ y = y, show = Draw.bind("paged") }
+    for _, b in ipairs({ { PAD, "prev", "Poprzednia strona", "M4 -6 L-3 0 L4 6" }, { W - PAD - 90, "next", "Następna strona", "M-4 -6 L3 0 L-4 6" } }) do
+        local g = pager:group{ x = b[1], press = 0.94, opacity = pick(b[2], "", 0.3, 1), tap = { action = action, arg = Draw.bind(b[2]),
+            label = b[3], area = { 0, -4, 90, 38 } } }
+        g:rect{ w = 90, h = 30, r = 15, fill = "$raised" }
+        g:group{ x = 45, y = 15 }:path{ d = b[4], stroke = "$text", sw = 2.2, cap = "round" }
+    end
+    pager:text{ x = W / 2, y = 15, text = Draw.bind("pages"), size = 12.5, fill = "$text2" }
+end
 
 local ROW, TOP = 58, 112
 local VIEWS = { "dzis", "pozniej", "stale" }
@@ -1305,10 +1319,16 @@ local function drawToday(s, o)
         -- the name: opens the editor
         g:group{ show = Draw.bind(k .. "open"), tap = { action = "edit", arg = Draw.bind(k .. "id"),
             label = Draw.bind(k .. "label", { format = "Zmień: %s" }), area = { 50, 0, w - 130, ROW - 8 } } }
-        g:text{ x = 54, y = 18, text = Draw.bind(k .. "label"), size = 15, weight = 600, align = "left", maxW = w - 142,
+        g:text{ x = 54, y = 18, text = Draw.bind(k .. "label"), size = 15, weight = 600, align = "left", maxW = w - 158,
             fill = pick(k .. "kind", "done", "$text2", "$text", 200) }
-        g:text{ x = 54, y = 36, text = Draw.bind(k .. "sub"), size = 11.5, align = "left", maxW = w - 142,
+        g:text{ x = 54, y = 36, text = Draw.bind(k .. "sub"), size = 11.5, align = "left", maxW = w - 158,
             fill = pick(k .. "kind", "late", "$warn", "$text2") }
+        -- a pencil says the name can be tapped: beside "Jutro", or in its place
+        g:group{ x = w - 91, y = (ROW - 8) / 2, show = Draw.bind(k .. "pen1") }
+            :path{ d = PENCIL, stroke = "$text2", sw = 1.6, cap = "round" }
+        g:group{ x = w - 22, y = (ROW - 8) / 2, show = Draw.bind(k .. "pen2"), tap = { action = "edit", arg = Draw.bind(k .. "id"),
+            label = Draw.bind(k .. "label", { format = "Zmień: %s" }), area = { -58, -25, 80, 50 } } }
+            :path{ d = PENCIL, stroke = "$text2", sw = 1.6, cap = "round" }
         -- the circle: done, and back
         local c = g:group{ x = 26, y = (ROW - 8) / 2, press = 0.85, tap = { action = "toggle", arg = Draw.bind(k .. "arg"),
             label = Draw.bind(k .. "label", { format = "Zrobione: %s" }), state = pick(k .. "kind", "done", true, false),
@@ -1323,14 +1343,7 @@ local function drawToday(s, o)
         p:text{ x = 28, y = 15, text = "Jutro", size = 12, weight = 600 }
         p:path{ d = "M51 11 L55 15 L51 19", stroke = "$text2", sw = 1.8, cap = "round" }
     end
-    local pager = s:group{ y = H - 38, show = Draw.bind("paged") }
-    for _, b in ipairs({ { PAD, "prev", "Poprzednia strona", "M4 -6 L-3 0 L4 6" }, { W - PAD - 90, "next", "Następna strona", "M-4 -6 L3 0 L-4 6" } }) do
-        local g = pager:group{ x = b[1], press = 0.94, opacity = pick(b[2], "", 0.3, 1), tap = { action = "page", arg = Draw.bind(b[2]),
-            label = b[3], area = { 0, -4, 90, 38 } } }
-        g:rect{ w = 90, h = 30, r = 15, fill = "$raised" }
-        g:group{ x = 45, y = 15 }:path{ d = b[4], stroke = "$text", sw = 2.2, cap = "round" }
-    end
-    pager:text{ x = W / 2, y = 15, text = Draw.bind("pages"), size = 12.5, fill = "$text2" }
+    ext.pager(s, H - 38, "page")
 end
 
 local function todayValues(o)
@@ -1417,6 +1430,8 @@ local function todayValues(o)
             v[k .. "open"], v[k .. "wait"] = r.open == true, r.wait == true
             v[k .. "sel"] = e ~= nil and e.id == r.id
             v[k .. "imp"] = r.imp == true
+            local pen = r.open == true and r.kind ~= "done"
+            v[k .. "pen1"], v[k .. "pen2"] = pen and r.wait == true, pen and r.wait ~= true
         end
     end
     return v
@@ -1541,7 +1556,7 @@ function plugin:addReady(text)
     return (at and "Zmieniono w gotowych: " or "Dodano do gotowych: ") .. r.label
 end
 
---- Whether a job is open in the editor: for the visible of the two fields under it.
+--- Whether a job is open in the editor: for the visible of the editor and the fields under it.
 function plugin:editing()
     return edited() ~= nil
 end
@@ -1562,14 +1577,29 @@ local function tidying()
     return state.tidy
 end
 
+--- Whether the ready jobs are being changed, or there are none: for the visible of the field adding one.
+function plugin:tidying()
+    return tidying() or #tiles({ ready = state.texts or READY }) == 0
+end
+
+local PARTS = { all = true, zadanie = true, gotowe = true }
+
 local function drawEditor(s, o)
     if #o.ready < 1 or #o.ready > MAX_READY then error("ready is a list of 1 to " .. MAX_READY .. " texts", 0) end
     for i, text in ipairs(o.ready) do
         if type(text) ~= "string" or normalize(text) == "" then error("ready[" .. i .. "] is a text, as typed in the field", 0) end
     end
-    s:size(W, 380)
+    if not PARTS[o.part] then error("part is \"all\", \"zadanie\" or \"gotowe\"", 0) end
+    s:size(W, o.part == "gotowe" and 330 or 380)
+    if o.part ~= "zadanie" then ext.drawReady(s, o) end
+    if o.part ~= "gotowe" then ext.drawJob(s) end
+end
 
-    local idle = s:group{ show = pick("editing", true, false, true) }
+function ext.drawReady(s, o)
+    -- a tile of its own shows the ready jobs also while a job is open in the editor
+    local shown
+    if o.part ~= "gotowe" then shown = pick("editing", true, false, true) end
+    local idle = s:group{ show = shown }
     idle:text{ x = PAD, y = 24, text = "Gotowe zadania", size = 17, weight = 700, align = "left" }
     idle:text{ x = PAD, y = 45, show = pick("undo", "", true, false), text = pick("tidy", true, "Dotknij, żeby usunąć z gotowych", "Dotknij, żeby dodać"), size = 12,
         fill = pick("tidy", true, "$danger", "$text2"), align = "left" }
@@ -1598,7 +1628,9 @@ local function drawEditor(s, o)
         g:group{ x = cw - 19, y = 29, show = Draw.bind("tidy") }
             :path{ d = "M-5 -5 L5 5 M5 -5 L-5 5", stroke = "$danger", sw = 2.4, cap = "round" }
     end
+end
 
+function ext.drawJob(s)
     local ed = s:group{ show = Draw.bind("editing") }
     local e = ed
     e:text{ x = PAD, y = 24, text = Draw.bind("label"), size = 18, weight = 700, align = "left", maxW = 244 }
@@ -1665,6 +1697,7 @@ end
 
 local function editorValues(o)
     local t = edited()
+    if o.part == "gotowe" then t = nil end
     local list = tiles(o)
     if not t then
         local pages = math.max(1, math.ceil(#list / TILES))
@@ -1750,7 +1783,7 @@ local function edit(values, fn, keepsDays)
 end
 
 plugin:widget("edytor", {
-    options = { ready = { type = "list", default = READY } },
+    options = { ready = { type = "list", default = READY }, part = { type = "string", default = "all" } },
     draw = drawEditor,
     values = editorValues,
     actions = {
@@ -2014,6 +2047,10 @@ end
 function plugin:note(name, text)
     local t, err = find(name)
     if not t then return nil, err end
+    return ext.note(t, text)
+end
+
+function ext.note(t, text)
     text = normalize(text, MAX_TEXT)
     if text == "" then return nil, "wpisz notatkę albo kroki po średniku" end
     if text == "-" then
@@ -2038,6 +2075,11 @@ end
 function plugin:change(name, text)
     local t, err = find(name)
     if not t then return nil, err end
+    return ext.change(t, text)
+end
+
+-- keepName: words that are no day, person or priority are refused instead of becoming the name
+function ext.change(t, text, keepName)
     if normalize(text) == "" then return nil, "napisz, co zmienić" end
     local rest, m = extract(text)
     if m.unknown then return nil, "nie znam domownika „" .. m.unknown .. "”" end
@@ -2046,6 +2088,7 @@ function plugin:change(name, text)
         local r = parseWhen("qqq " .. rest)
         if r.unclear then return nil, "nie rozumiem: „" .. r.unclear .. "”" end
         local words = normalize((fold(r.label) == "qqq" and "" or r.label:gsub("^[Qq]qq ", "")), MAX_LABEL)
+        if keepName and words ~= "" then return nil, "nie rozumiem: „" .. words .. "”. Napisz np. „co 2 tygodnie” albo „24 grudnia o 15”" end
         if r.every or r.due or r.onDay then
             local keep = { who = t.who, rota = t.rota, pts = t.pts, imp = t.imp }
             schedule(t, r)
@@ -2176,37 +2219,46 @@ end
 -- zadania-pro.historia: ranking and what was done
 --------------------------------------------------------------------------------
 
-local RANK, LAST = 5, 4
+local RANK, LAST, PAST = 5, 4, 40 -- people, done jobs on a page, done jobs in all
 
 plugin:widget("historia", {
     draw = function(s)
-        s:size(W, 370)
+        -- as high as the household needs; the module that places the tile has called setup before
+        local rank = math.max(2, math.min(RANK, #people))
+        local top = 48 + rank * 34
+        s:size(W, top + 30 + LAST * 34 + 38)
         local tw = (W - 2 * PAD - 6) / 2
         for i, x in ipairs({ { "week", "Ten tydzień" }, { "month", "Ten miesiąc" } }) do
             chip(s, { x = PAD + (i - 1) * (tw + 6), y = 10, w = tw, h = 30, action = "period", arg = x[1], text = x[2],
                 name = "period", when = x[1] })
         end
-        s:text{ x = W / 2, y = 120, text = "Dodaj domowników w kreatorze wtyczki", size = 13, fill = "$text2",
+        s:text{ x = W / 2, y = 82, text = "Dodaj domowników w kreatorze wtyczki", size = 13, fill = "$text2",
             show = Draw.bind("nobody") }
-        for i = 1, RANK do
+        for i = 1, rank do
             local k = "n" .. i .. "_"
             local g = s:group{ x = PAD, y = 48 + (i - 1) * 34, show = Draw.bind(k .. "on") }
             g:rect{ w = W - 2 * PAD, h = 30, r = 10, fill = "$surface2" }
             g:text{ x = 12, y = 15, text = Draw.bind(k .. "name"), size = 14, weight = 600, align = "left", maxW = 180 }
             g:text{ x = W - 2 * PAD - 12, y = 15, text = Draw.bind(k .. "stats"), size = 12, fill = "$accent", align = "right" }
         end
-        s:text{ x = PAD, y = 232, text = "OSTATNIO", size = 10.5, weight = 600, fill = "$text2", align = "left" }
+        s:text{ x = PAD, y = top + 14, text = "OSTATNIO", size = 10.5, weight = 600, fill = "$text2", align = "left" }
         for i = 1, LAST do
             local k = "h" .. i .. "_"
-            local g = s:group{ x = PAD, y = 244 + (i - 1) * 31, show = Draw.bind(k .. "on") }
+            local g = s:group{ x = PAD, y = top + 28 + (i - 1) * 34, show = Draw.bind(k .. "on") }
             g:text{ y = 8, text = Draw.bind(k .. "label"), size = 13, align = "left", maxW = W - 2 * PAD }
             g:text{ y = 23, text = Draw.bind(k .. "sub"), size = 11, fill = "$text2", align = "left", maxW = W - 2 * PAD }
         end
+        s:text{ x = PAD, y = top + 38, text = "Jeszcze nic", size = 13, fill = "$text2", align = "left", show = Draw.bind("empty") }
+        ext.pager(s, top + 30 + LAST * 34, "past")
     end,
     values = function()
         local period = state.period or "week"
-        local v = { period = period, nobody = #people == 0 }
-        local ranking, past = plugin:ranking(period), plugin:history(LAST)
+        local ranking, past = plugin:ranking(period), plugin:history(PAST)
+        local pages = math.max(1, math.ceil(#past / LAST))
+        if math.abs(os.time() - (state.pastAt or 0)) > VIEW_IDLE then state.pastPage = 1 end
+        local at = math.min(state.pastPage or 1, pages)
+        local v = { period = period, nobody = #ranking == 0, empty = #past == 0, paged = pages > 1, pages = at .. " z " .. pages,
+            prev = at > 1 and tostring(at - 1) or "", next = at < pages and tostring(at + 1) or "" }
         for i = 1, RANK do
             local r = ranking[i]
             v["n" .. i .. "_on"] = r ~= nil
@@ -2214,7 +2266,7 @@ plugin:widget("historia", {
             v["n" .. i .. "_stats"] = r and stats(r) or ""
         end
         for i = 1, LAST do
-            local h = past[i]
+            local h = past[(at - 1) * LAST + i]
             v["h" .. i .. "_on"] = h ~= nil
             v["h" .. i .. "_label"] = h and h.label or ""
             v["h" .. i .. "_sub"] = h and joined(h.when .. " " .. h.at, h.by) or ""
@@ -2225,8 +2277,13 @@ plugin:widget("historia", {
         period = function(_, name)
             if name == "week" or name == "month" then state.period = name end
         end,
+        past = function(_, n)
+            n = whole(n, 1, PAST)
+            if n then state.pastPage, state.pastAt = n, os.time() end
+        end,
     },
     strings = { en = { ["Ten tydzień"] = "This week", ["Ten miesiąc"] = "This month", ["OSTATNIO"] = "LATELY",
+        ["Jeszcze nic"] = "Nothing yet", ["Poprzednia strona"] = "Previous page", ["Następna strona"] = "Next page",
         ["Dodaj domowników w kreatorze wtyczki"] = "Add the household in the plugin's wizard" } },
 })
 
@@ -2240,8 +2297,8 @@ local function split2(text)
     if a and normalize(a) ~= "" then return a, b end
 end
 
-local function mine(t)
-    local who = person(page.filter)
+local function mine(t, name)
+    local who = person(name or page.filter)
     return not who or not t.who or t.who == who
 end
 
@@ -2284,11 +2341,11 @@ local function pageDelete(id)
     changed()
 end
 
-local function stepItems()
+local function stepItems(who)
     local out = {}
     for _, t in ipairs(sorted()) do
         for i, s in ipairs(t.steps or {}) do
-            if t.due <= today() and mine(t) then
+            if t.due <= today() and mine(t, who) then
                 out[#out + 1] = { id = t.id .. ":" .. i, label = s.t, done = s.done, note = t.label }
             end
         end
@@ -2309,7 +2366,7 @@ local function nameless()
 end
 
 function ext.build()
-    if type(plugin.dashboard) ~= "function" then return end
+    if page.off or type(plugin.dashboard) ~= "function" then return end
     local b = plugin:dashboard("zadania"):icon("check2-square"):auth("session"):poll(4)
     b:section("Dziś", "check2-square")
     if #people > 0 then
@@ -2319,7 +2376,7 @@ function ext.build()
             function(v) page.filter = v end)
     end
     b:list("dzis", "Na dziś", function() return pageItems(false) end, {
-            placeholder = "podlać kwiaty co niedziela @nikt",
+            placeholder = "podlać kwiaty co niedziela" .. (people[1] and " @" .. people[1] or ""),
             empty = "Na dziś wszystko zrobione",
             onToggle = pageToggle,
             onDelete = pageDelete,
@@ -2340,15 +2397,7 @@ function ext.build()
     end
     b:section("Kroki na dziś", "list-check", { visible = function() return #stepItems() > 0 end })
         :list("kroki", "Kroki", stepItems, {
-            onToggle = function(id, done)
-                local tid, i = tostring(id):match("^(%d+):(%d+)$")
-                local t = byId(tid)
-                local s = t and t.steps and t.steps[tonumber(i)]
-                if s then
-                    s.done = done == true
-                    changed()
-                end
-            end,
+            onToggle = function(id, done) plugin:toggleStep(id, done) end,
         })
     b:section("Później", "calendar-week")
         :list("pozniej", "Później", function() return pageItems(true) end,
@@ -2411,26 +2460,37 @@ plugin:moduleCode(function(cfg)
     local function add(text) out[#out + 1] = text end
     if cfg.app ~= false then
         add('    zadania:action("*"):remote()               -- głos w aplikacji vclu')
-        add('    zadania:dashboard("zadania"):remote()      -- strona wtyczki w aplikacji')
+        if cfg.tiles == false or cfg.page then
+            add('    zadania:dashboard("zadania"):remote()      -- strona wtyczki w aplikacji')
+        end
     end
     if cfg.tiles ~= false then
         add([==[
 
     -- Strona z kafelkami: /d/zadaniapro
-    Dashboard.new("zadaniapro"):name("Zadania Pro"):icon("check2-square"):poll(2)@@REMOTE@@
+    local edycja = function() return zadania:editing() end
+    Dashboard.new("zadaniapro"):name("Zadania Pro"):icon("check2-square"):auth("session"):poll(2)@@REMOTE@@
+      -- dotknięte zadanie otwiera się na samej górze
+      :section("Zmień zadanie", "pencil", { visible = edycja })
+        :widget("zadania-pro.edytor", "edytor", "Termin, osoba, kroki", { part = "zadanie" }, { icon = "pencil", visible = edycja })
+        :input("termin", "Inny termin", "calendar-week", function(text) return zadania:changeEdited(text) end,
+            { placeholder = "co 2 tygodnie w piątek o 15", visible = edycja })
+        :input("opis", "Notatka lub kroki (po średniku)", "card-text", function(text) return zadania:describeEdited(text) end,
+            { placeholder = "mleko; chleb; masło", visible = edycja })
+        :input("nazwa", "Nowa nazwa", "pencil", function(text) return zadania:rename(text) end, { visible = edycja })
       :section("Dziś", "check2-square")
         :input("nowe", "Co trzeba zrobić?", "plus-lg", function(text) return zadania:submit(text) end,
-            { placeholder = "podlać kwiaty co niedziela na zmianę" })
-        :widget("zadania-pro.dzis", "dzis", "Dziś")
-        :widget("zadania-pro.edytor", "edytor", "Zadanie")
-        :input("gotowe", "Nowe gotowe zadanie", "plus-lg", function(text) return zadania:addReady(text) end,
-            { placeholder = "wyprowadzić psa codziennie rano", visible = function() return not zadania:editing() end })
-        :input("nazwa", "Nowa nazwa zadania", "pencil", function(text) return zadania:rename(text) end,
-            { visible = function() return zadania:editing() end })
-        :input("opis", "Notatka lub kroki (po średniku)", "card-text", function(text) return zadania:describeEdited(text) end,
-            { placeholder = "mleko; chleb; masło", visible = function() return zadania:editing() end })
-      :section("Ranking", "trophy")
-        :widget("zadania-pro.historia", "historia", "Ranking")
+            { placeholder = "podlać kwiaty co niedziela" })
+        :widget("zadania-pro.dzis", "dzis", "Lista zadań", { rows = 4 }, { icon = "list-check" })
+      :section("Kroki na dziś", "list-check", { visible = function() return #zadania:steps() > 0 end })
+        :list("kroki", "Kroki", function() return zadania:steps() end,
+            { onToggle = function(id, done) zadania:toggleStep(id, done) end })
+      :section("Szybkie dodawanie", "lightning")
+        :widget("zadania-pro.edytor", "gotowe", "Najczęstsze", { part = "gotowe" }, { icon = "lightning" })
+        :input("nowe_gotowe", "Nowe gotowe zadanie", "plus-lg", function(text) return zadania:addReady(text) end,
+            { placeholder = "wyprowadzić psa codziennie rano", visible = function() return zadania:tidying() end })
+      :section("Ranking i historia", "trophy")
+        :widget("zadania-pro.historia", "historia", "Punkty", {}, { icon = "trophy" })
     :build()]==])
         out[#out] = out[#out]:gsub("@@REMOTE@@", cfg.app ~= false and ":remote()" or "")
     end
@@ -2466,14 +2526,41 @@ end)
 function plugin:describeEdited(text)
     local t = edited()
     if not t then return false, "Najpierw dotknij zadania na liście" end
-    local r, err = plugin:note(t.label, text)
+    local r, err = ext.note(t, text)
     if not r then return false, err end
     state.tab = "kroki"
     openEditor(t.id)
     return r.text
 end
 
-plugin:onInit(function()
+--- A day, time, repetition or person typed for the job open in the editor: what its buttons do not have
+function plugin:changeEdited(text)
+    local t = edited()
+    if not t then return false, "Najpierw dotknij zadania na liście" end
+    local r, err = ext.change(t, text, true)
+    if not r then return false, err end
+    openEditor(t.id)
+    showJob(t)
+    return r.text
+end
+
+--- Today's steps for a list widget, of the person chosen on the list's tile
+function plugin:steps()
+    return stepItems(state.who or "")
+end
+
+function plugin:toggleStep(id, done)
+    local tid, i = tostring(id):match("^(%d+):(%d+)$")
+    local t = byId(tid)
+    local s = t and t.steps and t.steps[tonumber(i)]
+    if not s then return end
+    s.done = done == true
+    changed()
+end
+
+plugin:onInit(function(cfg)
+    -- "page" is false only once the 1.1 wizard has written its module: an older one still opens the page
+    page.off = type(cfg) == "table" and cfg.page == false and cfg.tiles ~= false
     restore() -- plugins start before modules/init.lua sets the house's zone: nothing here asks for the day
     ext.build()
     plugin:log("info", #tasks .. " tasks")

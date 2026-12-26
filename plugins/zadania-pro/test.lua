@@ -728,4 +728,102 @@ local code = env.widgets and plugin._moduleCode({ people = "Ania, Tomek" })
 check("module code compiles", load(code) ~= nil and code:match("zadania%-pro%.historia") and not code:match("@@"))
 check("module without tiles", load(plugin._moduleCode({ people = "", tiles = false, app = false })) ~= nil)
 
+--------------------------------------------------------------------------------
+-- 1.1: the editor on top, exact days, steps on the page, one page
+--------------------------------------------------------------------------------
+at(2026, 12, 22, 12)
+plugin:setup{ people = "Ania, Tomek" }
+reset()
+local job, idle = { ready = { "Odkurz" }, part = "zadanie" }, { ready = { "Odkurz" }, part = "gotowe" }
+plugin:submit("filtr")
+check("the job's tile edits, the ready one keeps its tiles", ed.values(job).editing == true and ed.values(idle).editing == false
+    and ed.values(idle).q1_label == "Odkurz")
+check("each part draws", env.drawWidget("edytor", { part = "zadanie" }) and env.drawWidget("edytor", { part = "gotowe" })
+    and env.drawWidget("edytor", { part = "x" }) == nil)
+check("a rule typed for the open job", plugin:changeEdited("co 2 tygodnie w piątek") ~= false and first().rule == "co 2 tygodnie, w piątek")
+check("a date with an hour", plugin:changeEdited("24 grudnia o 15") ~= false and first().day == 2 and first().time == "15:00" and first().rule == nil)
+check("a person", plugin:changeEdited("@Tomek") ~= false and first().who == "Tomek" and first().day == 2)
+check("other words do not rename it", plugin:changeEdited("kiedyś tam") == false and plugin:changeEdited(" ") == false and first().label == "Filtr")
+v = values()
+check("a pencil where the name opens the editor", v.r1_pen1 == false and v.r1_pen2 == true)
+plugin:changeEdited("dziś")
+check("beside Jutro on today's", values().r1_pen1 == true and values().r1_pen2 == false)
+plugin:describeEdited("kupić; założyć")
+check("steps for the page", #plugin:steps() == 2 and plugin:steps()[1].note == "Filtr")
+plugin:toggleStep(plugin:steps()[1].id, true)
+check("a step ticked there", plugin:steps()[1].done == true and first().steps[1].done)
+plugin:toggleStep("999:1", true)
+today.actions.filter({}, "1")
+check("only the chosen person's steps", #plugin:steps() == 0)
+today.actions.filter({}, "0")
+plugin:add("dentysta dziś")
+plugin:add("dentysta jutro")
+for _, it in ipairs(plugin:items()) do if it.day == 1 then today.actions.edit({}, it.id) end end
+plugin:describeEdited("wziąć kartę")
+check("a note goes to the open one of two of a name", (function()
+    for _, it in ipairs(plugin:items()) do
+        if it.label == "Dentysta" and (it.note ~= nil) ~= (it.day == 1) then return false end
+    end
+    return true
+end)())
+act.tidy(idle, "off")
+check("the field for ready jobs only while they are changed", plugin:tidying() == false and (act.tidy(idle, "on") or plugin:tidying()) == true)
+act.tidy(idle, "off")
+
+local past = env.widgets.historia
+env.kv.history = {}
+reset()
+check("nothing done yet", past.values().empty == true and past.values().paged == false)
+for i = 1, 9 do plugin:add("h" .. i) plugin:done("h" .. i) end
+v = past.values()
+check("done jobs in pages", v.h1_label == "H9" and v.h4_label == "H6" and v.pages == "1 z 3" and v.prev == "" and v.next == "2")
+past.actions.past({}, "3")
+v = past.values()
+check("the last page", v.h1_label == "H1" and v.h2_on == false and v.next == "" and past.actions.past({}, "") == nil)
+
+local built = {}
+local function recorder(id)
+    local b = { id = id, widgets = {}, order = {}, sections = {} }
+    for _, k in ipairs({ "name", "icon", "auth", "poll", "remote", "tabGroup" }) do b[k] = function(self, x) self["_" .. k] = x or true return self end end
+    b.section = function(self, name, _, o) self.sections[#self.sections + 1] = { name, o } return self end
+    local function put(self, wid, w) assert(not self.widgets[wid], wid) self.widgets[wid] = w self.order[#self.order + 1] = wid return self end
+    b.input = function(self, wid, _, _, fn, o) return put(self, wid, { fn = fn, opts = o }) end
+    b.list = function(self, wid, _, items, o) return put(self, wid, { items = items, opts = o }) end
+    b.widget = function(self, wtype, wid, _, options, o)
+        return put(self, wid, { scene = env.drawWidget(wtype:match("%.(.+)$"), options), opts = o })
+    end
+    b.build = function(self) built[id] = self return self end
+    return b
+end
+-- what a module gets: the plugin, with the access chains for its actions
+local seenByModule = setmetatable({ action = function() return { remote = function() end } end }, { __index = plugin })
+local G = setmetatable({ Dashboard = { new = recorder }, Plugin = { getPlugin = function() return seenByModule end } }, { __index = _G })
+local realDashboard = plugin.dashboard
+code = plugin._moduleCode({ people = "Ania, Tomek", page = false })
+plugin.dashboard = nil -- setup would build the plugin's own page through it
+assert(load(code, "module", "t", G))()
+local d = built.zadaniapro
+check("the module runs; its page wants a login and is in the app", d ~= nil and d._auth == "session" and d._remote == true)
+check("every tile draws and has its icon", (function()
+    for _, id in ipairs({ "edytor", "dzis", "gotowe", "historia" }) do
+        if not d.widgets[id].scene or not d.widgets[id].opts.icon then return false end
+    end
+    return true
+end)())
+check("the editor first, only with a job open", d.order[1] == "edytor" and d.widgets.edytor.opts.visible() == false
+    and d.widgets.nowe.fn("umyć okna") ~= false and d.widgets.edytor.opts.visible() == true and d.widgets.termin.fn("jutro") ~= false)
+check("the plugin's page out of the app beside the tiles, unless asked for", not code:find(':dashboard("zadania")', 1, true)
+    and plugin._moduleCode({ page = true }):find(':dashboard("zadania"):remote()', 1, true) ~= nil
+    and plugin._moduleCode({ tiles = false }):find(':dashboard("zadania"):remote()', 1, true) ~= nil)
+local function pageBuilt(cfg)
+    local n = 0
+    plugin.dashboard = function(...) n = n + 1 return realDashboard(...) end
+    plugin._init(cfg)
+    plugin.dashboard = realDashboard
+    return n > 0
+end
+check("the plugin's page is not built once the wizard left it off", pageBuilt({ page = false, tiles = true }) == false
+    and pageBuilt({ page = false, tiles = false }) and pageBuilt({ page = true, tiles = true }) and pageBuilt({ tiles = true }) and pageBuilt(nil))
+plugin:setup{ people = "Ania, Tomek" }
+
 os.exit(harness.report())
