@@ -162,11 +162,14 @@ Dodatkowe metody: termostat `getPreset()`, `presets()`, `setPreset(p)`, `setFanM
 Akcja `call` pozwala agentowi wywołać każdą usługę (także `lock.unlock`), dlatego vCLU prosi o potwierdzenie.
 
 **Kamery w aplikacji vCLU:** w kreatorze wybierz przy kamerze **Kamera (do aplikacji vCLU)**. Moduł zarejestruje ją jako
-`camera_nazwa` (id jest w kodzie modułu), a Home Assistant co jakiś czas zmienia token w adresie obrazu, więc wtyczka
+`camera_nazwa` (id jest w kodzie modułu; dłuższe niż 32 znaki bez `camera_` na początku), a Home Assistant co jakiś czas zmienia token w adresie obrazu, więc wtyczka
 rejestruje kamerę ponownie przy każdej zmianie. Obraz idzie po sieci domowej, przez chmurę vCLU kamery są domyślnie ukryte.
 
 ## Zmiany
 
+- 0.3.3: kamery z długą nazwą encji trafiają do aplikacji vCLU. Id kamery może mieć najwyżej 32 znaki, a wtyczka
+  tworzyła dłuższe i vCLU je odrzucał („Camera.register: id … is not…”). Krótsze id się nie zmieniają.
+  Po aktualizacji zapisz kreator jeszcze raz.
 - 0.3.2: moduł z kreatora wczytuje się także przy ponad 100 encjach. Wcześniej przekraczał limit 200 zmiennych
   lokalnych w Lua („too many local variables”) i nie powstawał żaden obiekt, a moduły kreatorów innych wtyczek,
   które są na liście po nim, też się nie wczytywały. Po aktualizacji zapisz kreator jeszcze raz. Każda encja jest
