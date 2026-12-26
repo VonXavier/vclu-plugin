@@ -1,4 +1,4 @@
-# Zadania Pro (@vonxavier/zadania-pro) 1.1.0
+# Zadania Pro (@vonxavier/zadania-pro) 1.1.1
 
 Domowe zadania, jednorazowe i powtarzane, z osobami, punktami i przypomnieniami. Na podstawie wtyczki
 [Zadania](https://github.com/Domktorymysli/vclu-plugins/tree/main/plugins/zadania) 1.0.0 (vCLU, MIT).
@@ -64,12 +64,16 @@ Akcje `add`, `done` (z `who`), `postpone`, `list` (z `who`), `remove`. Z modułu
 Zadania z wtyczki Zadania nie przenoszą się same. Obie wtyczki mogą działać obok siebie, ale głos
 powinien mieć włączony tylko jedną, bo mają te same akcje.
 
-## Aktualizacja z 1.0.0
+## Aktualizacja
 
 Zaktualizuj wtyczkę, przejdź jeszcze raz kreator (**⚙**), zapisz moduł w kroku **Kod** i przeładuj Lua. Zadania,
 punkty i historia zostają. Do tego czasu działa poprzedni wygląd stron.
 
 ## Zmiany
+
+### 1.1.1
+
+- Lista na stronie z kafelkami ma wysokość dopasowaną do liczby zadań: 2, 3, 4 albo 6 wierszy.
 
 ### 1.1.0
 

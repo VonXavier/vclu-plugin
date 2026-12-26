@@ -1,7 +1,7 @@
 {
   "id": "zadania-pro",
   "name": "Zadania Pro",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Household jobs with people and turns, points and history, priorities, steps and notifications: its own dashboard page, drawn tiles, voice",
   "api": 2,
   "requires": {
