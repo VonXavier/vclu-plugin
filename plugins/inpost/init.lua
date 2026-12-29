@@ -20,7 +20,7 @@
 
 local plugin = Plugin:new("inpost", {
     name = "InPost Paczki",
-    version = "0.4.0",
+    version = "0.4.1",
     description = "Factory for InPost parcel tracking"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -390,6 +390,53 @@ function Parcels:_setPickup(number, pickup)
     if p.status == "ready_to_pickup" then self:_fire("pickup", snapshot(number, p)) end
 end
 
+-- A red notification is for something to act on. A connection that failed once is not: the poller
+-- tries again by itself. So a lost connection is a warning, and an error only after an hour of it;
+-- a refused login or missing data is an error at once. Either is repeated once a day, not every check.
+local TROUBLE_AFTER = 3600
+local TROUBLE_REPEAT = 86400
+local NEEDS_YOU = { "invalid_", "oauth client", "unauthorized", "access_denied", "brak danych", "HTTP 400", "HTTP 401", "HTTP 403",
+    "expired or revoked" }
+
+local function needsYou(err)
+    local e = tostring(err):lower()
+    for _, s in ipairs(NEEDS_YOU) do
+        if e:find(s:lower(), 1, true) then return true end
+    end
+    return false
+end
+
+-- what: "mail" or "status" (InPost's tracking)
+function Parcels:_trouble(what, err)
+    self._troubles = self._troubles or {}
+    local now, t = os.time(), self._troubles[what]
+    if not t then
+        t = { since = now }
+        self._troubles[what] = t
+    end
+    local text = "InPost " .. self._id .. ": " .. tostring(err)
+    local bad = needsYou(err)
+    if bad or now - t.since >= TROUBLE_AFTER then
+        if not t.told or now - t.told >= TROUBLE_REPEAT or (bad and not t.bad) then
+            t.told = now
+            t.bad = bad
+            if not bad then
+                text = text .. " (brak połączenia od " .. math.floor((now - t.since) / 60) .. " min)"
+            end
+            plugin:log("error", text)
+        end
+    elseif not t.warned then
+        t.warned = true
+        plugin:log("warn", text .. " (spróbuję ponownie)")
+    end
+end
+
+function Parcels:_troubleOver(what)
+    if not self._troubles or not self._troubles[what] then return end
+    self._troubles[what] = nil
+    plugin:log("info", "InPost " .. self._id .. ": " .. (what == "mail" and "Gmail" or "InPost") .. " znów odpowiada")
+end
+
 function Parcels:_check(number, done)
     plugin:httpRequest({
         url = API .. number,
@@ -452,6 +499,7 @@ function Parcels:_checkAll(done)
         self:_check(n, function(ok)
             if ok then okCount = okCount + 1 end
             pending = pending - 1
+            if pending == 0 and okCount > 0 then self:_troubleOver("status") end
             if pending == 0 and done then
                 if okCount == 0 then done(nil, self._lastError or "all requests failed") else done() end
             end
@@ -468,7 +516,7 @@ function Parcels:_start()
         onTick = function(done) self:_checkAll(done) end,
         onError = function(err)
             self._lastError = tostring(err)
-            plugin:log("error", "InPost " .. self._id .. ": " .. tostring(err))
+            self:_trouble("status", err)
         end
     })
     self._poller:start()
@@ -573,10 +621,11 @@ function Parcels:_mailCheck(done)
     self:_gmailGet("messages", { q = query, maxResults = 20 }, function(list, err)
         if not list then
             self._lastMailError = err
-            plugin:log("error", "InPost " .. self._id .. ": " .. tostring(err))
+            self:_trouble("mail", err)
             if done then done(nil, err) end
             return
         end
+        self:_troubleOver("mail")
         local ids = {}
         for _, row in ipairs(list.messages or {}) do
             if row.id and not self._mailSeen[row.id] then ids[#ids + 1] = row.id end
@@ -628,6 +677,7 @@ function Parcels:_startMail()
         onTick = function(done) self:_mailCheck(done) end,
         onError = function(err)
             self._lastMailError = tostring(err)
+            self:_trouble("mail", err)
         end
     })
     self._mailPoller:start()

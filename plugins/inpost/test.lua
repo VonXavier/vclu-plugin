@@ -467,4 +467,74 @@ plugin._cleanup()
 wiz._cleanup()
 check("cleanup stops pollers", env.pollers["inpost_paczki"].started == false and env.pollers["inpost_mail_poczta"].started == false)
 
+--------------------------------------------------------------------------------
+-- LOST CONNECTION: a warning, an error only when it lasts or needs the user
+--------------------------------------------------------------------------------
+
+local realTime, clock = os.time, 2000000000
+os.time = function(x) if x then return realTime(x) end return clock end
+local said = {}
+function Plugin:log(level, msg) said[#said + 1] = level .. ": " .. msg end
+local function count(level)
+    local n = 0
+    for _, l in ipairs(said) do if l:find("^" .. level) then n = n + 1 end end
+    return n
+end
+local TIMEOUT = 'request failed: Post "https://oauth2.googleapis.com/token": context deadline exceeded'
+
+mails = {}   -- the broken mail above would set mailError here too
+local net = plugin:create({ id = "siec", gmail = { clientId = "c", clientSecret = "s", refreshToken = "r" } })
+local failWith = nil
+local realHttp = Plugin.httpRequest
+function Plugin:httpRequest(req, cb)
+    if failWith then cb({ err = failWith }) return end
+    return realHttp(self, req, cb)
+end
+local function mailTick() net._tokenValue = nil return env.tick("inpost_mail_siec") end
+
+failWith = TIMEOUT
+local _, r1 = mailTick()
+check("one timeout: a warning, no error", count("error") == 0 and count("warn") == 1)
+check("the poller still hears about it and tries again", r1 and r1.err ~= nil)
+clock = clock + 300 mailTick()
+check("the next timeout does not repeat the warning", count("error") == 0 and count("warn") == 1)
+failWith = nil
+clock = clock + 10 mailTick()
+check("back again: one info, no error", count("info") >= 1 and count("error") == 0 and net:getState().mailError == nil)
+
+said = {} failWith = TIMEOUT
+mailTick() clock = clock + 3500 mailTick()
+check("just under an hour: no error yet", count("error") == 0)
+clock = clock + 200 mailTick()
+check("an hour without a connection is an error", count("error") == 1)
+for _ = 1, 20 do clock = clock + 300 mailTick() end
+check("and it is not repeated every check", count("error") == 1)
+clock = clock + 86400 mailTick()
+check("only once a day", count("error") == 2)
+
+failWith = nil mailTick() said = {}
+failWith = "Token has been expired or revoked." mailTick()
+check("a refused login is an error at once", count("error") == 1)
+mailTick()
+check("a refused login is not repeated either", count("error") == 1)
+failWith = nil mailTick() said = {}
+failWith = TIMEOUT mailTick()
+failWith = "invalid_grant" mailTick()
+check("a refused login after a timeout is still an error at once", count("error") == 1)
+failWith = nil mailTick()
+
+said = {}
+answers["555"] = "confirmed" net:track("555")
+failWith = "timeout"
+local onError = env.pollers["inpost_siec"].opts.onError
+local _, r2 = env.tick("inpost_siec") onError(r2.err)
+check("InPost not answering once is no error", count("error") == 0)
+clock = clock + 3700 _, r2 = env.tick("inpost_siec") onError(r2.err)
+check("InPost silent for an hour is an error", count("error") == 1)
+failWith = nil env.tick("inpost_siec") said = {}
+failWith = "timeout" _, r2 = env.tick("inpost_siec") onError(r2.err)
+check("an answer starts the hour again", count("error") == 0)
+failWith = nil
+os.time, Plugin.httpRequest = realTime, realHttp
+
 os.exit(harness.report())
