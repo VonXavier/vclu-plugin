@@ -55,11 +55,6 @@
       "file": "README.md"
     }
   ],
-  "tags": [
-    "rotenso",
-    "midea",
-    "nethome",
-    "klimatyzacja",
-    "hvac"
-  ]
+  "category": "devices",
+  "tags": ["rotenso", "midea", "klimatyzacja", "lokalnie", "grenton"]
 }

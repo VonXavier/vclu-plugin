@@ -16,13 +16,8 @@
     "README.md"
   ],
   "homepage": "https://github.com/VonXavier/vclu-plugin",
-  "tags": [
-    "dashboard",
-    "edit",
-    "android",
-    "sceny",
-    "energia"
-  ],
+  "category": "dashboards",
+  "tags": ["dashboard", "edycja", "sceny", "energia", "plan-domu"],
   "docs": [
     {
       "title": "README",

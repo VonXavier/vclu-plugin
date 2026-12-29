@@ -47,10 +47,6 @@
       "file": "README.md"
     }
   ],
-  "tags": [
-    "xiaomi",
-    "mihome",
-    "cloud",
-    "qr"
-  ]
+  "category": "devices",
+  "tags": ["xiaomi", "mi-home", "odkurzacz", "chmura", "lokalnie"]
 }

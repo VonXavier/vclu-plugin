@@ -13,6 +13,7 @@
   "form": "form.json",
   "files": ["init.lua", "form.json", "README.md"],
   "homepage": "https://github.com/VonXavier/vclu-plugin",
-  "tags": ["grenton", "clu", "analiza", "audyt", "diagnostyka", "monitoring"],
+  "category": "tools",
+  "tags": ["grenton", "clu", "analiza", "diagnostyka"],
   "docs": [ { "title": "README", "file": "README.md" } ]
 }

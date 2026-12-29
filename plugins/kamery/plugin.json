@@ -32,7 +32,8 @@
   "homepage": "https://github.com/VonXavier/vclu-plugin",
   "form": "form.json",
   "files": ["init.lua", "form.json", "README.md"],
-  "tags": ["kamery", "camera", "onvif", "hikvision", "dahua", "reolink", "grenton"],
+  "category": "security",
+  "tags": ["kamery", "onvif", "hikvision", "dahua", "reolink", "grenton"],
   "docs": [
     { "title": "README", "file": "README.md" }
   ],

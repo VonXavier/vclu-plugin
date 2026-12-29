@@ -34,11 +34,8 @@
       "file": "README.md"
     }
   ],
-  "tags": [
-    "home-assistant",
-    "entities",
-    "grenton"
-  ],
+  "category": "apps",
+  "tags": ["home-assistant", "encje", "import", "grenton"],
   "actions": [
     {
       "name": "call",

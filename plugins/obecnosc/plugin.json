@@ -15,5 +15,6 @@
   "docs": [
     { "title": "README", "file": "README.md" }
   ],
-  "tags": ["presence", "obecnosc", "app"]
+  "category": "security",
+  "tags": ["obecnosc", "domownicy", "aplikacja", "grenton"]
 }

@@ -35,10 +35,6 @@
       "file": "README.md"
     }
   ],
-  "tags": [
-    "gree",
-    "klimatyzacja",
-    "udp",
-    "hvac"
-  ]
+  "category": "devices",
+  "tags": ["gree", "klimatyzacja", "udp", "lokalnie", "grenton"]
 }

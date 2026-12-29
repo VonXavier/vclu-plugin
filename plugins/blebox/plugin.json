@@ -18,7 +18,8 @@
     "README.md"
   ],
   "config": {},
-  "tags": ["blebox", "relay", "gate", "http"],
+  "category": "devices",
+  "tags": ["blebox", "przekaznik", "brama", "http", "grenton"],
   "docs": [
     {
       "title": "README",

@@ -43,9 +43,6 @@
       "file": "README.md"
     }
   ],
-  "tags": [
-    "inpost",
-    "parcels",
-    "factory"
-  ]
+  "category": "notifications",
+  "tags": ["inpost", "paczki", "powiadomienia"]
 }

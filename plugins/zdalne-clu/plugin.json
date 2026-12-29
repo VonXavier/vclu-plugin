@@ -12,7 +12,8 @@
   "form": "form.json",
   "files": ["init.lua", "form.json", "README.md"],
   "homepage": "https://github.com/VonXavier/vclu-plugin",
-  "tags": ["grenton", "remote-clu", "rules", "automation"],
+  "category": "tools",
+  "tags": ["grenton", "clu", "reguly", "automatyzacje"],
   "docs": [
     { "title": "README", "file": "README.md" }
   ]

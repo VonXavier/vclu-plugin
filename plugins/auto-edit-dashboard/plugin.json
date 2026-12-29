@@ -16,11 +16,8 @@
     "README.md"
   ],
   "homepage": "https://github.com/VonXavier/vclu-plugin",
-  "tags": [
-    "dashboard",
-    "edit",
-    "android"
-  ],
+  "category": "dashboards",
+  "tags": ["dashboard", "automatyczny", "edycja", "aplikacja"],
   "docs": [
     {
       "title": "README",

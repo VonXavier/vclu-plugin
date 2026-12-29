@@ -20,5 +20,6 @@
   "form": "form.json",
   "files": ["init.lua", "form.json", "README.md"],
   "docs": [{ "title": "README", "file": "README.md" }],
-  "tags": ["vaillant", "ebusd", "ebus", "ogrzewanie", "mqtt", "grenton"]
+  "category": "devices",
+  "tags": ["vaillant", "ebusd", "ogrzewanie", "mqtt", "grenton"]
 }

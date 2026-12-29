@@ -31,7 +31,8 @@
   "homepage": "https://github.com/VonXavier/vclu-plugin",
   "form": "form.json",
   "files": ["init.lua", "form.json", "README.md"],
-  "tags": ["zigbee", "zigbee2mqtt", "mqtt", "grenton"],
+  "category": "devices",
+  "tags": ["zigbee", "zigbee2mqtt", "czujniki", "mqtt", "grenton"],
   "docs": [
     { "title": "README", "file": "README.md" }
   ]

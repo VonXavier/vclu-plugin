@@ -12,7 +12,8 @@
   "form": "form.json",
   "files": ["init.lua", "form.json", "README.md"],
   "homepage": "https://github.com/VonXavier/vclu-plugin",
-  "tags": ["home-assistant", "grenton", "mqtt"],
+  "category": "apps",
+  "tags": ["home-assistant", "grenton", "eksport", "mqtt"],
   "docs": [
     { "title": "README", "file": "README.md" }
   ]

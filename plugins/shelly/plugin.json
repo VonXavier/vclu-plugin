@@ -52,10 +52,6 @@
       "file": "README.md"
     }
   ],
-  "tags": [
-    "shelly",
-    "relay",
-    "mqtt",
-    "http"
-  ]
+  "category": "devices",
+  "tags": ["shelly", "przekaznik", "mqtt", "http", "grenton"]
 }

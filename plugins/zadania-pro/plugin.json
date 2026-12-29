@@ -36,14 +36,8 @@
       "file": "README.md"
     }
   ],
-  "tags": [
-    "tasks",
-    "chores",
-    "dashboard",
-    "widget",
-    "voice",
-    "notifications"
-  ],
+  "category": "apps",
+  "tags": ["zadania", "obowiazki", "glos", "powiadomienia"],
   "actions": [
     {
       "name": "add",

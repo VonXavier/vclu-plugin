@@ -19,7 +19,8 @@
   ],
   "files": ["init.lua", "form.json", "README.md"],
   "homepage": "https://github.com/VonXavier/vclu-plugin",
-  "tags": ["dashboard", "www", "tablet"],
+  "category": "dashboards",
+  "tags": ["dashboard", "www", "tablet", "plan-domu"],
   "docs": [
     { "title": "README", "file": "README.md" }
   ]

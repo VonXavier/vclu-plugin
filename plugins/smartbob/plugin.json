@@ -51,14 +51,8 @@
     "form.json",
     "README.md"
   ],
-  "tags": [
-    "smartbob",
-    "esphome",
-    "mqtt",
-    "relay",
-    "cover",
-    "grenton"
-  ],
+  "category": "devices",
+  "tags": ["smartbob", "esphome", "przekaznik", "rolety", "mqtt", "grenton"],
   "docs": [
     {
       "title": "README",

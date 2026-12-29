@@ -24,6 +24,7 @@
     { "name": "scan", "description": { "pl": "Przeskanuj sieć domową", "en": "Scan the home network" } },
     { "name": "results", "description": { "pl": "Wynik ostatniego skanu sieci: otwarte porty i usługi", "en": "Last network scan: open ports and services" } }
   ],
-  "tags": ["siec", "skaner", "porty", "bezpieczenstwo", "diagnostyka"],
+  "category": "tools",
+  "tags": ["siec", "porty", "diagnostyka", "bezpieczenstwo"],
   "docs": [{ "title": "README", "file": "README.md" }]
 }

@@ -23,5 +23,6 @@
   "docs": [
     { "title": "README", "file": "README.md" }
   ],
-  "tags": ["energia", "pse", "kompas", "oze", "taryfa"]
+  "category": "energy",
+  "tags": ["energia", "pse", "oze", "taryfa"]
 }

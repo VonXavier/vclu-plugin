@@ -34,13 +34,8 @@
       "file": "README.md"
     }
   ],
-  "tags": [
-    "shopping",
-    "list",
-    "dashboard",
-    "voice",
-    "notifications"
-  ],
+  "category": "apps",
+  "tags": ["zakupy", "listy", "glos", "powiadomienia"],
   "actions": [
     {
       "name": "add",

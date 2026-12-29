@@ -12,7 +12,8 @@
   "form": "form.json",
   "files": ["init.lua", "form.json", "README.md"],
   "homepage": "https://github.com/VonXavier/vclu-plugin",
-  "tags": ["influxdb", "grafana", "history", "charts"],
+  "category": "tools",
+  "tags": ["historia", "wykresy", "influxdb", "grafana"],
   "docs": [
     { "title": "README", "file": "README.md" }
   ]

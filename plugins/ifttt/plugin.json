@@ -23,7 +23,8 @@
   "docs": [
     { "title": "README", "file": "README.md" }
   ],
-  "tags": ["ifttt", "webhooks", "ntfy"],
+  "category": "apps",
+  "tags": ["ifttt", "webhooks", "ntfy", "automatyzacje"],
   "actions": [
     {
       "name": "send",
