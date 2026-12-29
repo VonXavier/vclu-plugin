@@ -28,7 +28,7 @@
 
 local plugin = Plugin:new("zakupy", {
     name = "Lista zakupów",
-    version = "1.5.1",
+    version = "1.6.0",
     description = "Shopping lists: dashboard, voice and agent actions, new-item events"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -1028,6 +1028,21 @@ end
 -- the rest for that list only: remove bought, clear, rename, delete. vclu has no menu widget.
 local cardTitle   -- below, with buildDashboard
 
+-- vclu 1.17 lets a tap on an item's text edit it (list onEdit). An older vclu refuses the option
+-- when the dashboard is built, then buildDashboard clears this and the ⋮ menu has a field instead.
+local listEdit = { on = true }
+
+local function editFromList(id, text)
+    for _, it in ipairs(items) do
+        if it.id == tostring(id) then
+            local r, err = editItem(it, text)
+            if not r then return false, err end
+            return true
+        end
+    end
+    return false, "tej pozycji już nie ma"
+end
+
 local function sectionFor(b, slot)
     local function mine() return lists[slot] end
     local function open() return ui.slot == slot and mine() ~= nil end
@@ -1054,6 +1069,7 @@ local function sectionFor(b, slot)
             onToggle = function(id, done) plugin:setDone(id, done) end,
             onDelete = function(id) plugin:removeId(id) end,
             onAdd = function(text) return addFromDashboard(slot, text) end,
+            onEdit = listEdit.on and editFromList or nil,
         })
         :button(wid("menu", slot), "Opcje listy", "three-dots-vertical", function()
             if open() then setMenu(nil) else setMenu(slot) end
@@ -1075,7 +1091,7 @@ local function sectionFor(b, slot)
             local r, err = plugin:edit(old, new, mine().id)
             if not r then return false, err end
             return true
-        end, { placeholder = "śmietana 18% > śmietana 36%", visible = open })
+        end, { placeholder = "śmietana 18% > śmietana 36%", visible = function() return open() and not listEdit.on end })
         :input(wid("rename", slot), "Zmień nazwę listy", "pencil", function(text)
             if not mine() then return false, "tej listy już nie ma" end
             local r, err = plugin:renameList(mine().id, text)
@@ -1117,15 +1133,24 @@ local function buildDashboard()
         return
     end
     builtTitles = titles()
-    local b = plugin:dashboard("lista"):icon("cart"):auth("session"):poll(5)
-    for slot = 1, MAX_LISTS do sectionFor(b, slot) end
-    b:section("Nowa lista", "plus-circle", { visible = function() return #lists < MAX_LISTS end })
-        :input("new_list", "Nowa lista (np. sklep)", "plus", function(text)
-            local r, err = plugin:createList(text)
-            if not r then return false, err end
-            return true
-        end, { placeholder = "Biedronka" })
-        :build()
+    local function build()
+        local b = plugin:dashboard("lista"):icon("cart"):auth("session"):poll(5)
+        for slot = 1, MAX_LISTS do sectionFor(b, slot) end
+        b:section("Nowa lista", "plus-circle", { visible = function() return #lists < MAX_LISTS end })
+            :input("new_list", "Nowa lista (np. sklep)", "plus", function(text)
+                local r, err = plugin:createList(text)
+                if not r then return false, err end
+                return true
+            end, { placeholder = "Biedronka" })
+            :build()
+    end
+    local ok, err = pcall(build)
+    if not ok and listEdit.on then
+        listEdit.on = false   -- vclu before 1.17: no tap-to-edit, the ⋮ menu has the field
+        plugin:log("info", "list onEdit is not available here (needs vclu 1.17), editing is in the ⋮ menu: " .. tostring(err))
+        ok, err = pcall(build)
+    end
+    if not ok then error(err, 0) end
 end
 
 syncDashboard = function()
