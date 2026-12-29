@@ -2,19 +2,18 @@
     Zadania Pro for vclu: the household's jobs with people and turns, points and history, priorities,
     notes, steps and notifications. Based on @vclu/zadania 1.0.0 (MIT). Needs no permissions.
 
-    Its own page /d/zadania_pro_zadania is built by the plugin (plain controls). The drawn tiles
-    (dzis, edytor, historia) and the notifications come from the module the wizard writes: a plugin
-    cannot place its tiles on its own page (vclu 1.16) nor push to phones. With the tiles' page the
-    plugin's own one is built only when the wizard's "page" setting asks for it.
+    Its own page /d/zadania_pro_zadania holds the drawn tiles (dzis, edytor, historia), there as soon
+    as the plugin runs (vclu 1.17). The notifications come from the module the wizard writes: it also
+    shares the page with the app, and a reminder there has buttons and reaches the job's person only.
 ]]
 
 local plugin = Plugin:new("zadania-pro", {
     name = "Zadania Pro",
-    version = "1.1.1",
+    version = "1.2.0",
     description = "Household jobs with people, turns, points, steps and notifications"
 })
 if type(plugin.widget) ~= "function" then
-    error("@vonxavier/zadania-pro needs vclu 1.15 or newer", 0)
+    error("@vonxavier/zadania-pro needs vclu 1.17 or newer", 0)
 end
 
 local MAX_LABEL = 80    -- characters
@@ -38,7 +37,6 @@ local notify = { atTime = true, changes = true, morning = "07:30", evening = "20
 local history = {}      -- { fid, label, by, pts, day, at }: the last 90 days
 local outbox = { added = {}, done = {} }    -- changes waiting for a notification
 local sent = { day = 0, keys = {}, times = {} }
-local page = { filter = "", off = false }    -- the person shown on the plugin's page; off: it is not built
 local ext = {}          -- functions defined further down
 local MAX_PEOPLE, MAX_STEPS, MAX_HISTORY, HISTORY_DAYS = 5, 6, 600, 90
 
@@ -2162,7 +2160,6 @@ function plugin:setup(o)
     for _, k in ipairs({ "atTime", "changes" }) do
         if o[k] ~= nil then notify[k] = o[k] == true end
     end
-    page.filter = ""
     ext.build()
 end
 
@@ -2213,7 +2210,8 @@ function plugin:notifications()
                 if clock_ >= at and clock_ < at + 60 and not sent.keys[k] and room() then
                     sent.keys[k] = true
                     push({ title = (t.imp and "Ważne: " or "Zadanie: ") .. t.label,
-                        body = joined(t.who, hourText(t)), tag = "zadanie-" .. t.id, who = t.who })
+                        body = joined(t.who, hourText(t)), tag = "zadanie-" .. t.id, who = t.who,
+                        job = t.id, day = t.due, important = t.imp == true })
                 end
             end
         end
@@ -2307,58 +2305,9 @@ plugin:widget("historia", {
         ["Dodaj domowników w kreatorze wtyczki"] = "Add the household in the plugin's wizard" } },
 })
 
---------------------------------------------------------------------------------
--- The plugin's own page: plain controls, there as soon as the plugin runs
---------------------------------------------------------------------------------
-
--- "kwiaty > co sobotę" -> the job and the change
-local function split2(text)
-    local a, b = tostring(text or ""):match("^(.-)%s*>%s*(.+)$")
-    if a and normalize(a) ~= "" then return a, b end
-end
-
 local function mine(t, name)
-    local who = person(name or page.filter)
+    local who = person(name)
     return not who or not t.who or t.who == who
-end
-
-local function pageItems(later)
-    local now, out = today(), {}
-    for _, t in ipairs(sorted()) do
-        if mine(t) and (t.due > now) == later and #out < 60 then
-            out[#out + 1] = { id = t.id .. ":" .. t.due, label = (t.imp and "❗ " or "") .. t.label, done = false,
-                note = joined(t.due ~= now and dayText(t.due) or nil, ext.detail(t), t.note) }
-        end
-    end
-    if not later then
-        prune()
-        for i = #finished, 1, -1 do
-            local f = finished[i]
-            out[#out + 1] = { id = "f" .. f.id, label = f.task.label, done = true,
-                note = joined("zrobione " .. f.at, f.by) }
-        end
-    end
-    return out
-end
-
-local function pageToggle(id, done)
-    local fin = tostring(id):match("^f(%d+)$")
-    if fin then
-        if not done then undo(fin) end
-        return
-    end
-    local tid, due = tostring(id):match("^(%d+):(%d+)$")
-    local t = byId(tid)
-    if done and t and t.due == tonumber(due) and not doneToday(t) then complete(t) end
-end
-
-local function pageDelete(id)
-    local t = byId(tostring(id):match("^(%d+):"))
-    if not t then return end
-    local _, i = byId(t.id)
-    table.remove(tasks, i)
-    gone("job", t)
-    changed()
 end
 
 local function stepItems(who)
@@ -2386,73 +2335,41 @@ local function nameless()
 end
 
 function ext.build()
-    if page.off or type(plugin.dashboard) ~= "function" then return end
-    local b = plugin:dashboard("zadania"):icon("check2-square"):auth("session"):poll(4)
+    if type(plugin.dashboard) ~= "function" then return end
+    local edycja = function() return plugin:editing() end
+    local b = plugin:dashboard("zadania"):icon("check2-square"):auth("session"):poll(2)
+    -- a tapped job opens at the very top
+    b:section("Zmień zadanie", "pencil", { visible = edycja })
+        :widget("edytor", "edytor", "Termin, osoba, kroki", { part = "zadanie" }, { icon = "pencil", visible = edycja })
+        :input("termin", "Inny termin", "calendar-week", function(text) return plugin:changeEdited(text) end,
+            { placeholder = "co 2 tygodnie w piątek o 15", visible = edycja })
+        :input("opis", "Notatka lub kroki (po średniku)", "card-text", function(text) return plugin:describeEdited(text) end,
+            { placeholder = "mleko; chleb; masło", visible = edycja })
+        :input("nazwa", "Nowa nazwa", "pencil", function(text) return plugin:rename(text) end, { visible = edycja })
     b:section("Dziś", "check2-square")
-    if #people > 0 then
-        local options = { { value = "", label = "Wszyscy" } }
-        for _, p in ipairs(people) do options[#options + 1] = { value = p, label = p } end
-        b:select("czyje", "Czyje zadania", "person", options, function() return page.filter end,
-            function(v) page.filter = v end)
+        :input("nowe", "Co trzeba zrobić?", "plus-lg", function(text) return plugin:submit(text) end,
+            { placeholder = "podlać kwiaty co niedziela" })
+    -- one list in several heights: the one that fits the number of jobs shows
+    for _, n in ipairs(SIZES) do
+        b:widget("dzis", "dzis" .. n, "Lista zadań", { rows = n, pager = n == SIZES[#SIZES] },
+            { icon = "list-check", visible = function() return plugin:listRows() == n end })
     end
-    b:list("dzis", "Na dziś", function() return pageItems(false) end, {
-            placeholder = "podlać kwiaty co niedziela" .. (people[1] and " @" .. people[1] or ""),
-            empty = "Na dziś wszystko zrobione",
-            onToggle = pageToggle,
-            onDelete = pageDelete,
-            onAdd = function(text)
-                local ok, err = plugin:submit(text)
-                if not ok then return false, err end
-                return ok
-            end,
-        })
-    if #people > 0 then
-        local options = { { value = "", label = "wybierz" } }
-        for _, p in ipairs(people) do options[#options + 1] = { value = p, label = p } end
-        b:select("kto", "Kto zrobił ostatnie bez imienia?", "person-check", options, function() return "" end,
-            function(v)
-                local f = nameless()
-                if f and person(v) then ext.credit(f.id, person(v)) end
-            end, { visible = function() return nameless() ~= nil end })
-    end
-    b:section("Kroki na dziś", "list-check", { visible = function() return #stepItems() > 0 end })
-        :list("kroki", "Kroki", stepItems, {
+    b:section("Kroki na dziś", "list-check", { visible = function() return #plugin:steps() > 0 end })
+        :list("kroki", "Kroki", function() return plugin:steps() end, {
             onToggle = function(id, done) plugin:toggleStep(id, done) end,
+            onEdit = function(id, text) return plugin:editStep(id, text) end,
         })
-    b:section("Później", "calendar-week")
-        :list("pozniej", "Później", function() return pageItems(true) end,
-            { empty = "Nic na później", onToggle = pageToggle, onDelete = pageDelete })
-    b:section("Zmień zadanie", "pencil")
-        :input("zmien", "Termin, osoba, nazwa", "pencil", function(text)
-            local name, what = split2(text)
-            if not name then return false, "wpisz: zadanie > zmiana, np. kwiaty > co sobotę ważne" end
-            return answer(plugin:change(name, what))
-        end, { placeholder = "kwiaty > co sobotę ważne 2pkt" })
-        :input("opis", "Notatka lub kroki", "card-text", function(text)
-            local name, what = split2(text)
-            if not name then return false, "wpisz: zadanie > krok; krok; krok" end
-            return answer(plugin:note(name, what))
-        end, { placeholder = "zakupy > mleko; chleb; masło" })
+    b:section("Szybkie dodawanie", "lightning")
+        :widget("edytor", "gotowe", "Najczęstsze", { part = "gotowe" }, { icon = "lightning" })
+        :input("nowe_gotowe", "Nowe gotowe zadanie", "plus-lg", function(text) return plugin:addReady(text) end,
+            { placeholder = "wyprowadzić psa codziennie rano", visible = function() return plugin:tidying() end })
     b:section("Ranking i historia", "trophy")
-    for _, x in ipairs({ { "week", "Ten tydzień" }, { "month", "Ten miesiąc" } }) do
-        b:list("ranking_" .. x[1], x[2], function()
-            local out = {}
-            for i, r in ipairs(plugin:ranking(x[1])) do out[i] = { id = r.name, label = i .. ". " .. r.name, note = stats(r) } end
-            return out
-        end, { empty = "Domowników dodasz w kreatorze wtyczki" })
-    end
-    b:list("historia", "Ostatnio zrobione", function()
-        local out = {}
-        for i, h in ipairs(plugin:history(15)) do
-            out[i] = { id = i, label = h.label, note = joined(h.when .. " " .. h.at, h.by) }
-        end
-        return out
-    end, { empty = "Jeszcze nic" })
+        :widget("historia", "historia", "Punkty", {}, { icon = "trophy" })
     b:build()
 end
 
 --------------------------------------------------------------------------------
--- Wizard: the module with the household, the tiles page and the notifications
+-- Wizard: the module with the household, access in the app and the notifications
 --------------------------------------------------------------------------------
 
 local function q(s) return string.format("%q", tostring(s or "")) end
@@ -2480,73 +2397,85 @@ plugin:moduleCode(function(cfg)
     local function add(text) out[#out + 1] = text end
     if cfg.app ~= false then
         add('    zadania:action("*"):remote()               -- głos w aplikacji vclu')
-        if cfg.tiles == false or cfg.page then
-            add('    zadania:dashboard("zadania"):remote()      -- strona wtyczki w aplikacji')
-        end
-    end
-    if cfg.tiles ~= false then
-        add([==[
-
-    -- Strona z kafelkami: /d/zadaniapro
-    local edycja = function() return zadania:editing() end
-    Dashboard.new("zadaniapro"):name("Zadania Pro"):icon("check2-square"):auth("session"):poll(2)@@REMOTE@@
-      -- dotknięte zadanie otwiera się na samej górze
-      :section("Zmień zadanie", "pencil", { visible = edycja })
-        :widget("zadania-pro.edytor", "edytor", "Termin, osoba, kroki", { part = "zadanie" }, { icon = "pencil", visible = edycja })
-        :input("termin", "Inny termin", "calendar-week", function(text) return zadania:changeEdited(text) end,
-            { placeholder = "co 2 tygodnie w piątek o 15", visible = edycja })
-        :input("opis", "Notatka lub kroki (po średniku)", "card-text", function(text) return zadania:describeEdited(text) end,
-            { placeholder = "mleko; chleb; masło", visible = edycja })
-        :input("nazwa", "Nowa nazwa", "pencil", function(text) return zadania:rename(text) end, { visible = edycja })
-      :section("Dziś", "check2-square")
-        :input("nowe", "Co trzeba zrobić?", "plus-lg", function(text) return zadania:submit(text) end,
-            { placeholder = "podlać kwiaty co niedziela" })
-@@LISTS@@
-      :section("Kroki na dziś", "list-check", { visible = function() return #zadania:steps() > 0 end })
-        :list("kroki", "Kroki", function() return zadania:steps() end,
-            { onToggle = function(id, done) zadania:toggleStep(id, done) end })
-      :section("Szybkie dodawanie", "lightning")
-        :widget("zadania-pro.edytor", "gotowe", "Najczęstsze", { part = "gotowe" }, { icon = "lightning" })
-        :input("nowe_gotowe", "Nowe gotowe zadanie", "plus-lg", function(text) return zadania:addReady(text) end,
-            { placeholder = "wyprowadzić psa codziennie rano", visible = function() return zadania:tidying() end })
-      :section("Ranking i historia", "trophy")
-        :widget("zadania-pro.historia", "historia", "Punkty", {}, { icon = "trophy" })
-    :build()]==])
-        local lists = { "        -- jedna lista w kilku wysokościach: widać tę, która pasuje do liczby zadań" }
-        for _, n in ipairs(SIZES) do
-            lists[#lists + 1] = '        :widget("zadania-pro.dzis", "dzis' .. n .. '", "Lista zadań", { rows = ' .. n
-                .. (n < SIZES[#SIZES] and ", pager = false" or "") .. ' },\n            { icon = "list-check", visible = function() return zadania:listRows() == '
-                .. n .. " end })"
-        end
-        out[#out] = out[#out]:gsub("@@REMOTE@@", cfg.app ~= false and ":remote()" or ""):gsub("@@LISTS@@", (table.concat(lists, "\n")))
+        add('    zadania:dashboard("zadania"):remote()      -- strona /d/zadania_pro_zadania w aplikacji')
     end
     add([==[
 
-    -- Powiadomienia: wtyczka nie może wysłać push sama, Cloud.notify jest tylko w modułach
-    if not Cloud or not Cloud.notify then
-        Logger:getShared():warn("[Zadania Pro] brak Cloud (vclu niesparowane z chmurą?), powiadomienia wyłączone")
+    -- Powiadomienia. Przypomnienie dla osoby idzie tylko do niej (Cloud.notify, nadawca "general"),
+    -- reszta od nadawcy "zadania": na stronie Powiadomienia można ją wyciszyć albo przekierować.
+    if not Cloud or not Cloud.notify or not Notify then
+        Logger:getShared():warn("[Zadania Pro] brak Cloud albo Notify, powiadomienia wyłączone")
     else
-        -- zadanie z osobą idzie tylko do niej, gdy nazywa się tak samo w aplikacji i udostępnia obecność
+        -- osoba musi nazywać się tak samo w aplikacji i udostępniać obecność
         local function odbiorca(name)
             if name and Cloud.presence then
                 for _, p in ipairs(Cloud.presence()) do
                     if p.name == name then return { p.user } end
                 end
             end
-            return "all"
+        end
+        -- przyciski pod przypomnieniem; punkty dostaje ten, kto nacisnął "Zrobione"
+        local function przyciski(m)
+            if not m.job then return nil end
+            return {
+                { id = "done", label = "Zrobione", run = function(who) return zadania:pushDone(m.job, m.day, who and who.name) end },
+                { id = "tomorrow", label = "Jutro", run = function() return zadania:pushPostpone(m.job, m.day) end },
+            }
         end
         setInterval(function()
             for _, m in ipairs(zadania:notifications()) do
-                local _, err = Cloud.notify{ title = m.title, body = m.body ~= "" and m.body or m.title,
-                    tag = m.tag, to = odbiorca(m.who), open = "@@OPEN@@" }
-                if err then Logger:getShared():warn("[Zadania Pro] Cloud.notify: " .. tostring(err)) end
+                local body = m.body ~= "" and m.body or m.title
+                local to, buttons = odbiorca(m.who), przyciski(m)
+                local priority = m.important and "high" or "normal"
+                local _, err
+                if to then
+                    _, err = Cloud.notify{ title = m.title, body = body, tag = m.tag, to = to, priority = priority,
+                        actions = buttons, expires = buttons and 43200 or nil, open = "zadania_pro_zadania" }
+                else
+                    local n = Notify.new(m.title):from("zadania"):body(body):tag(m.tag):priority(priority)
+                        :open("zadania_pro_zadania")
+                    if buttons then n:actions(buttons) end
+                    _, err = n:send()
+                end
+                if err then Logger:getShared():warn("[Zadania Pro] powiadomienie: " .. tostring(err)) end
             end
         end, 30000)
     end]==])
-    out[#out] = out[#out]:gsub("@@OPEN@@", cfg.tiles ~= false and "zadaniapro" or "zadania_pro_zadania")
     add("end")
     return table.concat(out, "\n")
 end)
+
+--- "Zrobione" under a reminder: the job of that day, credited to who pressed when in the household
+function plugin:pushDone(id, day, name)
+    local t = byId(id)
+    if not t or t.due ~= day then return false, "To zadanie jest już zrobione albo przełożone." end
+    local label, who = t.label, type(name) == "string" and person(name) or nil
+    complete(t)
+    if who then ext.credit(finished[#finished].id, who) end
+    return "Zrobione: " .. label .. "."
+end
+
+--- "Jutro" under a reminder
+function plugin:pushPostpone(id, day)
+    local t = byId(id)
+    if not t or t.due ~= day then return false, "To zadanie jest już zrobione albo przełożone." end
+    t.due = today() + 1
+    changed()
+    return "Odłożone na jutro: " .. t.label .. "."
+end
+
+--- The text of a step, fixed in place on the page
+function plugin:editStep(id, text)
+    local tid, i = tostring(id):match("^(%d+):(%d+)$")
+    local t = byId(tid)
+    local s = t and t.steps and t.steps[tonumber(i)]
+    if not s then return false, "Tego kroku już nie ma" end
+    local new = normalize(text)
+    if new == "" then return false, "Wpisz treść kroku" end
+    s.t = new
+    changed()
+    return "Poprawione"
+end
 
 --- The note or steps of the job open in the editor, from the tiles page's field
 function plugin:describeEdited(text)
@@ -2584,9 +2513,7 @@ function plugin:toggleStep(id, done)
     changed()
 end
 
-plugin:onInit(function(cfg)
-    -- "page" is false only once the 1.1 wizard has written its module: an older one still opens the page
-    page.off = type(cfg) == "table" and cfg.page == false and cfg.tiles ~= false
+plugin:onInit(function()
     restore() -- plugins start before modules/init.lua sets the house's zone: nothing here asks for the day
     ext.build()
     plugin:log("info", #tasks .. " tasks")

@@ -28,6 +28,13 @@ local env = harness.install({ dashboards = { zadania = "Zadania Pro" }, actions 
     remove = { params = { task = TASK }, confirm = true },
 } })
 local plugin = dofile(here .. "/init.lua")
+-- the harness' dashboard builder has no drawn widgets yet
+local harnessDashboard = plugin.dashboard
+plugin.dashboard = function(...)
+    local b = harnessDashboard(...)
+    b.widget = function(self) return self end
+    return b
+end
 plugin._init({})
 
 local function reset()
@@ -691,17 +698,6 @@ check("editor: steps", first().steps[1].done and ev().s1_done)
 check("kept over a restart", (function() plugin._init({}) local x = first() return x.who == "Tomek" and x.points == 3 and x.steps[1].done end)())
 check("all tiles draw", env.drawWidget("dzis") and env.drawWidget("edytor") and env.drawWidget("historia") and env.widgets.historia.values().n2_on)
 
--- the plugin's own page
-local page = env.dashboards["zadania_pro_zadania"] or env.dashboards.zadania
-if not page then for _, d in pairs(env.dashboards) do page = d end end
-check("the page is built", page and page.built and page.widgets.dzis and page.widgets.zmien and page.widgets.czyje)
-local items = page.widgets.dzis.getItems()
-page.widgets.dzis.opts.onToggle(items[1].id, true)
-check("the page ticks off", page.widgets.dzis.getItems()[1].done == true)
-page.widgets.dzis.opts.onToggle(page.widgets.dzis.getItems()[1].id, false)
-check("and takes back", page.widgets.dzis.getItems()[1].done == false)
-check("page: change by text", env.submit(page.id:match("zadania$") and page.id or page.id, "zmien", "odkurzyć > zwykłe") ~= false and not first().important)
-
 -- notifications
 at(2026, 12, 22, 7)
 reset() env.kv.sent = {} plugin._init({})
@@ -722,11 +718,6 @@ plugin:setup{ morning = "", evening = "", changes = false, atTime = false }
 plugin:add("x")
 clockAt(23, 0)
 check("all off", #plugin:notifications() == 0)
-
--- the wizard's module
-local code = env.widgets and plugin._moduleCode({ people = "Ania, Tomek" })
-check("module code compiles", load(code) ~= nil and code:match("zadania%-pro%.historia") and not code:match("@@"))
-check("module without tiles", load(plugin._moduleCode({ people = "", tiles = false, app = false })) ~= nil)
 
 --------------------------------------------------------------------------------
 -- 1.1: the editor on top, exact days, steps on the page, one page
@@ -790,20 +781,17 @@ local function recorder(id)
     b.input = function(self, wid, _, _, fn, o) return put(self, wid, { fn = fn, opts = o }) end
     b.list = function(self, wid, _, items, o) return put(self, wid, { items = items, opts = o }) end
     b.widget = function(self, wtype, wid, _, options, o)
-        return put(self, wid, { scene = env.drawWidget(wtype:match("%.(.+)$"), options), opts = o })
+        return put(self, wid, { scene = env.drawWidget(wtype:match("[^.]+$"), options), opts = o })
     end
     b.build = function(self) built[id] = self return self end
     return b
 end
--- what a module gets: the plugin, with the access chains for its actions
-local seenByModule = setmetatable({ action = function() return { remote = function() end } end }, { __index = plugin })
-local G = setmetatable({ Dashboard = { new = recorder }, Plugin = { getPlugin = function() return seenByModule end } }, { __index = _G })
+-- the plugin's own page, built by the plugin itself
 local realDashboard = plugin.dashboard
-code = plugin._moduleCode({ people = "Ania, Tomek", page = false })
-plugin.dashboard = nil -- setup would build the plugin's own page through it
-assert(load(code, "module", "t", G))()
-local d = built.zadaniapro
-check("the module runs; its page wants a login and is in the app", d ~= nil and d._auth == "session" and d._remote == true)
+plugin.dashboard = function(_, id) return recorder("zadania_pro_" .. id) end
+plugin._init({})
+local d = built.zadania_pro_zadania
+check("the page wants a login and leaves the app to the user", d ~= nil and d._auth == "session" and d._remote == nil)
 check("every tile draws and has its icon", (function()
     for _, id in ipairs({ "edytor", "dzis2", "dzis3", "dzis4", "dzis6", "gotowe", "historia" }) do
         if not d.widgets[id].scene or not d.widgets[id].opts.icon then return false end
@@ -812,9 +800,59 @@ check("every tile draws and has its icon", (function()
 end)())
 check("the editor first, only with a job open", d.order[1] == "edytor" and d.widgets.edytor.opts.visible() == false
     and d.widgets.nowe.fn("umyć okna") ~= false and d.widgets.edytor.opts.visible() == true and d.widgets.termin.fn("jutro") ~= false)
-check("the plugin's page out of the app beside the tiles, unless asked for", not code:find(':dashboard("zadania")', 1, true)
-    and plugin._moduleCode({ page = true }):find(':dashboard("zadania"):remote()', 1, true) ~= nil
-    and plugin._moduleCode({ tiles = false }):find(':dashboard("zadania"):remote()', 1, true) ~= nil)
+reset()
+plugin:add("zakupy")
+plugin:describeEdited("x")
+local id = plugin:items()[1].id
+check("a step fixed in place", (function()
+    today.actions.edit({}, id)
+    plugin:describeEdited("mlkeo; chleb")
+    local step = d.widgets.kroki.items()[1]
+    return d.widgets.kroki.opts.onEdit(step.id, "mleko") ~= false and d.widgets.kroki.items()[1].label == "mleko"
+        and d.widgets.kroki.opts.onEdit(step.id, "  ") == false and d.widgets.kroki.opts.onEdit("999:1", "a") == false
+end)())
+plugin.dashboard = realDashboard
+
+-- the wizard's module: access in the app, and notifications with buttons
+reset() env.kv.sent, env.kv.history = {}, {}
+plugin._init({})
+local pushes, sends, tick, remoted = {}, {}, nil, false
+local seenByModule = setmetatable({
+    action = function() return { remote = function() end } end,
+    dashboard = function() return { remote = function() remoted = true end } end,
+}, { __index = plugin })
+local G = setmetatable({
+    Plugin = { getPlugin = function() return seenByModule end },
+    Cloud = { notify = function(o) pushes[#pushes + 1] = o return "1" end,
+        presence = function() return { { user = "cloud:7", name = "Ania" } } end },
+    Notify = { new = function(title)
+        local m = { title = title }
+        local n = {}
+        for _, k in ipairs({ "from", "body", "tag", "priority", "open", "actions" }) do n[k] = function(self, x) m[k] = x return self end end
+        n.send = function() sends[#sends + 1] = m return "2" end
+        return n
+    end },
+    setInterval = function(fn) tick = fn end,
+}, { __index = _G })
+local code = plugin._moduleCode({ people = "Ania, Tomek" })
+assert(load(code, "module", "t", G))()
+check("the module shares the plugin's page, makes none of its own", remoted and not code:find("Dashboard.new", 1, true))
+check("kept out of the app when asked", not plugin._moduleCode({ app = false }):find(":remote()", 1, true))
+plugin:add("leki o 9 @Ania ważne")
+plugin:add("kwiaty o 9")
+clock = realTime({ year = 2026, month = 12, day = 22, hour = 9 })
+tick()
+local mineOnly, all
+for _, p in ipairs(pushes) do if p.title:find("Leki") then mineOnly = p end end
+for _, m in ipairs(sends) do if m.title:find("Kwiaty") then all = m end end
+check("a person's reminder to that person, high when important", mineOnly and mineOnly.to[1] == "cloud:7"
+    and mineOnly.priority == "high" and #mineOnly.actions == 2 and mineOnly.expires == 43200)
+check("the rest from the sender zadania", all and all.from == "zadania" and #all.actions == 2)
+check("Jutro puts it off, once", all.actions[2].run({}) ~= false and all.actions[2].run({}) == false)
+check("Zrobione credits who pressed", mineOnly.actions[1].run({ name = "Tomek" }) == "Zrobione: Leki."
+    and plugin:history()[1].by == "Tomek" and mineOnly.actions[1].run({ name = "Tomek" }) == false)
+
+--------------------------------------------------------------------------------
 -- the list's height
 local function shownLists()
     local out = {}
@@ -845,22 +883,14 @@ today.actions.filter({}, "0")
 check("until everybody's are shown", shownLists() == "6")
 plugin:submit("w10 jutro")
 check("a job just added stays in sight", shownLists() == "6" and values(6).view == "pozniej")
-check("a low tile has no arrows and is lower", env.drawWidget("dzis", { rows = 2, pager = false }).h
-    and env.drawWidget("dzis", { rows = 2, pager = false }).h < env.drawWidget("dzis", { rows = 2 }).h)
+local function heightOf(options)
+    env.drawWidget("dzis", options)
+    return env.drawn.size[2]
+end
+check("a low tile has no arrows and is lower", heightOf({ rows = 2, pager = false }) < heightOf({ rows = 2 }))
 reset()
 for i = 1, 8 do plugin:add("d" .. i) end
 v = values(6)
 check("the highest has pages", shownLists() == "6" and v.pages == "1 z 2" and v.paged)
 reset()
-local function pageBuilt(cfg)
-    local n = 0
-    plugin.dashboard = function(...) n = n + 1 return realDashboard(...) end
-    plugin._init(cfg)
-    plugin.dashboard = realDashboard
-    return n > 0
-end
-check("the plugin's page is not built once the wizard left it off", pageBuilt({ page = false, tiles = true }) == false
-    and pageBuilt({ page = false, tiles = false }) and pageBuilt({ page = true, tiles = true }) and pageBuilt({ tiles = true }) and pageBuilt(nil))
-plugin:setup{ people = "Ania, Tomek" }
-
 os.exit(harness.report())

@@ -1,11 +1,11 @@
 {
   "id": "zadania-pro",
   "name": "Zadania Pro",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Household jobs with people and turns, points and history, priorities, steps and notifications: its own dashboard page, drawn tiles, voice",
   "api": 2,
   "requires": {
-    "vclu": ">=1.15.0"
+    "vclu": ">=1.17.0"
   },
   "permissions": {},
   "author": "VonXavier",
@@ -25,8 +25,8 @@
         "en": "Zadania Pro"
       },
       "description": {
-        "pl": "Zadania domowe: listy na dziś i później, kroki, ranking",
-        "en": "Household jobs: today and later, steps, ranking"
+        "pl": "Zadania domowe: kafelki z listą, edytorem, krokami i rankingiem",
+        "en": "Household jobs: tiles with the list, the editor, steps and ranking"
       }
     }
   ],
