@@ -200,6 +200,15 @@ check("one list, adding is its own field", list and list.type == "list" and d.wi
 check("the list's field adds", env.submit("zakupy_lista", "items", "  mleko, 2 jajka ") == true and labels() == "mleko|jajkax2")
 ok, err = env.submit("zakupy_lista", "items", "mleko")
 check("already on the list is said", ok == false and err == "Już na liście: mleko")
+plugin:add("śmietana 18%")
+local smId
+for _, it in ipairs(plugin:items()) do if it.label == "śmietana 18%" then smId = it.id end end
+check("list has onEdit (vclu 1.17)", type(list.opts.onEdit) == "function")
+check("a tap on the text edits it", list.opts.onEdit(smId, "śmietana 36%") == true and labels():find("śmietana 36%", 1, true) ~= nil)
+check("onEdit refuses an empty name", select(1, list.opts.onEdit(smId, "  ")) == false)
+check("onEdit refuses a gone item", select(1, list.opts.onEdit("9999", "x")) == false)
+check("the menu field is only for an older vclu", d.widgets.edit.opts.visible() == false)
+plugin:remove("śmietana", nil)
 check("list onAdd adds", list.opts.onAdd("chleb") == true and labels() == "mleko|jajkax2|chleb")
 
 local rows = list.getItems()

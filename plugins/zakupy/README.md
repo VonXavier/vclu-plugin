@@ -86,7 +86,8 @@ po zamknięciu i otwarciu (zachowuje układ, który ma).
 - lista: dotknięcie odhacza produkt jako kupiony, krzyżyk go usuwa, a pole na dole dopisuje
   jeden produkt albo kilka naraz, np. `mleko, 2 chleby i masło`;
 - **⋮** („Opcje listy”) rozwija opcje tej jednej listy: „Usuń kupione”, „Wyczyść wszystko”
-  (przytrzymać), „Popraw pozycję”, „Zmień nazwę listy” i „Usuń listę” (przytrzymać).
+  (przytrzymać), „Popraw pozycję” (tylko na vclu przed 1.17: nowsze poprawiają stuknięciem w napis),
+  „Zmień nazwę listy” i „Usuń listę” (przytrzymać).
   W polu „Popraw pozycję” wpisz starą i nową nazwę rozdzielone `>`, np. `śmietana 18% > śmietana 36%`
   (może też być `->`, `=>` albo `→`); wystarczy początek starej nazwy, o ile pasuje do jednej pozycji; Dotknięcie ⋮ jeszcze raz je zwija,
   a bez tego zwijają się same po 5 minutach. Naraz jest otwarte jedno menu.
@@ -249,6 +250,11 @@ wszystkie listy przy reszcie.
 - Kafelki wymagają vclu 1.15 (`plugin:widget`).
 
 ## Zmiany
+
+### 1.6.0
+- Prosta strona z listami (druga zakładka, ustawienie „Także prosta strona z listami”): stuknięcie w
+  napis pozycji zmienia go w pole edycji (Enter zapisuje, Esc anuluje). Wymaga vclu 1.17. Na starszym
+  vclu plugin sam wraca do pola „Popraw pozycję” w menu ⋮. Strona z kafelkami ma edycję od 1.5.0.
 
 ### 1.5.1
 - Poprawka: strony z kafelkami nie było w aplikacji vclu, bo kreator nie przekazuje jej ustawień z kroku
