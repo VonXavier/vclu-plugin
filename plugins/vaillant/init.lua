@@ -12,7 +12,7 @@
         expose(t, "temperature", { path = "vaillant.700_z1roomtemp", name = "Salon" })
 ]]
 
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 
 local plugin = Plugin:new("vaillant", {
     name = "Vaillant eBusd",
@@ -23,7 +23,7 @@ if type(plugin.discover) ~= "function" or type(plugin.moduleCode) ~= "function" 
     error("@vonxavier/vaillant needs vclu 1.14 or newer", 0)
 end
 
-local LIST_WAIT = 3000   -- ms for ebusd to answer <base>/list
+local LIST_WAIT = 7000   -- ms for ebusd to answer <base>/list (280 messages took 5 s)
 local READ_WAIT = 6000   -- ms for the bus to answer the reads asked by the wizard
 local ASK_STEP = 300     -- ms between two requests: the bus is slow (2400 baud)
 local SIM_STEP = 5000
@@ -123,6 +123,17 @@ local function pick(payload, key, index)
     return f and f.value
 end
 
+-- The state ebusd adds to a temperature or a pressure ("sensor"): "circuit" = the sensor is broken off
+-- or not connected, "cutoff" = short circuit. The number next to it (116.06 °C) is no measurement.
+local BROKEN = { circuit = "przerwa albo brak czujnika", cutoff = "zwarcie czujnika" }
+
+local function brokenSensor(payload)
+    for _, f in ipairs((fieldsOf(payload))) do
+        if type(f.value) == "string" and BROKEN[f.value] then return f.value end
+    end
+    return nil
+end
+
 local function errorCodes(payload)
     local list = fieldsOf(payload)
     local codes = {}
@@ -143,6 +154,8 @@ local function convert(kind, payload, opts)
         local codes = errorCodes(payload)
         return #codes > 0 and table.concat(codes, ", ") or "brak"
     end
+    if kind == "sensorfault" then return brokenSensor(payload) and 1 or 0 end
+    if kind == "number" and brokenSensor(payload) then return nil end
     local v = pick(payload, opts.field, opts.index)
     if v == nil then return nil end
     if kind == "number" then return tonumber(v) end
@@ -159,6 +172,16 @@ end
 --------------------------------------------------------------------------------
 
 local function refresh(obj, payload)
+    if obj._kind == "number" then
+        local broken = brokenSensor(payload)
+        if broken ~= obj._broken then
+            obj._broken = broken
+            plugin:log(broken and "warn" or "info", obj._name .. ": "
+                .. (broken and (BROKEN[broken] .. " (" .. broken .. "), pomijam odczyt") or "czujnik znów działa"))
+        end
+        -- no reading at all rather than the last good one: a listener is not called with nil
+        if broken then obj._value = nil return end
+    end
     local v = convert(obj._kind, payload, obj._opts)
     if v == nil or v == obj._value then return end
     local old = obj._value
@@ -315,12 +338,12 @@ end
 -- Public API
 --------------------------------------------------------------------------------
 
-local KINDS = { number = true, binary = true, text = true, fault = true, faultcode = true }
+local KINDS = { number = true, binary = true, text = true, fault = true, faultcode = true, sensorfault = true }
 
 --- One value of the heating as an object for expose().
 -- @param circuit string e.g. "bai", "700", "ctlv2"
 -- @param name string the message, e.g. "WaterPressure"
--- @param opts table { kind = "number"|"binary"|"text"|"fault"|"faultcode", field = "temp_1", index = 1 }
+-- @param opts table { kind = "number"|"binary"|"text"|"fault"|"faultcode"|"sensorfault", field = "temp_1", index = 1 }
 function plugin:value(circuit, name, opts)
     if not validLevel(circuit) or not validLevel(name) then
         error("value(circuit, name, opts): np. value(\"bai\", \"WaterPressure\")", 2)
@@ -406,10 +429,17 @@ local function V(label, kind, expose, extra)
 end
 local function temp(label, shown) return V(label, "number", shown == false and "none" or "temperature", { unit = "°C" }) end
 
+-- a value with the state of its sensor; the id of the value stays as in 0.1.0
+local function withSensor(e, label)
+    e.suffix = false
+    return { e, V(label, "sensorfault", "none", { class = "problem" }) }
+end
+
 local CATALOGUE = {
-    WaterPressure = { V("Ciśnienie wody", "number", "number", { unit = "bar", class = "pressure" }) },
-    FlowTemp = { temp("Temperatura zasilania") },
-    ReturnTemp = { temp("Temperatura powrotu") },
+    WaterPressure = withSensor(V("Ciśnienie wody", "number", "number", { unit = "bar", class = "pressure" }),
+        "Czujnik ciśnienia uszkodzony"),
+    FlowTemp = withSensor(temp("Temperatura zasilania"), "Czujnik zasilania uszkodzony"),
+    ReturnTemp = withSensor(temp("Temperatura powrotu"), "Czujnik powrotu uszkodzony"),
     Flame = { V("Płomień", "binary", "binary_sensor") },
     Status01 = {
         V("Zasilanie", "number", "temperature", { unit = "°C", field = "temp", index = 0 }),
@@ -464,9 +494,23 @@ local function sorted(t)
     return keys
 end
 
+-- a zone the controller lists but nobody uses: no room temperature and 0 °C wanted
+local function unusedZones(messages)
+    local out = {}
+    for n = 1, 4 do
+        local z = "Z" .. n
+        local room = convert("number", messages[z .. "RoomTemp"], {})
+        local want = convert("number", messages[z .. "ActualRoomTempDesired"] or messages[z .. "TempDesired"], {})
+        if room == nil and want == 0 then out[z] = true end
+    end
+    return out
+end
+
 local function buildRows(data, showAll)
     local rows, used = {}, {}
+    local unused = {}
     local function add(circuit, name, e, payload, suffix)
+        local idle = not e.other and unused[circuit][name:sub(1, 2)]
         local id = slug(circuit .. "_" .. name .. (suffix and ("_" .. suffix) or ""))
         local base, n = id, 1
         while used[id] do n = n + 1 id = base .. "_" .. n end
@@ -474,20 +518,25 @@ local function buildRows(data, showAll)
         local value = convert(e.kind, payload, { field = e.field, index = e.index })
         rows[#rows + 1] = {
             id = id, circuit = circuit, message = name,
-            sample = value == nil and "brak odczytu" or (tostring(value) .. (e.unit and (" " .. e.unit) or "")),
-            kind = e.kind, name = e.label,
+            sample = value == nil and (e.kind == "number" and brokenSensor(payload) and "czujnik uszkodzony" or "brak odczytu") or (tostring(value) .. (e.unit and (" " .. e.unit) or "")),
+            kind = e.kind, name = e.label .. (idle and " (nieużywana)" or ""),
             -- a known message nobody answered is listed, but not exposed by itself
-            expose = value == nil and "none" or e.expose,
+            expose = (value == nil or idle) and "none" or e.expose,
             extra = JSON:encode({ field = e.field, index = e.index, unit = e.unit, class = e.class }),
             _known = e.other and 2 or 1,
         }
     end
     for _, circuit in ipairs(sorted(data)) do
+        unused[circuit] = unusedZones(data[circuit])
         for _, name in ipairs(sorted(data[circuit])) do
             local payload = data[circuit][name]
             local entries = known(name)
             if entries then
-                for _, e in ipairs(entries) do add(circuit, name, e, payload, e.field or (#entries > 1 and e.kind)) end
+                for _, e in ipairs(entries) do
+                    local suffix = e.field
+                    if suffix == nil and e.suffix ~= false then suffix = #entries > 1 and e.kind end
+                    add(circuit, name, e, payload, suffix)
+                end
             elseif showAll then
                 local list = fieldsOf(payload)
                 for i = 1, math.max(1, math.min(#list, 6)) do
@@ -538,6 +587,8 @@ plugin:discover(function(cfg, done)
     local ok, err = listen()
     if ok then
         ok, err = pcall(plugin.mqttPublish, plugin, settings.base .. "/list", "")
+        -- and the values it holds: only the rest has to be read from the bus
+        if ok then askCached() end
     end
     if not ok then finish("Brak MQTT w vCLU: " .. tostring(err)) return end
 
@@ -553,7 +604,7 @@ plugin:discover(function(cfg, done)
             end
         end
         if asked == 0 then finish() return end
-        timers.read = after(math.min(15000, READ_WAIT + asked * ASK_STEP), function() finish() end)
+        timers.read = after(math.min(11000, READ_WAIT + asked * ASK_STEP), function() finish() end)
     end)
 end)
 
@@ -563,13 +614,25 @@ end)
 
 local function q(s) return string.format("%q", tostring(s)) end
 
+-- Where the objects go besides the vclu app and dashboards. homekitOnly() and mqttOnly() are the
+-- documented switches; with homekit = false before homekitOnly() the object stays in vclu alone.
+-- There is no "automatic": ebusd does not leave a trace of its own Home Assistant integration on the broker.
+local TARGETS = {
+    all = { note = "aplikacja vCLU, Home Assistant (MQTT) i Apple Home" },
+    homekit = { call = "homekitOnly", note = "aplikacja vCLU i Apple Home" },
+    mqtt = { call = "mqttOnly", note = "aplikacja vCLU i Home Assistant (MQTT)" },
+    vclu = { call = "homekitOnly", noHomekit = true, note = "tylko aplikacja vCLU i dashboardy" },
+}
+
 local EXPOSE_OK = { temperature = true, humidity = true, number = true, binary_sensor = true, text = true }
 
 plugin:moduleCode(function(cfg, rows)
     rows = rows or (cfg and cfg.devices) or {}
+    local target = TARGETS[type(cfg) == "table" and tostring(cfg.publish or "") or ""] or TARGETS.all
     local out = {
         "-- Vaillant (plugin @vonxavier/vaillant " .. VERSION .. ")",
         "-- Wartości z ebusd, tylko odczyt. Zmiany: kreator pluginu (Pluginy → Konfiguruj).",
+        "-- Wystawianie: " .. target.note,
         "",
         "local va = Plugin.getPlugin(" .. q(plugin.id) .. ")",
         "if not va then return end",
@@ -588,6 +651,9 @@ plugin:moduleCode(function(cfg, rows)
             if type(info.index) == "number" then opts[#opts + 1] = "index = " .. math.floor(info.index) end
             local name = trim(r.name) ~= "" and trim(r.name) or r.id
             local v = "v" .. i
+            local to = TARGETS[tostring(r.publish or "")] or target
+            -- a block per value: Lua allows 200 local variables at a time
+            out[#out + 1] = "do"
             out[#out + 1] = string.format("local %s = va:value(%s, %s, { %s }) -- %s", v, q(r.circuit),
                 q(r.message), table.concat(opts, ", "), (name:gsub("%s+", " ")))
             if EXPOSE_OK[as] then
@@ -603,7 +669,15 @@ plugin:moduleCode(function(cfg, rows)
                     o[#o + 1] = "readonly = true"
                 end
                 if trim(r.area) ~= "" then o[#o + 1] = "area = " .. q(trim(r.area)) end
-                out[#out + 1] = string.format("expose(%s, %s, { %s })", v, q(as), table.concat(o, ", "))
+                if to.noHomekit then o[#o + 1] = "homekit = false" end
+                local call = string.format("expose(%s, %s, { %s })", v, q(as), table.concat(o, ", "))
+                if to.call then
+                    local h = "h" .. i
+                    out[#out + 1] = string.format("local %s = %s", h, call)
+                    out[#out + 1] = string.format("if %s and %s.%s then %s:%s() end", h, h, to.call, h, to.call)
+                else
+                    out[#out + 1] = call
+                end
             end
             if grenton ~= "" then
                 local g = "g" .. i
@@ -611,6 +685,7 @@ plugin:moduleCode(function(cfg, rows)
                 out[#out + 1] = string.format("if %s then bind(%s, %s, { oneWay = true }) else log:warn(%s) end",
                     g, v, g, q("[Vaillant] brak obiektu Grenton " .. grenton))
             end
+            out[#out + 1] = "end"
             out[#out + 1] = ""
         end
     end
