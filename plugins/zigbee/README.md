@@ -8,8 +8,8 @@ Wymagania: vCLU 1.14 lub nowszy i Zigbee2MQTT podłączony do tego samego broker
 dowolny obsługiwany przez Zigbee2MQTT (np. SONOFF Dongle Plus, ConBee II): plugin z nim nie rozmawia, czyta tylko MQTT.
 Jeśli Zigbee2MQTT już działa, np. z Home Assistantem, nic nie trzeba parować od nowa. Jak postawić Zigbee2MQTT i sparować urządzenie: kroki 1 i 2 tutoriala.
 
-> **Status:** sprawdzony na atrapie vCLU z listą 15 urządzeń z prawdziwej sieci (Zigbee2MQTT 2.14). Działania w żywym
-> vCLU i sterowania prawdziwymi urządzeniami jeszcze nie sprawdzono.
+> **Status:** sprawdzony na atrapie vCLU połączonej z żywą siecią Zigbee (Zigbee2MQTT 2.14, ConBee II, 15 urządzeń):
+> lista, odczyty i sterowanie światłem. Kreatora i wtyczki w działającym vCLU jeszcze nie sprawdzono.
 
 ## Jak użyć
 
@@ -56,7 +56,7 @@ restart vCLU niczego nie przełącza.
 | Przycisk (`action`) | ostatnie naciśnięcie (`single`, `double`...) | impuls 1→0 przy każdym naciśnięciu |
 | Zamek | tylko odczyt (vCLU nie otwiera drzwi) | do Grentona |
 
-Pomijane: ustawienia urządzenia (kategoria `config`), `linkquality`, aktualizacje. Diagnostyka poza baterią jest na
+Pomijane: ustawienia urządzenia (kategoria `config`), opcje złożone (np. `color_options`), `linkquality`, aktualizacje. Diagnostyka poza baterią jest na
 liście jako **Nie wystawiaj**.
 
 Nazwa w Zigbee2MQTT z ukośnikiem, np. `salon/czujnik`, daje od razu pomieszczenie `salon`. Nazwy z więcej

@@ -731,8 +731,11 @@ local function rowsOf(d)
                         expose = "binary_sensor",
                         extra = JSON:encode({ property = st.property, on = st.value_on or "LOCK", off = st.value_off or "UNLOCK", class = "lock", invert = true }) }, 7)
                 end
+            elseif e.type == "composite" then
+                -- its values sit in an object of their own (color_options.execute_if_off), and are mostly
+                -- options of the device: flat commands do not reach them
             elseif feats then
-                -- climate, fan and anything composite: its values one by one
+                -- climate and fan: their values one by one
                 local prefix = e.type == "climate" and "termostat" or nil
                 for _, f in ipairs(feats) do generic(f, prefix) end
             else
