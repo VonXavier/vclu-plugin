@@ -24,6 +24,47 @@
         "pl": "Nazwy z Zigbee2MQTT oddzielone przecinkami, np. salon_czujnik, kuchnia/lampa",
         "en": "Friendly names from Zigbee2MQTT separated by commas, e.g. salon_czujnik, kuchnia/lampa"
       }
+    },
+    "publish": {
+      "type": "enum",
+      "default": "auto",
+      "options": [
+        "auto",
+        "all",
+        "homekit",
+        "mqtt",
+        "vclu"
+      ],
+      "optionLabels": {
+        "auto": {
+          "pl": "Automatycznie",
+          "en": "Automatic"
+        },
+        "all": {
+          "pl": "Wszędzie: aplikacja vCLU, Home Assistant i Apple Home",
+          "en": "Everywhere: vclu app, Home Assistant and Apple Home"
+        },
+        "homekit": {
+          "pl": "Aplikacja vCLU i Apple Home",
+          "en": "vclu app and Apple Home"
+        },
+        "mqtt": {
+          "pl": "Aplikacja vCLU i Home Assistant",
+          "en": "vclu app and Home Assistant"
+        },
+        "vclu": {
+          "pl": "Tylko aplikacja vCLU i dashboardy",
+          "en": "Only the vclu app and dashboards"
+        }
+      },
+      "label": {
+        "pl": "Gdzie wystawiać urządzenia",
+        "en": "Where to expose the devices"
+      },
+      "description": {
+        "pl": "Automatycznie: jeśli Zigbee2MQTT sam dodaje urządzenia do Home Assistanta, vCLU nie wysyła ich tam drugi raz; w innym razie trafiają wszędzie. Pojedynczą wartość można ustawić inaczej na liście",
+        "en": "Automatic: when Zigbee2MQTT adds the devices to Home Assistant itself, vclu does not send them there again; otherwise they go everywhere. A single value can be set differently in the list"
+      }
     }
   },
   "devices": {
@@ -194,6 +235,47 @@
           "en": "Expose in vCLU as"
         }
       },
+      "publish": {
+        "type": "enum",
+        "default": "auto",
+        "options": [
+          "auto",
+          "all",
+          "homekit",
+          "mqtt",
+          "vclu"
+        ],
+        "optionLabels": {
+          "auto": {
+            "pl": "Jak w ustawieniach",
+            "en": "As in the settings"
+          },
+          "all": {
+            "pl": "Wszędzie: aplikacja vCLU, Home Assistant i Apple Home",
+            "en": "Everywhere: vclu app, Home Assistant and Apple Home"
+          },
+          "homekit": {
+            "pl": "Aplikacja vCLU i Apple Home",
+            "en": "vclu app and Apple Home"
+          },
+          "mqtt": {
+            "pl": "Aplikacja vCLU i Home Assistant",
+            "en": "vclu app and Home Assistant"
+          },
+          "vclu": {
+            "pl": "Tylko aplikacja vCLU i dashboardy",
+            "en": "Only the vclu app and dashboards"
+          }
+        },
+        "label": {
+          "pl": "Gdzie wystawić",
+          "en": "Where to expose"
+        },
+        "description": {
+          "pl": "Tylko ta wartość, np. czujnik wyłącznie w aplikacji vCLU",
+          "en": "This value only, e.g. a sensor just in the vclu app"
+        }
+      },
       "grenton": {
         "type": "string",
         "label": {
@@ -203,6 +285,37 @@
         "description": {
           "pl": "Ścieżka obiektu CLU, np. CLU221010939.DOU0001. Odczyty idą do Grentona, przełącznik, światło, roleta i nastawa w obie strony, przycisk daje impuls 1→0 przy każdym naciśnięciu",
           "en": "Path of a CLU object, e.g. CLU221010939.DOU0001. Readings go to Grenton, a switch, light, cover and setpoint both ways, a button pulses 1→0 on every press"
+        }
+      },
+      "link": {
+        "type": "enum",
+        "default": "auto",
+        "options": [
+          "auto",
+          "toGrenton",
+          "fromGrenton"
+        ],
+        "optionLabels": {
+          "auto": {
+            "pl": "Automatycznie",
+            "en": "Automatic"
+          },
+          "toGrenton": {
+            "pl": "Tylko z Zigbee do Grentona",
+            "en": "Only from Zigbee to Grenton"
+          },
+          "fromGrenton": {
+            "pl": "Tylko z Grentona do Zigbee",
+            "en": "Only from Grenton to Zigbee"
+          }
+        },
+        "label": {
+          "pl": "Kierunek powiązania z Grentonem",
+          "en": "Direction of the Grenton link"
+        },
+        "description": {
+          "pl": "Automatycznie: co da się ustawić działa w obie strony, odczyty i przyciski idą do Grentona. Odczytów i przycisków wybór nie zmienia",
+          "en": "Automatic: what can be set works both ways, readings and buttons go to Grenton. The choice does not change readings and buttons"
         }
       },
       "extra": {

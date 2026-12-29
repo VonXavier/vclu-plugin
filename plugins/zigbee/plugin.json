@@ -1,13 +1,14 @@
 {
   "id": "zigbee",
   "name": "Zigbee",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "api": 2,
   "requires": { "vclu": ">=1.14.0" },
   "permissions": {
     "mqtt": {
       "subscribe": [
         "+/bridge/devices",
+        "+/bridge/info",
         "+/bridge/state",
         "+/+",
         "+/+/+",
@@ -20,12 +21,12 @@
         "+/+/+/get"
       ],
       "why": {
-        "pl": "Tylko tematy Zigbee2MQTT: lista urządzeń, stan i dostępność (nazwa do 2 poziomów) oraz komendy set i get",
-        "en": "Only Zigbee2MQTT topics: device list, state and availability (names up to 2 levels), and set and get commands"
+        "pl": "Tylko tematy Zigbee2MQTT: lista urządzeń, ustawienia (czy sam łączy się z Home Assistantem), stan i dostępność (nazwa do 2 poziomów) oraz komendy set i get",
+        "en": "Only Zigbee2MQTT topics: device list, settings (whether it talks to Home Assistant itself), state and availability (names up to 2 levels), and set and get commands"
       }
     }
   },
-  "description": "Urządzenia Zigbee z Zigbee2MQTT w vCLU kreatorem: czujniki, światła, gniazda, rolety, termostaty i przyciski, z wystawieniem do Home Assistanta i Apple Home oraz opcjonalnym przypisaniem do obiektów Grenton",
+  "description": "Urządzenia Zigbee z Zigbee2MQTT w vCLU kreatorem: czujniki, światła, gniazda, rolety, termostaty i przyciski, z wyborem, gdzie je wystawić (aplikacja vCLU, Home Assistant, Apple Home), oraz opcjonalnym przypisaniem do obiektów Grenton",
   "author": "VonXavier",
   "homepage": "https://github.com/VonXavier/vclu-plugin",
   "form": "form.json",
