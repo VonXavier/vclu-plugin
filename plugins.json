@@ -249,8 +249,8 @@
     {
       "id": "vaillant",
       "name": "Vaillant eBusd",
-      "version": "0.1.0",
-      "description": "Ogrzewanie Vaillant przez ebusd i MQTT: temperatury, ciśnienie, stan pracy i błędy (tylko odczyt), z symulatorem",
+      "version": "0.2.0",
+      "description": "Ogrzewanie Vaillant przez ebusd i MQTT: temperatury, ciśnienie, stan pracy, błędy i uszkodzone czujniki, z wyborem, gdzie je wystawić (tylko odczyt), z symulatorem",
       "author": "VonXavier",
       "path": "plugins/vaillant",
       "tags": ["vaillant", "ebusd", "ogrzewanie", "mqtt", "grenton"],

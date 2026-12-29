@@ -50,6 +50,42 @@
         "pl": "Fikcyjny piec i regulator do wypróbowania wtyczki bez ebusd i adaptera",
         "en": "A fictional boiler and controller to try the plugin without ebusd or an adapter"
       }
+    },
+    "publish": {
+      "type": "enum",
+      "default": "all",
+      "options": [
+        "all",
+        "homekit",
+        "mqtt",
+        "vclu"
+      ],
+      "optionLabels": {
+        "all": {
+          "pl": "Wszędzie: aplikacja vCLU, Home Assistant i Apple Home",
+          "en": "Everywhere: vclu app, Home Assistant and Apple Home"
+        },
+        "homekit": {
+          "pl": "Aplikacja vCLU i Apple Home",
+          "en": "vclu app and Apple Home"
+        },
+        "mqtt": {
+          "pl": "Aplikacja vCLU i Home Assistant",
+          "en": "vclu app and Home Assistant"
+        },
+        "vclu": {
+          "pl": "Tylko aplikacja vCLU i dashboardy",
+          "en": "Only the vclu app and dashboards"
+        }
+      },
+      "label": {
+        "pl": "Gdzie wystawiać wartości",
+        "en": "Where to expose the values"
+      },
+      "description": {
+        "pl": "Jeśli ebusd sam wysyła piec do Home Assistanta (--mqttint), wybierz „Aplikacja vCLU i Apple Home”, inaczej wartości będą tam podwójnie. Pojedynczą wartość można ustawić inaczej na liście",
+        "en": "If ebusd sends the boiler to Home Assistant itself (--mqttint), choose \"vclu app and Apple Home\", otherwise the values show up there twice. A single value can be set differently in the list"
+      }
     }
   },
   "devices": {
@@ -99,7 +135,8 @@
           "binary",
           "text",
           "fault",
-          "faultcode"
+          "faultcode",
+          "sensorfault"
         ],
         "label": {
           "pl": "Rodzaj",
@@ -125,6 +162,10 @@
           "faultcode": {
             "pl": "Kody błędów",
             "en": "Error codes"
+          },
+          "sensorfault": {
+            "pl": "Uszkodzony czujnik",
+            "en": "Broken sensor"
           }
         }
       },
@@ -183,6 +224,47 @@
         "label": {
           "pl": "Wystaw w vCLU jako",
           "en": "Expose in vCLU as"
+        }
+      },
+      "publish": {
+        "type": "enum",
+        "default": "auto",
+        "options": [
+          "auto",
+          "all",
+          "homekit",
+          "mqtt",
+          "vclu"
+        ],
+        "optionLabels": {
+          "auto": {
+            "pl": "Jak w ustawieniach",
+            "en": "As in the settings"
+          },
+          "all": {
+            "pl": "Wszędzie: aplikacja vCLU, Home Assistant i Apple Home",
+            "en": "Everywhere: vclu app, Home Assistant and Apple Home"
+          },
+          "homekit": {
+            "pl": "Aplikacja vCLU i Apple Home",
+            "en": "vclu app and Apple Home"
+          },
+          "mqtt": {
+            "pl": "Aplikacja vCLU i Home Assistant",
+            "en": "vclu app and Home Assistant"
+          },
+          "vclu": {
+            "pl": "Tylko aplikacja vCLU i dashboardy",
+            "en": "Only the vclu app and dashboards"
+          }
+        },
+        "label": {
+          "pl": "Gdzie wystawić",
+          "en": "Where to expose"
+        },
+        "description": {
+          "pl": "Tylko ta wartość",
+          "en": "This value only"
         }
       },
       "grenton": {

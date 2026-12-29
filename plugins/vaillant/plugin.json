@@ -1,7 +1,7 @@
 {
   "id": "vaillant",
   "name": "Vaillant eBusd",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 2,
   "requires": { "vclu": ">=1.14.0" },
   "permissions": {
@@ -14,7 +14,7 @@
       }
     }
   },
-  "description": "Ogrzewanie Vaillant przez ebusd i MQTT: temperatury, ciśnienie, stan pracy i błędy, klikane w kreatorze (tylko odczyt), z symulatorem",
+  "description": "Ogrzewanie Vaillant przez ebusd i MQTT: temperatury, ciśnienie, stan pracy, błędy i uszkodzone czujniki, klikane w kreatorze, z wyborem, gdzie je wystawić (tylko odczyt), z symulatorem",
   "author": "VonXavier",
   "homepage": "https://github.com/VonXavier/vclu-plugin",
   "form": "form.json",
