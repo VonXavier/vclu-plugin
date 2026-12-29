@@ -20,7 +20,7 @@
     Commands go to <base>/<name>/set as JSON ({"state":"ON"}).
 ]]
 
-local VERSION = "0.1.2"
+local VERSION = "0.2.0"
 
 local plugin = Plugin:new("zigbee", {
     name = "Zigbee",
@@ -44,7 +44,8 @@ local devicesList = nil      -- the last <base>/bridge/devices
 local bridgeState = nil      -- "online" / "offline"
 local waiting = {}           -- discover callbacks waiting for the list
 local states = {}            -- friendly name -> the last JSON of the device (merged)
-local online = {}            -- friendly name -> true / false (availability)
+local online = {}            -- friendly name -> true / false: what <name>/availability says
+local bridgeInfo = nil       -- what matters of <base>/bridge/info, see onInfo
 local objs = {}              -- friendly name -> { objects }
 local byKey = {}             -- "name|kind|property" -> object
 local subscribed = {}        -- topic -> true
@@ -84,10 +85,18 @@ local function decode(s)
     return nil
 end
 
+-- lower() knows only a-z: the capitals are here too
+local LETTERS = {
+    a = "ąĄáÁàÀâÂäÄãÃåÅ", c = "ćĆčČçÇ", d = "ďĎ", e = "ęĘéÉèÈêÊëËěĚ", i = "íÍìÌîÎïÏ", l = "łŁľĽ", n = "ńŃňŇñÑ",
+    o = "óÓòÒôÔöÖõÕøØ", r = "řŘ", s = "śŚšŠ", ss = "ß", t = "ťŤ", u = "úÚùÙûÛüÜůŮ", y = "ýÝ", z = "źŹżŻžŽ",
+}
+local ASCII = {}
+for plain, list in pairs(LETTERS) do
+    for ch in list:gmatch("[\194-\244][\128-\191]*") do ASCII[ch] = plain end
+end
+
 local function slug(s)
-    s = tostring(s or ""):lower()
-    s = s:gsub("ą", "a"):gsub("ć", "c"):gsub("ę", "e"):gsub("ł", "l"):gsub("ń", "n")
-        :gsub("ó", "o"):gsub("ś", "s"):gsub("ź", "z"):gsub("ż", "z")
+    s = tostring(s or ""):gsub("[\194-\244][\128-\191]*", ASCII):lower()
     s = s:gsub("[^%w]+", "_"):gsub("^_+", ""):gsub("_+$", "")
     return s
 end
@@ -140,12 +149,20 @@ local function onState(name, payload)
     local st = states[name]
     if not st then st = {} states[name] = st end
     for k, v in pairs(msg) do st[k] = v end
-    -- a message is a sign of life even without the availability feature
-    if online[name] == nil then online[name] = true end
     for _, obj in ipairs(objs[name] or {}) do
         if obj._onMessage then pcall(obj._onMessage, obj, msg) end
     end
     refreshObjects(name)
+end
+
+-- Is <name>/availability kept up to date? true / false, or nil before bridge/info came.
+-- With the feature switched off in Zigbee2MQTT the old retained messages stay on the broker:
+-- they would show a device with a dead battery as online for ever.
+local function availabilityUsed(name)
+    if not bridgeInfo then return nil end
+    local own = bridgeInfo.deviceAvailability[name]
+    if own ~= nil then return own end
+    return bridgeInfo.availability
 end
 
 local function onAvailability(name, payload)
@@ -154,7 +171,7 @@ local function onAvailability(name, payload)
     if msg and msg.state then p = tostring(msg.state) end
     local was = online[name]
     online[name] = (p == "online")
-    if was ~= online[name] then
+    if was ~= online[name] and availabilityUsed(name) ~= false then
         plugin:log(online[name] and "info" or "warn", "Zigbee " .. name .. ": " .. p)
     end
 end
@@ -162,6 +179,26 @@ end
 local function watchDevice(name)
     subscribe(devTopic(name), function(_, payload) onState(name, payload) end)
     subscribe(devTopic(name) .. "/availability", function(_, payload) onAvailability(name, payload) end)
+end
+
+-- a feature in the Zigbee2MQTT settings: true / false or { enabled = ... } (2.x), nothing = off (1.x)
+local function featureOn(v)
+    if type(v) == "table" then return v.enabled ~= false end
+    return v == true
+end
+
+local function onInfo(payload)
+    local msg = decode(payload)
+    local c = msg and type(msg.config) == "table" and msg.config
+    if not c then return end
+    local info = { homeassistant = featureOn(c.homeassistant), availability = featureOn(c.availability), deviceAvailability = {} }
+    for _, d in pairs(type(c.devices) == "table" and c.devices or {}) do
+        if type(d) == "table" and type(d.friendly_name) == "string"
+            and (type(d.availability) == "table" or type(d.availability) == "boolean") then
+            info.deviceAvailability[d.friendly_name] = featureOn(d.availability)
+        end
+    end
+    bridgeInfo = info
 end
 
 local function onDevices(payload)
@@ -175,6 +212,7 @@ end
 
 local function startBridge()
     subscribe(base() .. "/bridge/devices", function(_, payload) onDevices(payload) end)
+    subscribe(base() .. "/bridge/info", function(_, payload) onInfo(payload) end)
     subscribe(base() .. "/bridge/state", function(_, payload)
         local p = tostring(payload or "")
         local msg = decode(p)
@@ -249,7 +287,8 @@ local function newBase(name, opts)
         return st and st[key or self._prop]
     end
     function obj:isOnline()
-        if online[name] ~= nil then return online[name] end
+        if online[name] ~= nil and availabilityUsed(name) ~= false then return online[name] end
+        -- without the availability feature a message is the sign of life
         return states[name] ~= nil
     end
     function obj:getDevice() return name end
@@ -292,17 +331,21 @@ function kinds.setpoint(name, opts)
 end
 
 -- Yes/no: occupancy, contact, water leak, smoke: 1 or 0
--- opts.on / opts.off: what the device sends (true/false by default); opts.invert: a door
--- contact says true when closed, and "open" is what a door sensor shows as 1
+-- opts.on / opts.off: what the device sends (true/false by default); opts.invert: 1 when
+-- the device says off (a lock: 1 = open)
 function kinds.binary(name, opts)
     local obj = newBase(name, opts)
     local on = opts.on == nil and true or opts.on
-    local off = opts.off == nil and false or opts.off
+    local off = opts.off
+    if off == nil then off = false end
+    -- Zigbee2MQTT describes a contact as on = false: open is "on" already, a second turn would show
+    -- an open door as closed (0.1.2 did, and wrote both into its modules)
+    local invert = opts.invert and on ~= false
     function obj:_refresh()
         local r = self:_raw()
         local v
         if r == on then v = 1 elseif r == off then v = 0 else return end
-        if opts.invert then v = 1 - v end
+        if invert then v = 1 - v end
         self:_update(v)
     end
     readOnly(obj, "a sensor")
@@ -545,7 +588,7 @@ plugin:onCleanup(function()
     for _, t in pairs(timers) do pcall(plugin.clearTimer, plugin, t) end
     timers, waiting = {}, {}
     states, online, objs, byKey, subscribed = {}, {}, {}, {}, {}
-    devicesList, bridgeState = nil, nil
+    devicesList, bridgeState, bridgeInfo = nil, nil, nil
 end)
 
 --------------------------------------------------------------------------------
@@ -636,7 +679,7 @@ local function rowsOf(d)
             else
                 local as = BINARY_AS[e.name] or { "binary_sensor" }
                 base.kind, base.expose = "binary", diag and "none" or as[1]
-                base.extra = JSON:encode({ property = key, on = e.value_on, off = e.value_off, class = as[2], invert = as[3] })
+                base.extra = JSON:encode({ property = key, on = e.value_on, off = e.value_off, class = as[2], invert = (as[3] and e.value_on ~= false) or nil })
                 add(base, 7)
             end
         elseif e.type == "enum" or e.type == "text" then
@@ -700,8 +743,19 @@ local function rowsOf(d)
     return rows
 end
 
+-- what a row is about, whatever its id: the device, the kind and the key of the JSON
+local function rowKey(r)
+    local info = decode(r.extra) or {}
+    return tostring(r.device) .. "|" .. tostring(r.kind) .. "|" .. tostring(info.property)
+end
+
 local function buildRows(cfg)
     local want = listSet(cfg and cfg.filter)
+    -- a value saved before keeps its id, so its path in dashboards and Home Assistant does not change
+    local savedId = {}
+    for _, r in ipairs(cfg and type(cfg.devices) == "table" and cfg.devices or {}) do
+        if type(r) == "table" and trim(r.id) ~= "" then savedId[rowKey(r)] = r.id end
+    end
     local items, skipped = {}, 0
     for _, d in ipairs(devicesList or {}) do
         if type(d) == "table" and d.type ~= "Coordinator" and d.disabled ~= true and type(d.friendly_name) == "string" then
@@ -725,6 +779,7 @@ local function buildRows(cfg)
     local rows, used = {}, {}
     for _, r in ipairs(items) do
         r._order = nil
+        r.id = savedId[rowKey(r)] or r.id
         local id, n = r.id, 1
         while used[r.id] do n = n + 1 r.id = id .. "_" .. n end
         used[r.id] = true
@@ -796,11 +851,33 @@ local EXPOSE_OK = {
     binary_sensor = true, motion = true, occupancy = true, text = true,
 }
 
+-- Where the objects go besides the vclu app and dashboards. homekitOnly() and mqttOnly() are the
+-- documented switches; with homekit = false before homekitOnly() the object stays in vclu alone.
+local TARGETS = {
+    all = { note = "aplikacja vCLU, Home Assistant (MQTT) i Apple Home" },
+    homekit = { call = "homekitOnly", note = "aplikacja vCLU i Apple Home" },
+    mqtt = { call = "mqttOnly", note = "aplikacja vCLU i Home Assistant (MQTT)" },
+    vclu = { call = "homekitOnly", noHomekit = true, note = "tylko aplikacja vCLU i dashboardy" },
+}
+
+-- "auto": Zigbee2MQTT with its own Home Assistant integration on has put the devices there already,
+-- and vclu would add each of them a second time
+local function targetOf(cfg)
+    local want = type(cfg) == "table" and tostring(cfg.publish or "auto") or "auto"
+    if TARGETS[want] then return want, "ustawienie" end
+    if bridgeInfo and bridgeInfo.homeassistant then
+        return "homekit", "automatycznie: Zigbee2MQTT sam dodaje urządzenia do Home Assistanta"
+    end
+    return "all", "automatycznie"
+end
+
 plugin:moduleCode(function(cfg, rows)
     rows = rows or (cfg and cfg.devices) or {}
+    local target, why = targetOf(cfg)
     local out = {
         "-- Zigbee (plugin @vonxavier/zigbee " .. VERSION .. ")",
         "-- Urządzenia z Zigbee2MQTT. Zmiany: kreator pluginu (Pluginy → Konfiguruj).",
+        "-- Wystawianie: " .. TARGETS[target].note .. " (" .. why .. ")",
         "",
         "local zb = Plugin.getPlugin(" .. q(plugin.id) .. ")",
         "if not zb then return end",
@@ -824,6 +901,9 @@ plugin:moduleCode(function(cfg, rows)
             end
             local v = "z" .. i
             local label = (tostring(r.name or id):gsub("%s+", " "))
+            local to = TARGETS[tostring(r.publish or "")] or TARGETS[target]
+            -- a block per value: Lua allows 200 local variables at a time
+            out[#out + 1] = "do"
             out[#out + 1] = string.format("local %s = zb:device(%s, %s) -- %s", v, q(r.device), lit(opts), label)
 
             if EXPOSE_OK[as] then
@@ -841,9 +921,16 @@ plugin:moduleCode(function(cfg, rows)
                     o[#o + 1] = "readonly = true"
                 end
                 -- as in the tutorial: the battery goes to Home Assistant, not to Apple Home
-                if info.class == "battery" then o[#o + 1] = "homekit = false" end
+                if info.class == "battery" or to.noHomekit then o[#o + 1] = "homekit = false" end
                 if trim(r.area) ~= "" then o[#o + 1] = "area = " .. q(trim(r.area)) end
-                out[#out + 1] = string.format("expose(%s, %s, { %s })", v, q(as), table.concat(o, ", "))
+                local call = string.format("expose(%s, %s, { %s })", v, q(as), table.concat(o, ", "))
+                if to.call then
+                    local h = "h" .. i
+                    out[#out + 1] = string.format("local %s = %s", h, call)
+                    out[#out + 1] = string.format("if %s and %s.%s then %s:%s() end", h, h, to.call, h, to.call)
+                else
+                    out[#out + 1] = call
+                end
             end
 
             if grenton ~= "" then
@@ -855,14 +942,19 @@ plugin:moduleCode(function(cfg, rows)
                     out[#out + 1] = string.format(
                         "if %s then %s:onAction(function() %s:setValue(1) %s:setValue(0) end) else log:warn(%s) end",
                         g, v, g, g, missing)
-                elseif kind == "number" or kind == "binary" or kind == "text" then
+                elseif kind == "number" or kind == "binary" or kind == "text" or r.link == "toGrenton" then
                     out[#out + 1] = string.format("if %s then bind(%s, %s, { oneWay = true }) else log:warn(%s) end",
                         g, v, g, missing)
+                elseif r.link == "fromGrenton" then
+                    -- initial = false: a restart of vclu switches nothing
+                    out[#out + 1] = string.format("if %s then bind(%s, %s, { oneWay = true, initial = false }) else log:warn(%s) end",
+                        g, g, v, missing)
                 else
                     out[#out + 1] = string.format("if %s then bind(%s, %s, { initial = %s }) else log:warn(%s) end",
                         g, g, v, v, missing)
                 end
             end
+            out[#out + 1] = "end"
             out[#out + 1] = ""
         end
     end

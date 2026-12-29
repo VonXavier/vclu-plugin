@@ -259,7 +259,7 @@
     {
       "id": "zigbee",
       "name": "Zigbee",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "description": "Urządzenia Zigbee z Zigbee2MQTT w vCLU kreatorem: czujniki, światła, gniazda, rolety, termostaty i przyciski, opcjonalnie przypisane do obiektów Grenton",
       "author": "VonXavier",
       "path": "plugins/zigbee",
