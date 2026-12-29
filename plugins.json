@@ -51,6 +51,17 @@
       "requires": { "vclu": ">=1.13.0" }
     },
     {
+      "id": "car-dash",
+      "name": "Car-Dash",
+      "version": "0.1.0",
+      "description": "Dashboard do samochodu (CarPlay i Android Auto): obiekty wybierane z listy w kreatorze, ekrany po 6 przycisków",
+      "author": "VonXavier",
+      "path": "plugins/car-dash",
+      "category": "dashboards",
+      "tags": ["dashboard", "samochod", "carplay", "android-auto"],
+      "requires": { "vclu": ">=1.17.0" }
+    },
+    {
       "id": "blebox",
       "name": "BleBox",
       "version": "0.4.1",
