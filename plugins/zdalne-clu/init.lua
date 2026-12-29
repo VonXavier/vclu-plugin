@@ -15,7 +15,7 @@
     execute(0, "funkcja()") (bez "return", CLU dokleja go sam).
 ]]
 
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 
 local plugin = Plugin:new("zdalne-clu", {
     name = "Zdalne CLU",
@@ -108,6 +108,18 @@ end
 
 local ENGINE = [==[
 
+-- Od vCLU 1.17 powiadomienie ma nadawcę "zdalne-clu" (strona Powiadomienia: kanały i wyciszenie),
+-- gdy idzie do wszystkich; do wybranych osób i na starszym vCLU idzie jak dotąd przez Cloud.notify
+local function wyslijPowiadomienie(n)
+    if Notify and Notify.new and (n.to == nil or n.to == "all") then
+        local p = Notify.new(n.title):from("zdalne-clu"):body(n.body):priority(n.priority or "normal")
+        if n.tag then p:tag(n.tag) end
+        return p:send()
+    end
+    if not (Cloud and Cloud.notify) then return nil, "brak Cloud.notify" end
+    return Cloud.notify(n)
+end
+
 local log = Logger:getShared()
 local function info(t) log:info("[Zdalne CLU] " .. t) end
 local function warn(t) log:warn("[Zdalne CLU] " .. t) end
@@ -174,9 +186,9 @@ local AKCJE = {
         clu:execute(0, r.funkcja .. "()")        -- bez "return": CLU dokleja go sam
     end,
     notify = function(r, v)
-        if not (Cloud and Cloud.notify) then return warn("brak Cloud.notify: sparuj vCLU z chmurą") end
         local tekst = r.tekst:gsub("{wartosc}", tostring(v == nil and "" or v))
-        Cloud.notify{ title = r.nazwa, body = tekst, to = "all" }
+        local _, err = wyslijPowiadomienie{ title = r.nazwa, body = tekst, to = "all" }
+        if err then warn("powiadomienie: " .. tostring(err)) end
     end,
 }
 

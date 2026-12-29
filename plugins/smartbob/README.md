@@ -1,4 +1,4 @@
-# Smartbob (@vonxavier/smartbob) 0.2.0
+# Smartbob (@vonxavier/smartbob) 0.3.0
 
 Sterowniki [Smartbob](https://smartbob.pl/) (ESP32 z firmware ESPHome) w vCLU, lokalnie (HTTP albo MQTT) i bez chmury, klikane w kreatorze bez pisania kodu: wyjścia (przekaźniki), światła ściemniane, rolety, wejścia i czujniki.
 
@@ -84,3 +84,7 @@ Id encji (`switch-relay_01`) bierzesz z kreatora albo z kolumny „Encja ESPHome
 - MQTT: prefiks tematu bez `/`, światła bez schematu JSON działają tylko jako włącz/wyłącz.
 - Nie ma obsługi nachylenia lameli (`tilt`), kolorów RGB ani termostatów, choć sterowniki Smartbob mają RS-485 i 1-Wire: te dane przychodzą jako zwykłe odczyty (`sensor`).
 - Nowy sterownik dopisujesz w ustawieniach i klikasz **Wykryj**.
+
+## Nowe w 0.3.0
+
+- Pole kreatora „Wyłącz sam po (minuty)” dla wyjść i świateł (vCLU 1.16+). Działa też po włączeniu przyciskiem na ścianie.

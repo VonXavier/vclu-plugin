@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.15.1"
+local VERSION = "0.16.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -1091,10 +1091,21 @@ local function save()
 end
 setInterval(save, 60000)
 
+-- Od vCLU 1.17 powiadomienie ma nadawcę "analiza" (strona Powiadomienia: kanały i wyciszenie),
+-- gdy idzie do wszystkich; do wybranych osób i na starszym vCLU idzie jak dotąd przez Cloud.notify
+local function wyslijPowiadomienie(n)
+    if Notify and Notify.new and (n.to == nil or n.to == "all") then
+        local p = Notify.new(n.title):from("analiza"):body(n.body):priority(n.priority or "normal")
+        if n.tag then p:tag(n.tag) end
+        return p:send()
+    end
+    if not (Cloud and Cloud.notify) then return nil, "brak Cloud.notify" end
+    return Cloud.notify(n)
+end
+
 local function notify(title, body)
     if not POWIADOMIENIA then return end
-    if not (Cloud and Cloud.notify) then return log:warn("[Analiza] brak Cloud.notify: sparuj vCLU z chmurą") end
-    local ok, _, err = pcall(Cloud.notify, { title = title, body = body, to = DO_KOGO })
+    local ok, _, err = pcall(wyslijPowiadomienie, { title = title, body = body, to = DO_KOGO })
     if not ok or err then log:warn("[Analiza] powiadomienie nie wyszło: " .. tostring(err or _)) end
 end
 

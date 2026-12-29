@@ -1,7 +1,7 @@
 {
   "id": "auto-dashboard",
   "name": "Automatyczny Dashboard",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Sam buduje dashboard ze wszystkich obiektów w rejestrze i udostępnia go w aplikacji vclu na Androida. Kreator generuje moduł.",
   "author": "VonXavier",
   "api": 2,

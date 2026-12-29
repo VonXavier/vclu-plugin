@@ -13,7 +13,7 @@
     Na podstawie tutoriala 19 z dokumentacji vCLU (Monitoring CLU).
 ]]
 
-local VERSION = "0.4.0"
+local VERSION = "0.5.0"
 
 local plugin = Plugin:new("straznik-clu", {
     name = "Strażnik CLU",
@@ -72,11 +72,22 @@ local function godzina(ts)
     return os.date("%H:%M:%S", ts)
 end
 
+-- Od vCLU 1.17 powiadomienie ma nadawcę "straznik-clu" (strona Powiadomienia: kanały i wyciszenie),
+-- gdy idzie do wszystkich; do wybranych osób i na starszym vCLU idzie jak dotąd przez Cloud.notify
+local function wyslijPowiadomienie(n)
+    if Notify and Notify.new and (n.to == nil or n.to == "all") then
+        local p = Notify.new(n.title):from("straznik-clu"):body(n.body):priority(n.priority or "normal")
+        if n.tag then p:tag(n.tag) end
+        return p:send()
+    end
+    if not (Cloud and Cloud.notify) then return nil, "brak Cloud.notify" end
+    return Cloud.notify(n)
+end
+
 local function zglos(tytul, tekst)
     info(tytul .. ": " .. tekst)
     if not POWIADOMIENIA then return end
-    if not (Cloud and Cloud.notify) then return warn("brak Cloud.notify: sparuj vCLU z chmurą") end
-    local _, err = Cloud.notify{ title = tytul, body = tekst, to = DO_KOGO }
+    local _, err = wyslijPowiadomienie{ title = tytul, body = tekst, to = DO_KOGO }
     if err then warn("Cloud.notify: " .. tostring(err)) end
 end
 

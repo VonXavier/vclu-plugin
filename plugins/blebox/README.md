@@ -1,4 +1,4 @@
-# BleBox plugin (vCLU) v0.4.1
+# BleBox plugin (vCLU) v0.5.0
 
 Wymaga vCLU 1.13 lub nowszego (Plugin API 2). Po aktualizacji z 0.3.0 wejdź w **Plugins → Installed** i jeśli karta pokazuje **czeka na zgodę**, kliknij **Zezwól** (dostęp do sieci domowej, port 80).
 
@@ -17,7 +17,7 @@ Fabryka obiektów dla urządzeń BleBox z API `switchBox` (switchBox, switchBoxD
 3. **Dodaj plik `modules/blebox-bridge.lua`**: skopiuj przykład `blebox-bridge.lua` z katalogu pluginu (`plugins/blebox/` w repozytorium), odkomentuj potrzebne wiersze i wpisz swoje urządzenia (nie używaj `user.lua`, bo to plik OM nadpisywany przy synchronizacji).
 4. **Przeładuj Lua**. W logu pojawi się `Created: ...`, a po chwili `BleBox <id> online @ <adres>`.
 
-Jeśli Twoja sieć to nie `192.168.1.x`, dodaj w module `bb:setSubnet("192.168.0")` (adres jest potrzebny tylko do znalezienia urządzeń).
+Na vCLU 1.15+ plugin sam odczytuje podsieć domową. Na starszym, gdy Twoja sieć to nie `192.168.1.x`, dodaj w module `bb:setSubnet("192.168.0")` (adres jest potrzebny tylko do znalezienia urządzeń).
 
 ## Użycie
 
@@ -150,6 +150,11 @@ sudo journalctl -u vclu -f | grep -i blebox
 | `Znaleziono BleBox <id> ...` | Skan znalazł urządzenie. Użyj tego id w `create({ deviceId = ... })` (przełączniki) albo `createGate({ deviceId = ... })` (gateBox). |
 
 Nie znasz Identyfikatora? Wywołaj w module `bb:scan()` i zajrzyj do logu.
+
+## Nowe w 0.5.0
+
+- vCLU 1.15+: podsieć do skanowania jest odczytywana z vCLU, więc `bb:setSubnet()` zwykle nie jest potrzebne.
+- Limit czasu włączenia (vCLU 1.16+), w swoim module: `expose(lampa, "switch", { name = "Lampa" }):maxOn(1800)` wyłączy przekaźnik po 30 minutach, także włączony przyciskiem na ścianie.
 
 ## Zmiany w 0.4.1
 

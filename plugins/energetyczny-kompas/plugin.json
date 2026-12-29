@@ -1,7 +1,7 @@
 {
   "id": "energetyczny-kompas",
   "name": "Energetyczny Kompas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Dane z Energetycznego Kompasu (PSE): zalecenie na bieżącą i następną godzinę (zużywaj, normalnie, oszczędzaj, ogranicz), zapotrzebowanie KSE, wiatr, fotowoltaika i generacja konwencjonalna jako czujniki i sygnały dla Grentona",
   "api": 2,
   "requires": {

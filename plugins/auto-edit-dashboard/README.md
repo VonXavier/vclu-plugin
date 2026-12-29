@@ -1,4 +1,4 @@
-# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.4.0
+# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.5.0
 
 Automatyczny dashboard z edycją w aplikacji vclu. Dashboardy (zakładki u góry):
 
@@ -46,6 +46,10 @@ sekcja na głównej (jak pogoda) albo wyłączona. Powiadomienia o nowych pozycj
 - Listy wyboru mogą się odświeżyć dopiero po ponownym otwarciu dashboardu.
 - Bez PIN-u i roli edytować może każdy zalogowany domownik.
 - Ukrycie obiektu to porządek na ekranie, nie zabezpieczenie.
+
+## Nowe w 0.5.0
+
+- Motyw „Dzień / noc”: jasny od 7:00 do 19:00, w nocy ciemny (na vCLU 1.17+ zmienia się sam).
 
 ## Zmiany
 - 0.4.0: przenoszenie sekcji między stronami, zmiana kolejności stron. Niesprawdzona na żywym vCLU.

@@ -23,8 +23,8 @@
         "en": "Subnet to scan (optional)"
       },
       "description": {
-        "pl": "Zostaw puste, jeśli vCLU i klimatyzator są w tej samej sieci. Gdy kreator nic nie znajduje, wpisz trzy pierwsze liczby adresu, np. 192.168.1 (sprawdzimy .1 do .254), zapisz i kliknij Wykryj",
-        "en": "Leave empty if vCLU and the air conditioner are on the same network. If the wizard finds nothing, enter the first three numbers of the address, e.g. 192.168.1 (we check .1 to .254), save and click Discover"
+        "pl": "Zostaw puste: kreator sam odczyta podsieć domową (vCLU 1.15+). Gdy nic nie znajduje, wpisz trzy pierwsze liczby adresu, np. 192.168.1 (sprawdzimy .1 do .254), zapisz i kliknij Wykryj",
+        "en": "Leave empty: the wizard reads the home subnet itself (vCLU 1.15+). If it finds nothing, enter the first three numbers of the address, e.g. 192.168.1 (we check .1 to .254), save and click Discover"
       }
     },
     "simulator": {

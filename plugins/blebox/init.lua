@@ -1,5 +1,5 @@
 --[[
-    BleBox plugin dla vCLU (v0.4.1)
+    BleBox plugin dla vCLU (v0.5.0)
 
     Fabryka obiektow dla urzadzen BleBox z API "switchBox" (switchBox, switchBoxD)
     i "gateBox" (sterownik bramy/drzwi) po lokalnym HTTP. Tak jak @vclu/tasmota-switch: plugin nie ma wlasnej
@@ -28,7 +28,7 @@
 
 local plugin = Plugin:new("blebox", {
     name = "BleBox",
-    version = "0.4.1",
+    version = "0.5.0",
     description = "Factory for BleBox switchBox / gateBox objects (local HTTP)"
 })
 -- vclu 1.12 nie czyta "requires" z plugin.json: zamiast pozniejszych bledow mowimy, czego brakuje
@@ -820,7 +820,24 @@ end
 -- PLUGIN FACTORY
 --------------------------------------------------------------------------------
 
+-- Podsieć domowa odczytana z vCLU (od 1.15); nil na starszym albo bez uprawnienia "lan"
+local function wykryjPodsiec()
+    if type(plugin.lanSubnets) ~= "function" then return nil end
+    local ok, list = pcall(plugin.lanSubnets, plugin)
+    if not ok or type(list) ~= "table" then return nil end
+    local inna
+    for _, n in ipairs(list) do
+        local s = string.match(tostring(n.address or ""), "^(%d+%.%d+%.%d+)%.%d+$")
+        if s then
+            if string.match(s, "^192%.168%.") then return s end
+            inna = inna or s
+        end
+    end
+    return inna
+end
+
 plugin:onInit(function(config)
+    defaultSubnet = wykryjPodsiec() or defaultSubnet
     knownIps = decodeIps(plugin:kvGet("ips", ""))
     plugin:log("info", "BleBox factory ready")
 end)

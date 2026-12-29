@@ -5,7 +5,7 @@
 
 local plugin = Plugin:new("auto-dashboard", {
   name = "Automatyczny Dashboard",
-  version = "0.3.0"
+  version = "0.4.0"
 })
 
 local TEMPLATE = [==[
@@ -18,6 +18,7 @@ local CFG = {
   poll        = @@POLL@@,
   remote      = @@REMOTE@@,
   pin         = @@PIN@@,
+  dayNight    = @@DAYNIGHT@@,   -- jasny w dzień (7-19), ciemny w nocy
   roles       = @@ROLES@@,
   showSensors = @@SENSORS@@,
   sensitive   = @@SENSITIVE@@,   -- w aplikacji poza domem niewidoczne
@@ -112,6 +113,17 @@ end
 
 Dashboard.dynamic(CFG.id, function(b)
   b:name(CFG.title):icon("house"):columns(CFG.columns):poll(2)
+  if CFG.dayNight then
+    local function motyw()
+      local h = tonumber(os.date("%H"))
+      if h >= 7 and h < 19 then
+        return { accent = "#1E7F72", background = "#EEF2F3", cardBg = "rgba(255,255,255,0.88)", text = "#17272B" }
+      end
+      return { accent = "#7FD1C1", background = "#0E1A20", cardBg = "rgba(38,66,74,0.72)", text = "#EEF5F4" }
+    end
+    -- vCLU 1.17+ przyjmuje funkcję, starszy dostaje motyw z chwili budowania
+    if not pcall(b.theme, b, motyw) then b:theme(motyw()) end
+  end
   if CFG.pin then b:pin(CFG.pin) end
   if CFG.remote then
     b:remote({ pin = CFG.pin ~= nil, poll = CFG.poll })
@@ -155,6 +167,7 @@ plugin:moduleCode(function(cfg, devices)
     COLUMNS   = tostring(math.floor(tonumber(cfg.columns) or 3)),
     POLL      = tostring(math.floor(tonumber(cfg.poll) or 5)),
     REMOTE    = tostring(bool(cfg.remote, true)),
+    DAYNIGHT  = tostring(bool(cfg.dayNight, false)),
     PIN       = pin:match("^%d%d%d%d$") and q(pin) or "nil",
     ROLES     = roles ~= "" and q(roles) or "nil",
     SENSORS   = tostring(bool(cfg.showSensors, true)),

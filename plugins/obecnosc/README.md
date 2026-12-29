@@ -1,4 +1,4 @@
-# Obecność domowników (@vonxavier/obecnosc) 0.1.0
+# Obecność domowników (@vonxavier/obecnosc) 0.2.0
 
 Pokazuje w vCLU, **kto jest w domu**, i daje Grentonowi sygnały: ktoś jest w domu, pierwsza osoba wróciła, ostatnia wyszła.
 Bez dodatkowych aplikacji: dane bierze z aplikacji vclu, którą domownicy już mają.
@@ -38,3 +38,7 @@ Czujniki są widoczne w Home Assistant, HomeKit, dashboardach i na MQTT jak inne
 
 - Brak czujników: sprawdź, czy vCLU jest sparowany z chmurą i czy domownik włączył udostępnianie w aplikacji.
 - W logu „nie znaleziono obiektu”: popraw ścieżkę wyjścia według **Debug → Registry**.
+
+## Nowe w 0.2.0
+
+- Od vCLU 1.17 powiadomienia mają własnego nadawcę `obecnosc`: na stronie Powiadomienia można go osobno wyciszyć albo wybrać mu kanały. Na starszym vCLU idą jak dotąd. Po aktualizacji otwórz kreator i zapisz moduł ponownie.

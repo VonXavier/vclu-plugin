@@ -1,4 +1,4 @@
-# Strażnik CLU (@vonxavier/straznik-clu) 0.4.0
+# Strażnik CLU (@vonxavier/straznik-clu) 0.5.0
 
 Pilnuje CLU Grentona: gdy CLU się zrestartuje albo przestanie odpowiadać, dostajesz powiadomienie w aplikacji vclu.
 Oparty na [tutorialu 19 z dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-19-monitoring-clu/),
@@ -50,6 +50,10 @@ w ustawieniach (**Kafelek „czas pracy”**). Dokładna godzina startu jest w p
 - Co działo się w domu przed restartem, sprawdzisz w **Narzędzia → Historia i audyt** (dla obiektów z listy synchronizacji).
 - Moduł eksportuje `start(id)`: czas ostatniego startu CLU, np. do pokazania na dashboardzie.
 - Ręczne zmiany w module znikają przy następnym zapisie kreatora.
+
+## Nowe w 0.5.0
+
+- Od vCLU 1.17 powiadomienia wysyłane do wszystkich mają własnego nadawcę `straznik-clu`: na stronie Powiadomienia można go osobno wyciszyć albo wybrać mu kanały. Powiadomienia tylko dla administratorów i na starszym vCLU idą jak dotąd. Po aktualizacji otwórz kreator i zapisz moduł ponownie.
 
 ## Zmiany
 

@@ -1,4 +1,4 @@
-# Zdalne CLU (@vonxavier/zdalne-clu) 0.1.0
+# Zdalne CLU (@vonxavier/zdalne-clu) 0.2.0
 
 Reguły „gdy X, zrób Y” na obiektach zdalnych CLU, klikane w kreatorze, bez pisania kodu. Działa na obiektach
 z fizycznych CLU Grenton i z innych instancji vCLU, które vCLU widzi jak lokalne
@@ -52,6 +52,10 @@ Każda reguła może mieć **Opóźnienie** w sekundach i daje się wyłączyć 
 - Reguły nie odpytują cech CLU w pętli (dokumentacja vCLU to odradza).
 - Nie rób pętli: reguła A włącza B, a reguła B włącza A, będą się wołać nawzajem.
 - Ręczne zmiany w module znikają przy następnym zapisie kreatora.
+
+## Nowe w 0.2.0
+
+- Od vCLU 1.17 powiadomienia mają własnego nadawcę `zdalne-clu`: na stronie Powiadomienia można go osobno wyciszyć albo wybrać mu kanały. Na starszym vCLU idą jak dotąd. Po aktualizacji otwórz kreator i zapisz moduł ponownie.
 
 ## Zmiany
 

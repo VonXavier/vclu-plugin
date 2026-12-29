@@ -1,12 +1,21 @@
 {
   "id": "rotenso",
   "name": "Rotenso",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 2,
   "requires": {
     "vclu": ">=1.14.0"
   },
   "permissions": {
+    "lan": {
+      "ports": [
+        6444
+      ],
+      "why": {
+        "pl": "Odczyt adresu podsieci domowej, żeby kreator sam ją przeszukał, gdy rozgłoszenie nie dochodzi",
+        "en": "Reads the home subnet address so the wizard can search it when the broadcast does not get through"
+      }
+    },
     "udp": {
       "ports": [
         6445,

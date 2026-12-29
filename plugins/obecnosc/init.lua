@@ -3,7 +3,7 @@
 -- Plugin w piaskownicy nie widzi chmury, więc kreator pisze moduł, który to robi:
 -- czujnik 1/0 dla każdego domownika, "ktoś w domu" i sygnały dla Grentona.
 
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 
 local plugin = Plugin:new("obecnosc", {
   name = "Obecność domowników",
@@ -22,6 +22,18 @@ local SCIEZKI = {
 
 local function log(level, text)
     Logger:getShared()[level](Logger:getShared(), "[Obecnosc] " .. text)
+end
+
+-- Od vCLU 1.17 powiadomienie ma nadawcę "obecnosc" (strona Powiadomienia: kanały i wyciszenie),
+-- gdy idzie do wszystkich; do wybranych osób i na starszym vCLU idzie jak dotąd przez Cloud.notify
+local function wyslijPowiadomienie(n)
+    if Notify and Notify.new and (n.to == nil or n.to == "all") then
+        local p = Notify.new(n.title):from("obecnosc"):body(n.body):priority(n.priority or "normal")
+        if n.tag then p:tag(n.tag) end
+        return p:send()
+    end
+    if not (Cloud and Cloud.notify) then return nil, "brak Cloud.notify" end
+    return Cloud.notify(n)
 end
 
 if not Cloud or not Cloud.presence then
@@ -98,7 +110,7 @@ Cloud.onPresence(function(e)
     byloKtos = ktos
     log("info", tostring(e.name) .. (e.home and " w domu" or " poza domem"))
     if POWIADOM then
-        Cloud.notify{ title = "Obecność", body = tostring(e.name) .. (e.home and " jest w domu" or " wyszedł z domu"), to = "all" }
+        wyslijPowiadomienie{ title = "Obecność", body = tostring(e.name) .. (e.home and " jest w domu" or " wyszedł z domu"), to = "all" }
     end
 end)
 
