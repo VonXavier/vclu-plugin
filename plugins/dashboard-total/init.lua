@@ -5,7 +5,7 @@
 
 local plugin = Plugin:new("dashboard-total", {
   name = "Dashboard Total",
-  version = "0.5.0"
+  version = "0.6.0"
 })
 
 local TEMPLATE = [==[
@@ -88,9 +88,21 @@ local ICONS = { "lightbulb", "lamp", "power", "plug", "fan", "droplet", "water",
 local SIZES = { { value = "normal", label = "Zwykły" }, { value = "wide", label = "Szeroki" }, { value = "large", label = "Duży" } }
 
 local function theme()
+  local id = st.look.theme
+  if id == "auto" then
+    -- dzień 7:00-19:00 jasny, poza tym nocny
+    local h = tonumber(os.date("%H"))
+    id = (h >= 7 and h < 19) and "jasny" or "morski"
+  end
   local t = THEMES[1]
-  for _, x in ipairs(THEMES) do if x.id == st.look.theme then t = x end end
+  for _, x in ipairs(THEMES) do if x.id == id then t = x end end
   return { accent = t.accent, background = t.background, cardBg = t.cardBg, text = t.text, wallpaper = st.look.wallpaper }
+end
+
+-- vCLU 1.17+ przyjmuje w :theme() funkcję i liczy ją przy każdym odświeżeniu, starsze tylko tabelę
+local function themeFor()
+  if st.look.theme == "auto" and Notify then return theme end
+  return theme()
 end
 
 local function weatherPlugin()
@@ -561,7 +573,7 @@ local ENERGY_ROLES = {
 local function base(b, name, icon, columns, poll)
   b:name(name):icon(icon):columns(columns or CFG.columns):poll(poll or 3)
   access(b, CFG.pin, CFG.roles, CFG.login)
-  b:theme(theme()):tabGroup("dashtotal"):width("full")
+  b:theme(themeFor()):tabGroup("dashtotal"):width("full")
 end
 
 -- ----- Czipy w nagłówku -----
@@ -1122,7 +1134,7 @@ end
 Dashboard.dynamic("dashtotal", function(b)
   b:name(CFG.title):icon("house"):columns(CFG.columns):poll(2)
   access(b, CFG.pin, CFG.roles, CFG.login)
-  b:theme(theme()):tabGroup("dashtotal"):width("full")
+  b:theme(themeFor()):tabGroup("dashtotal"):width("full")
   if not st.look.noChips then
     local ok, err = pcall(addChips, b)
     if not ok then log("czipy: " .. tostring(err)) end
@@ -1177,7 +1189,7 @@ for i = 1, MAXP do
     if not page then return unused(b, "Strona " .. i) end
     b:name(page.name):icon(page.icon or "grid"):columns(CFG.columns):poll(2)
     access(b, CFG.pin, CFG.roles, CFG.login)
-    b:theme(theme()):tabGroup("dashtotal"):width("full")
+    b:theme(themeFor()):tabGroup("dashtotal"):width("full")
     addSections(b, i)
   end)
 end
@@ -1188,7 +1200,7 @@ Dashboard.dynamic("dashtotal_shop", function(b)
   if not zk then return unused(b, "Zakupy") end
   b:name("Zakupy"):icon("cart"):columns(1):poll(3)
   access(b, CFG.pin, CFG.roles, CFG.login)
-  b:theme(theme()):tabGroup("dashtotal"):width("full")
+  b:theme(themeFor()):tabGroup("dashtotal"):width("full")
   addShop(b, zk)
 end)
 
@@ -1197,7 +1209,7 @@ Dashboard.dynamic("dashtotal_secure", function(b)
   if not secureOn() then return unused(b, "Wrażliwe") end
   b:name("Wrażliwe"):icon("shield-lock"):columns(CFG.columns):poll(2)
   b:auth("pin"):pin(CFG.securePin)
-  b:theme(theme()):tabGroup("dashtotal"):width("full")
+  b:theme(themeFor()):tabGroup("dashtotal"):width("full")
   addSections(b, "secure")
 end)
 
@@ -1205,7 +1217,7 @@ Dashboard.dynamic("dashtotal_cfg", function(b)
   b:name("Układ"):icon("pencil"):columns(1):poll(2)
   -- edytor nigdy nie jest publiczny: PIN edytora albo logowanie do vCLU
   access(b, CFG.editPin, CFG.editRoles, true)
-  b:theme(theme()):tabGroup("dashtotal")
+  b:theme(themeFor()):tabGroup("dashtotal")
   local groups, order = layout()
 
   local objects, sections = {}, {}
@@ -1340,6 +1352,7 @@ Dashboard.dynamic("dashtotal_cfg", function(b)
   local icons, themes, cams = {}, {}, {}
   for _, i in ipairs(ICONS) do icons[#icons + 1] = { value = i, label = i } end
   for _, t in ipairs(THEMES) do themes[#themes + 1] = { value = t.id, label = t.label } end
+  themes[#themes + 1] = { value = "auto", label = "Dzień / noc" }
   for _, c in ipairs(st.cams) do cams[#cams + 1] = { value = c.id, label = c.name } end
 
   local t = b:section("Kafel", "app")

@@ -1,4 +1,4 @@
-# Kamery Pro (@vonxavier/kamery) 0.2.0
+# Kamery Pro (@vonxavier/kamery) 0.3.0
 
 Kamery IP jako czujniki dla vCLU i Grentona. Plugin rozwija
 [tutorial „Kamery” z dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-26-kamery/): podgląd na
@@ -186,3 +186,8 @@ Akcje pluginu (asystent głosowy, agenci): `preset` (kamera, preset) i `status`.
 | Ruch trzyma się za długo lub za krótko | **Jak długo trzymać 1 po zdarzeniu** |
 | Brak powiadomień | Włączone w ustawieniach i przy kamerze, **Kiedy** (np. ktoś jest w domu), przerwa, wstrzymanie na dashboardzie, vCLU sparowany z chmurą |
 | Pusta galeria | Po restarcie vCLU to normalne; port serwera galerii zajęty (log `galeria: serwer HTTP`) |
+
+## Nowe w 0.3.0
+
+- Od vCLU 1.17 powiadomienia wysyłane do wszystkich mają własnego nadawcę `kamery`: na stronie Powiadomienia można go osobno wyciszyć albo wybrać mu kanały. Powiadomienia tylko dla administratorów i na starszym vCLU idą jak dotąd. Po aktualizacji otwórz kreator i zapisz moduł ponownie.
+- Nowa opcja kreatora: dashboard w aplikacji tylko w domu (bez chmury), wymaga vCLU 1.17+.

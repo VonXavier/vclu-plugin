@@ -375,3 +375,7 @@ Dla każdego wyjścia DOUT, które podłączyłeś w kroku 7.5, możesz w OM dod
 - Numer paczki możesz dodać ręcznie, publikując go na wbudowanym brokerze MQTT vCLU
   w temacie `vclu/inpost/paczki/add` (treść to sam numer).
 - Moduł z kreatora możesz edytować ręcznie. Przy następnym uruchomieniu kreatora zobaczysz różnicę.
+
+## Nowe w 0.5.0
+
+- Od vCLU 1.17 powiadomienia wysyłane do wszystkich mają własnego nadawcę `inpost`: na stronie Powiadomienia można go osobno wyciszyć albo wybrać mu kanały. Powiadomienia tylko dla administratorów i na starszym vCLU idą jak dotąd. Po aktualizacji otwórz kreator i zapisz moduł ponownie.

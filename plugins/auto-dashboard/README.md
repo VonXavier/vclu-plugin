@@ -33,3 +33,7 @@ Ten sam pomysł jako zwykły moduł, gdy plugin nie działa:
 1. Wgraj `auto.lua` do `modules/dashboards/auto.lua`.
 2. W `modules/init.lua`, po załadowaniu `om.lua`, dodaj `require("dashboards/auto")`.
 3. Dashboard: `/d/auto`.
+
+## Nowe w 0.4.0
+
+- Ustawienie „Motyw dzień / noc”: jasny od 7:00 do 19:00, w nocy ciemny.

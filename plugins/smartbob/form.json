@@ -113,6 +113,7 @@
           "en": "Room"
         }
       },
+      "maxOn": {"type": "number", "label": {"pl": "Wyłącz sam po (minuty)", "en": "Switch off by itself after (minutes)"}, "description": {"pl": "Puste = bez limitu. Działa też po włączeniu przyciskiem na ścianie. Wymaga vCLU 1.16+. Tylko wyjścia i światła.", "en": "Empty = no limit. Also works when switched on by a wall button. Needs vCLU 1.16+. Outputs and lights only."}},
       "expose": {
         "type": "enum",
         "default": "none",

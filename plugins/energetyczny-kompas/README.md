@@ -1,4 +1,4 @@
-# Energetyczny Kompas (@vonxavier/energetyczny-kompas) 0.1.0
+# Energetyczny Kompas (@vonxavier/energetyczny-kompas) 0.2.0
 
 Pokazuje w vCLU dane z [Energetycznego Kompasu](https://www.energetycznykompas.pl/) PSE: czy teraz warto zużywać prąd, czy oszczędzać, oraz ile produkują wiatr i fotowoltaika.
 Plugin pyta publiczne API raportów PSE (`api.raporty.pse.pl`, bez klucza i logowania), z którego korzysta ta strona. Nie czyta samej strony.
@@ -46,3 +46,8 @@ k:pomiar()       -- { demand, jg, wi, pv, udzial, dtime }
 ## Czego nie ma
 
 Częstotliwości sieci, salda wymiany transgranicznej i cen: wymiana wymaga osobnego raportu PSE i jeszcze nie jest obsłużona.
+
+## Nowe w 0.2.0
+
+- Od vCLU 1.17 powiadomienia mają własnego nadawcę `energetyczny-kompas`: na stronie Powiadomienia można go osobno wyciszyć albo wybrać mu kanały. Na starszym vCLU idą jak dotąd. Po aktualizacji otwórz kreator i zapisz moduł ponownie.
+- Własny kafel „zużywaj / oszczędzaj”: `section:widget("energetyczny-kompas.kompas", "kompas", "Kompas")`.

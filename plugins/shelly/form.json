@@ -17,11 +17,10 @@
     },
     "subnet": {
       "type": "string",
-      "default": "192.168.1",
-      "label": { "pl": "Podsieć do skanowania", "en": "Subnet to scan" },
+      "label": { "pl": "Podsieć do skanowania (opcjonalnie)", "en": "Subnet to scan (optional)" },
       "description": {
-        "pl": "Trzy pierwsze liczby adresu, np. 192.168.1 (przeszukamy 192.168.1.1 do .254). Zapisz ustawienia, potem Wykryj",
-        "en": "The first three numbers of the address, e.g. 192.168.1 (we scan .1 to .254). Save the settings, then Discover"
+        "pl": "Zostaw puste: vCLU 1.15+ sam odczyta podsieć domową. Wpisz trzy pierwsze liczby adresu (np. 192.168.1), gdy kreator nic nie znajduje. Zapisz ustawienia, potem Wykryj",
+        "en": "Leave empty: vCLU 1.15+ reads the home subnet itself. Enter the first three numbers of the address (e.g. 192.168.1) if the wizard finds nothing. Save, then Discover"
       }
     },
     "clu": {
@@ -102,6 +101,7 @@
           "en": "The ID of a free DOUT from the Registry, e.g. CLU.DOU5048. Grenton sees it as a normal relay, state and commands go both ways"
         }
       },
+      "maxOn": {"type": "number", "label": {"pl": "Wyłącz sam po (minuty)", "en": "Switch off by itself after (minutes)"}, "description": {"pl": "Puste = bez limitu. Działa też po włączeniu przyciskiem na ścianie. Wymaga vCLU 1.16+.", "en": "Empty = no limit. Also works when switched on by a wall button. Needs vCLU 1.16+."}},
       "expose": {
         "type": "boolean",
         "default": true,

@@ -10,7 +10,7 @@ Co dostajesz:
 - opcjonalnie pomiary jako **cechy użytkownika** na CLU, do skryptów Grentona i aplikacji myGrenton,
 - opcjonalnie wystawienie do Home Assistanta i HomeKit.
 
-Wersja 0.5.0 (Plugin API 2, vCLU 1.14 lub nowsze). Połączenie z Shelly: **HTTP** (domyślnie) albo **MQTT**, do wyboru w kreatorze osobno dla każdego urządzenia.
+Wersja 0.6.0 (Plugin API 2, vCLU 1.14 lub nowsze). Połączenie z Shelly: **HTTP** (domyślnie) albo **MQTT**, do wyboru w kreatorze osobno dla każdego urządzenia.
 
 ---
 
@@ -57,7 +57,7 @@ Otwórz **Plugins → Shelly → Konfiguruj**.
 | Pole | Co wpisać |
 |---|---|
 | **Domyślne połączenie z Shelly** | `HTTP` (vCLU pyta Shelly) albo `MQTT` (Shelly wysyła zmiany do brokera, patrz krok 4). Możesz je zmienić dla każdego urządzenia |
-| **Podsieć do skanowania** | Trzy pierwsze liczby adresu Twojej sieci, np. `192.168.1`. Skan obejmie `.1` do `.254` |
+| **Podsieć do skanowania** | Trzy pierwsze liczby adresu Twojej sieci, np. `192.168.1`. Skan obejmie `.1` do `.254`. Puste: vCLU 1.15+ wykryje ją sam |
 | **CLU z cechami użytkownika** | Tylko jeśli chcesz pomiary w Grentonie (krok 5). Numer CLU z **Registry**, np. `CLU221000290` |
 
 Zapisz ustawienia.
@@ -281,6 +281,11 @@ Drugie `create()` z tym samym `id` (to samo urządzenie i kanał) zwraca istniej
 - Wtyczka ma teraz kreator, więc po aktualizacji **nie uruchomi się, dopóki jej nie skonfigurujesz** (krok 3). Do tego czasu `Plugin.getPlugin("@vonxavier/shelly")` w Twoich modułach zwraca `nil`.
 - Masz własny plik `modules/shelly.lua` (z poprzednich wersji)? Najprościej przenieść urządzenia do kreatora (**Wykryj**, wpisz DOUT i cechy jak w krok 3.3 i 5.3) i usunąć stary plik, żeby urządzenia nie były tworzone dwa razy. Możesz też zostawić stary plik i tylko przejść kreator (zapisać z pustą listą urządzeń), wtedy wtyczka się uruchomi, a Twój kod działa jak dotąd.
 - Domyślne połączenie (`transport`) w ustawieniach kreatora zastępuje wartość w `create()`, gdy jej nie podasz.
+
+## Nowe w 0.6.0
+
+- Pole kreatora „Wyłącz sam po (minuty)” (vCLU 1.16+). Działa też po włączeniu przyciskiem na ścianie.
+- vCLU 1.15+: puste pole podsieci oznacza wykrycie jej z vCLU. Jeśli masz zapisane `192.168.1`, wyczyść pole, żeby włączyć wykrywanie.
 
 ## Zmiany
 

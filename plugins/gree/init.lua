@@ -1,5 +1,5 @@
 --[[
-    Gree plugin dla vCLU (v0.2.0, Plugin API 2, vclu 1.14+)
+    Gree plugin dla vCLU (v0.3.0, Plugin API 2, vclu 1.14+)
 
     Klimatyzatory Gree (i marki na tym samym module Wi-Fi: Cooper&Hunter, Funai, EWT, Sinclair,
     Kaisai i inne) lokalnie po UDP, port 7000, bez chmury i bez aplikacji Gree+.
@@ -33,7 +33,7 @@
     plugin znajduje klimatyzator rozgloszeniem UDP i sam sledzi zmiane adresu (DHCP).
 ]]
 
-local VERSION = "0.2.0"
+local VERSION = "0.3.0"
 
 local plugin = Plugin:new("gree", {
     name = "Gree",
@@ -801,6 +801,22 @@ end
 -- FABRYKA
 --------------------------------------------------------------------------------
 
+-- Podsieć domowa odczytana z vCLU (od 1.15); nil na starszym albo bez uprawnienia "lan"
+local function wykryjPodsiec()
+    if type(plugin.lanSubnets) ~= "function" then return nil end
+    local ok, list = pcall(plugin.lanSubnets, plugin)
+    if not ok or type(list) ~= "table" then return nil end
+    local inna
+    for _, n in ipairs(list) do
+        local s = string.match(tostring(n.address or ""), "^(%d+%.%d+%.%d+)%.%d+$")
+        if s then
+            if string.match(s, "^192%.168%.") then return s end
+            inna = inna or s
+        end
+    end
+    return inna
+end
+
 plugin:onInit(function(config, info)
     knownIps = plugin:kvGet("ips", {}) or {}
     keys = plugin:kvGet("keys", {}) or {}
@@ -896,7 +912,7 @@ if type(plugin.discover) == "function" then
     plugin:discover(function(cfg, done)
         cfg = type(cfg) == "table" and cfg or {}
         local sub = string.match(trim(cfg.subnet), "^(%d+%.%d+%.%d+)%.?x?$")
-        if sub then sweepSubnet = sub end
+        sweepSubnet = sub or (sweepSubnet ~= "" and sweepSubnet) or wykryjPodsiec() or ""
         local withSim = (cfg.simulator == true or cfg.simulator == "true")
         unsupported = {}
         if not scan() then
@@ -1125,6 +1141,74 @@ if type(plugin.moduleCode) == "function" then
         end
         return table.concat(out, "\n")
     end)
+end
+
+--------------------------------------------------------------------------------
+-- Kafel klimatyzacji: section:widget("gree.klimat", "salon", "Salon", { id = "<id z kreatora>" })
+--------------------------------------------------------------------------------
+if type(plugin.widget) == "function" then
+    local TRYB = { auto = "auto", cool = "chłodzenie", dry = "osuszanie", fan_only = "wentylator", heat = "grzanie" }
+
+    -- urządzenie o podanym id, a bez niego pierwsze (po id) utworzone
+    local function urzadzenie(o)
+        local id = tostring(o.id or ""):lower():gsub("[^%w]", "")
+        if id ~= "" then return instances[id] end
+        local pierwszy
+        for klucz in pairs(instances) do
+            if not pierwszy or klucz < pierwszy then pierwszy = klucz end
+        end
+        return pierwszy and instances[pierwszy]
+    end
+
+    local function zmien(o, o_ile)
+        local ac = urzadzenie(o)
+        local t = ac and ac:getSetpoint()
+        if t then ac:setSetpoint(math.max(MIN_TEMP, math.min(MAX_TEMP, t + o_ile))) end
+    end
+
+    local function draw(s)
+        s:size(320, 150)
+        s:text{ x = 16, y = 24, text = Draw.bind("name"), size = 17, weight = 700, align = "left", maxW = 200 }
+        s:text{ x = 16, y = 46, text = Draw.bind("status"), size = 12, fill = "$text2", align = "left", maxW = 200 }
+
+        local p = s:group{ x = 250, y = 14, press = 0.94, tap = { action = "power", label = "Włącz lub wyłącz", area = { 0, 0, 54, 36 } } }
+        p:rect{ w = 54, h = 36, r = 18, fill = Draw.bind("on", { map = { [true] = "$accent", ["else"] = "$raised" } }) }
+        p:icon{ name = "power", x = 27, y = 18, size = 20, fill = Draw.bind("on", { map = { [true] = "$onAccent", ["else"] = "$text" } }) }
+
+        for _, k in ipairs({ { x = 16, action = "minus", text = "−", label = "Chłodniej" },
+            { x = 248, action = "plus", text = "+", label = "Cieplej" } }) do
+            local g = s:group{ x = k.x, y = 78, press = 0.94, tap = { action = k.action, label = k.label, area = { 0, 0, 56, 56 } } }
+            g:rect{ w = 56, h = 56, r = 28, fill = "$raised" }
+            g:text{ x = 28, y = 28, text = k.text, size = 28, weight = 600 }
+        end
+        s:text{ x = 160, y = 100, text = Draw.bind("set"), size = 36, weight = 700 }
+        s:text{ x = 160, y = 128, text = Draw.bind("temp"), size = 12, fill = "$text2" }
+    end
+
+    local function values(o)
+        local ac = urzadzenie(o)
+        if not ac then
+            return { name = "Gree", status = "brak urządzenia: zapisz moduł kreatora", on = false, set = "—", temp = "" }
+        end
+        local on = ac:isOn() == true
+        local set, temp = ac:getSetpoint(), ac:getTemperature()
+        return {
+            name = ac.name, on = on,
+            status = (not ac:isOnline()) and "offline" or (on and (TRYB[ac:getMode() or ""] or "włączona") or "wyłączona"),
+            set = set and (tostring(set) .. "°") or "—",
+            temp = temp and ("w pokoju " .. tostring(temp) .. "°") or ""
+        }
+    end
+
+    plugin:widget("klimat", {
+        options = { id = { type = "string", default = "" } },
+        draw = draw, values = values,
+        actions = {
+            power = function(o) local ac = urzadzenie(o); if ac then ac:toggle() end end,
+            minus = function(o) zmien(o, -1) end,
+            plus = function(o) zmien(o, 1) end,
+        },
+    })
 end
 
 return plugin

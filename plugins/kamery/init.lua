@@ -29,7 +29,7 @@
         brama:gotoPreset("2")
 ]]
 
-local VERSION = "0.2.0"
+local VERSION = "0.3.0"
 
 local plugin = Plugin:new("kamery", {
     name = "Kamery Pro",
@@ -1958,11 +1958,22 @@ local function wstrzymane()
     return d > os.time()
 end
 
+-- Od vCLU 1.17 powiadomienie ma nadawcę "kamery" (strona Powiadomienia: kanały i wyciszenie),
+-- gdy idzie do wszystkich; do wybranych osób i na starszym vCLU idzie jak dotąd przez Cloud.notify
+local function wyslijPowiadomienie(n)
+    if Notify and Notify.new and (n.to == nil or n.to == "all") then
+        local p = Notify.new(n.title):from("kamery"):body(n.body):priority(n.priority or "normal")
+        if n.tag then p:tag(n.tag) end
+        return p:send()
+    end
+    if not (Cloud and Cloud.notify) then return nil, "brak Cloud.notify" end
+    return Cloud.notify(n)
+end
+
 local function powiadom(tytul, tresc, tag, pilne)
-    if not (Cloud and Cloud.notify) then warn("brak Cloud.notify: sparuj vCLU z chmurą") return end
     if not wolno() then info("powiadomienie pominięte (limit chmury): " .. tytul) return end
     wyslane[#wyslane + 1] = os.time()
-    local _, err = Cloud.notify{ title = tytul, body = tresc, tag = tag, priority = pilne and "high" or "normal", to = CFG.doKogo }
+    local _, err = wyslijPowiadomienie{ title = tytul, body = tresc, tag = tag, priority = pilne and "high" or "normal", to = CFG.doKogo }
     if err then warn("Cloud.notify: " .. tostring(err)) end
 end
 
@@ -2060,7 +2071,13 @@ end
 
 local function dostep(b)
     if CFG.pin ~= "" then b:auth("pin"):pin(CFG.pin) else b:auth("session") end
-    if CFG.zdalnie then b:remote({ pin = CFG.pin ~= "", poll = 5 }) end
+    if CFG.tylkoDom then
+        -- tylko sieć domowa: nigdy przez chmurę (vCLU 1.17+); na starszym zostaje sam panel
+        local ok = pcall(function() b:remote({ pin = CFG.pin ~= "", poll = 5, lan = true }) end)
+        if not ok then warn("dashboard w aplikacji tylko w domu wymaga vCLU 1.17") end
+    elseif CFG.zdalnie then
+        b:remote({ pin = CFG.pin ~= "", poll = 5 })
+    end
 end
 
 if Dashboard and Dashboard.dynamic and CFG.dashboard then
@@ -2188,7 +2205,8 @@ plugin:moduleCode(function(cfg, rows)
         galeria = math.floor(clamp(num(cfg.gallerySize, 6), 0, 20)),
         port = math.floor(clamp(num(cfg.galleryPort, 8095), 1024, 65535)),
         dashboard = cfg.dashboard ~= false,
-        zdalnie = cfg.dashboardRemote == true,
+        zdalnie = cfg.dashboardRemote == true or cfg.dashboardLan == true,
+        tylkoDom = cfg.dashboardLan == true,
         pin = pin,
         odswiez = math.floor(clamp(num(cfg.tileRefresh, 5), 2, 60)),
     }

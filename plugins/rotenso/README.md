@@ -11,10 +11,10 @@ Co dostajesz:
 - **tryby jako przełączniki** (auto, chłodzenie, osuszanie, wentylator, grzanie),
 - w skryptach: tryb, wentylator, nawiew, eco, turbo, sen, wyświetlacz i temperatura na zewnątrz (jeśli klimatyzator ją podaje).
 
-> **Status:** wersja wstępna 0.1.0. Szyfrowanie i ramki sprawdzone na prawdziwych przykładowych ramkach z biblioteki referencyjnej i na symulatorze,
+> **Status:** wersja wstępna 0.2.0. Szyfrowanie i ramki sprawdzone na prawdziwych przykładowych ramkach z biblioteki referencyjnej i na symulatorze,
 > **jeszcze nie na prawdziwym klimatyzatorze Rotenso**. Jeśli coś nie działa, zajrzyj do **Debug → Logs** i daj znać, co tam widać.
 
-Wersja 0.1.0 (Plugin API 2, vCLU 1.14 lub nowsze).
+Wersja 0.2.0 (Plugin API 2, vCLU 1.14 lub nowsze).
 
 ---
 
@@ -39,7 +39,7 @@ Wersja 0.1.0 (Plugin API 2, vCLU 1.14 lub nowsze).
 ## Krok 2. Zainstaluj wtyczkę w vCLU
 
 1. W panelu vCLU wejdź w **Plugins → Repositories**, dodaj `https://github.com/VonXavier/vclu-plugin` i zainstaluj **Rotenso**.
-2. Wtyczka poprosi o uprawnienia: **UDP** (porty 6445 i 20086, rozgłoszenie do szukania klimatyzatorów), **TCP** (port 6444, sterowanie) i **internet** do jednego serwera, `mapp.appsmb.com` (tylko dla szyfrowania V3, patrz niżej). Zatwierdź je na stronie **Plugins**.
+2. Wtyczka poprosi o uprawnienia: **UDP** (porty 6445 i 20086, rozgłoszenie do szukania klimatyzatorów), **TCP** (port 6444, sterowanie) i **internet** do jednego serwera, `mapp.appsmb.com` (tylko dla szyfrowania V3, patrz niżej). Zatwierdź je na stronie **Plugins**. Od 0.2.0 także `lan`: tylko do odczytania adresu podsieci domowej.
 
 > Wtyczka z kreatorem **nie uruchomi się, dopóki jej nie skonfigurujesz**. To normalne, przejdź do kroku 3.
 
@@ -161,3 +161,8 @@ Każde polecenie przyjmuje opcjonalny ostatni argument `cb(ok)`.
 | V3: „nie da się odszyfrować odpowiedzi (AES-256-CBC)” | Ta wersja vCLU nie obsługuje AES-256-CBC, V3 nie zadziała (V2 tak) |
 | `offline` w logach | Klimatyzator bez prądu lub ze słabym Wi-Fi. Po powrocie wtyczka sama go znajdzie |
 | Polecenie nie dociera | Klimatyzator mógł odrzucić wartość. Sprawdź, czy działa pilotem |
+
+## Nowe w 0.2.0
+
+- vCLU 1.15+: kreator sam odczytuje podsieć domową, gdy pole podsieci jest puste. Wtyczka prosi w tym celu o nowe uprawnienie `lan` (trzeba je zatwierdzić na stronie Plugins).
+- Własny kafel klimatyzacji do dashboardu (temperatura, nastawa, włącznik). W module: `section:widget("rotenso.klimat", "salon", "Salon", { id = "<numer urządzenia>" })`. Bez `id` pokazuje pierwsze urządzenie.

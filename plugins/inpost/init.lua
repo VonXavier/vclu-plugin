@@ -20,7 +20,7 @@
 
 local plugin = Plugin:new("inpost", {
     name = "InPost Paczki",
-    version = "0.4.1",
+    version = "0.5.0",
     description = "Factory for InPost parcel tracking"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -852,11 +852,22 @@ local function odswiez()
 end
 
 -- Powiadomienia w aplikacji vCLU (przez chmure vCLU).
+-- Od vCLU 1.17 powiadomienie ma nadawcę "inpost" (strona Powiadomienia: kanały i wyciszenie),
+-- gdy idzie do wszystkich; do wybranych osób i na starszym vCLU idzie jak dotąd przez Cloud.notify
+local function wyslijPowiadomienie(n)
+    if Notify and Notify.new and (n.to == nil or n.to == "all") then
+        local p = Notify.new(n.title):from("inpost"):body(n.body):priority(n.priority or "normal")
+        if n.tag then p:tag(n.tag) end
+        return p:send()
+    end
+    if not (Cloud and Cloud.notify) then return nil, "brak Cloud.notify" end
+    return Cloud.notify(n)
+end
 local brakChmuryZgloszony = false
 local function powiadom(tytul, tresc, numer, wazne)
     if not POWIADOMIENIA.wlaczone then return end
     local ok, id, powod = pcall(function()
-        return Cloud.notify({
+        return wyslijPowiadomienie({
             title = tytul,
             body = tresc,
             to = POWIADOMIENIA.komu,

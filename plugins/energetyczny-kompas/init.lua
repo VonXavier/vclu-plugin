@@ -6,7 +6,7 @@
 --   pdgsz       zalecenie na każdą godzinę doby (usage_fcst: 0 zużywaj, 1 normalnie, 2 oszczędzaj, 3 ogranicz)
 --   his-wlk-cal generacja i zapotrzebowanie co 15 minut (jg konwencjonalna, wi wiatr, pv fotowoltaika, demand)
 
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 
 local plugin = Plugin:new("energetyczny-kompas", {
     name = "Energetyczny Kompas",
@@ -141,6 +141,18 @@ local function log(poziom, tekst) Logger:getShared()[poziom](Logger:getShared(),
 
 local NAZWY = { [0] = "zużywaj", [1] = "normalnie", [2] = "oszczędzaj", [3] = "ogranicz" }
 
+-- Od vCLU 1.17 powiadomienie ma nadawcę "energetyczny-kompas" (strona Powiadomienia: kanały i wyciszenie),
+-- gdy idzie do wszystkich; do wybranych osób i na starszym vCLU idzie jak dotąd przez Cloud.notify
+local function wyslijPowiadomienie(n)
+    if Notify and Notify.new and (n.to == nil or n.to == "all") then
+        local p = Notify.new(n.title):from("energetyczny-kompas"):body(n.body):priority(n.priority or "normal")
+        if n.tag then p:tag(n.tag) end
+        return p:send()
+    end
+    if not (Cloud and Cloud.notify) then return nil, "brak Cloud.notify" end
+    return Cloud.notify(n)
+end
+
 local function obiekt(nazwa)
     local sciezka = SCIEZKI[nazwa]
     if not sciezka or sciezka == "" then return nil end
@@ -195,8 +207,8 @@ local function odswiez()
     wyjscie(outUse, teraz == 0)
     if poprzednie ~= nil and teraz ~= poprzednie then
         log("info", "zalecenie: " .. NAZWY[poprzednie] .. " -> " .. NAZWY[teraz])
-        if POWIADOM and teraz ~= 1 and Cloud and Cloud.notify then
-            Cloud.notify{ title = "Energetyczny Kompas", body = "Teraz: " .. NAZWY[teraz], to = "all" }
+        if POWIADOM and teraz ~= 1 then
+            wyslijPowiadomienie{ title = "Energetyczny Kompas", body = "Teraz: " .. NAZWY[teraz], to = "all" }
         end
     end
     poprzednie = teraz
@@ -220,5 +232,36 @@ plugin:moduleCode(function(cfg)
 end)
 
 function plugin:getVersion() return VERSION end
+
+--------------------------------------------------------------------------------
+-- Kafel „zużywaj / oszczędzaj”: section:widget("energetyczny-kompas.kompas", "kompas", "Kompas")
+--------------------------------------------------------------------------------
+if type(plugin.widget) == "function" then
+    local HASLO = { [0] = "Zużywaj", [1] = "Normalnie", [2] = "Oszczędzaj", [3] = "Ogranicz" }
+
+    local function barwa()
+        return Draw.bind("level", { map = { [0] = "#3fae6b", [1] = "$text", [2] = "#e8a33d", [3] = "#d9534f", ["else"] = "$text2" } })
+    end
+
+    plugin:widget("kompas", {
+        draw = function(s)
+            s:size(320, 130)
+            s:text{ x = 16, y = 22, text = "Energetyczny Kompas", size = 12, fill = "$text2", align = "left" }
+            s:text{ x = 160, y = 60, text = Draw.bind("now"), size = 34, weight = 700, fill = barwa(), maxW = 290 }
+            s:text{ x = 160, y = 94, text = Draw.bind("next"), size = 13, maxW = 290 }
+            s:text{ x = 160, y = 114, text = Draw.bind("share"), size = 12, fill = "$text2", maxW = 290 }
+        end,
+        values = function()
+            local teraz, potem = plugin:zalecenie(0), plugin:zalecenie(1)
+            local p = plugin:pomiar()
+            return {
+                level = teraz or -1,
+                now = HASLO[teraz] or "brak danych",
+                next = HASLO[potem] and ("za godzinę: " .. HASLO[potem]:lower()) or "",
+                share = p and ("wiatr i słońce: " .. tostring(p.udzial) .. "% zapotrzebowania") or ""
+            }
+        end,
+    })
+end
 
 return plugin

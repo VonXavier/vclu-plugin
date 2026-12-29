@@ -1,5 +1,5 @@
 --[[
-    Shelly plugin dla vCLU (v0.5.0, Plugin API 2, vclu 1.14+)
+    Shelly plugin dla vCLU (v0.6.0, Plugin API 2, vclu 1.14+)
 
     Fabryka obiektow dla urzadzen Shelly Gen2 / Gen3 / Gen4 (API RPC) po lokalnym HTTP albo MQTT,
     z przekaznikiem (komponent "switch") i pomiarem mocy.
@@ -41,7 +41,7 @@
     Wymagania: Shelly Gen2 lub nowszy. HTTP: bez hasla (auth_en = false).
 ]]
 
-local VERSION = "0.5.0"
+local VERSION = "0.6.0"
 
 local plugin = Plugin:new("shelly", {
     name = "Shelly",
@@ -928,6 +928,22 @@ end
 -- PLUGIN FACTORY
 --------------------------------------------------------------------------------
 
+-- Podsieć domowa odczytana z vCLU (od 1.15); nil na starszym albo bez uprawnienia "lan"
+local function wykryjPodsiec()
+    if type(plugin.lanSubnets) ~= "function" then return nil end
+    local ok, list = pcall(plugin.lanSubnets, plugin)
+    if not ok or type(list) ~= "table" then return nil end
+    local inna
+    for _, n in ipairs(list) do
+        local s = string.match(tostring(n.address or ""), "^(%d+%.%d+%.%d+)%.%d+$")
+        if s then
+            if string.match(s, "^192%.168%.") then return s end
+            inna = inna or s
+        end
+    end
+    return inna
+end
+
 plugin:onInit(function(config, info)
     knownIps = decodeIps(plugin:kvGet("ips", ""))
 
@@ -945,6 +961,9 @@ plugin:onInit(function(config, info)
         end
     end
     local sub = type(config) == "table" and config.subnet or nil
+    if type(sub) ~= "string" or sub == "" then
+        defaultSubnet = wykryjPodsiec() or defaultSubnet
+    end
     if type(sub) == "string" and sub ~= "" then
         sub = string.match(sub, "^%s*(.-)%s*$")
         sub = string.match(sub, "^(%d+%.%d+%.%d+)%.?x?$") or sub
@@ -1411,10 +1430,20 @@ if type(plugin.moduleCode) == "function" then
                         b[#b + 1] = "        local dout = bindDout(sw, " .. q(dout) .. ", " .. q(name) .. ")"
                         target = "(dout or sw)"
                     end
-                    if doExpose then
+                    local limit = tonumber(r.maxOn)
+                    if limit and limit <= 0 then limit = nil end
+                    if doExpose or limit then
                         local o = { "name = " .. q(name) }
                         if area ~= "" then o[#o + 1] = "area = " .. q(area) end
-                        b[#b + 1] = "        expose(" .. target .. ", \"switch\", { " .. table.concat(o, ", ") .. " })"
+                        if not doExpose then o[#o + 1] = "mqtt = false"; o[#o + 1] = "homekit = false" end
+                        local call = "expose(" .. target .. ", \"switch\", { " .. table.concat(o, ", ") .. " })"
+                        if limit then
+                            -- :maxOn jest od vCLU 1.16
+                            b[#b + 1] = "        local h = " .. call
+                            b[#b + 1] = "        if h and h.maxOn then h:maxOn(" .. math.floor(limit * 60) .. ") end"
+                        else
+                            b[#b + 1] = "        " .. call
+                        end
                     end
                     if grenton ~= "" then
                         if not string.match(grenton, "^[%w_]+$") then

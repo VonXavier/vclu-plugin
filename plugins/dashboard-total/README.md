@@ -72,6 +72,10 @@ W **Wykresy** dodaj odczyt (do 40); vCLU zbiera go co minutę i rysuje wykres 2 
 - Wybrany obiekt w edytorze jest wspólny dla wszystkich.
 - Ukrycie obiektu to porządek na ekranie, nie zabezpieczenie.
 
+## Nowe w 0.6.0
+
+- Motyw „Dzień / noc”: jasny od 7:00 do 19:00, w nocy ciemny (na vCLU 1.17+ zmienia się sam).
+
 ## Zmiany
 - 0.5.0: osobna strona Wrażliwe z własnym PIN-em. Niesprawdzona na żywym vCLU.
 - 0.4.0: kolory kafli i sekcji, własne czipy z kolorem według progów, przenoszenie wielu obiektów z listy z zaznaczaniem.

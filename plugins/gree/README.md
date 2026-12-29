@@ -10,10 +10,10 @@ Co dostajesz:
 - **tryby jako przełączniki** (auto, chłodzenie, osuszanie, wentylator, grzanie), bo termostat w vCLU nie ma listy wyboru trybu,
 - w skryptach: tryb, wentylator, nawiew, światło wyświetlacza, turbo, cichy, zdrowie, X-Fan i temperatura w pokoju.
 
-> **Status:** wersja wstępna 0.2.0. Szyfrowanie i protokół sprawdzone na symulatorze klimatyzatora zgodnym z protokołem Gree,
+> **Status:** wersja wstępna 0.3.0. Szyfrowanie i protokół sprawdzone na symulatorze klimatyzatora zgodnym z protokołem Gree,
 > **jeszcze nie na prawdziwym urządzeniu**. Jeśli coś nie działa, zajrzyj do **Debug → Logs** i daj znać, co tam widać.
 
-Wersja 0.2.0 (Plugin API 2, vCLU 1.14 lub nowsze).
+Wersja 0.3.0 (Plugin API 2, vCLU 1.14 lub nowsze).
 
 ---
 
@@ -39,7 +39,7 @@ Nie wiesz, czy masz właściwy moduł? Zrób kreatora (krok 3). Jeśli klimatyza
 ## Krok 2. Zainstaluj wtyczkę w vCLU
 
 1. W panelu vCLU wejdź w **Plugins → Repositories**, dodaj `https://github.com/VonXavier/vclu-plugin` i zainstaluj **Gree**.
-2. Wtyczka poprosi o **uprawnienie** UDP na porcie **7000** (to port, na którym Gree rozmawia z aplikacją), w tym rozgłoszenie, żeby znaleźć klimatyzatory. Zatwierdź je na stronie **Plugins**. Nic więcej nie potrzebuje.
+2. Wtyczka poprosi o **uprawnienie** UDP na porcie **7000** (to port, na którym Gree rozmawia z aplikacją), w tym rozgłoszenie, żeby znaleźć klimatyzatory. Zatwierdź je na stronie **Plugins**. Nic więcej nie potrzebuje. Od 0.3.0 także `lan`: tylko do odczytania adresu podsieci domowej.
 
 > Wtyczka z kreatorem **nie uruchomi się, dopóki jej nie skonfigurujesz** (w logach: `skipping ...: not configured`). To normalne, przejdź do kroku 3.
 
@@ -176,3 +176,8 @@ Klimatyzator można równolegle sterować pilotem i aplikacją Gree+. Nic się n
 | `odpowiada, ale nie protokolem AES-ECB` | Nowszy moduł Wi-Fi (GCM), jeszcze nieobsługiwany |
 | Polecenie nie dociera, w logach `polecenie nie dotarlo` | Klimatyzator mógł odrzucić wartość (np. temperatura poza zakresem trybu). Sprawdź, czy działa pilotem |
 | Temperatura w pokoju wygląda źle | Ustaw `tempOffset` w `create()` (krok 5) |
+
+## Nowe w 0.3.0
+
+- vCLU 1.15+: kreator sam odczytuje podsieć domową, gdy pole podsieci jest puste. Wtyczka prosi w tym celu o nowe uprawnienie `lan` (trzeba je zatwierdzić na stronie Plugins).
+- Własny kafel klimatyzacji do dashboardu (temperatura, nastawa, włącznik). W module: `section:widget("gree.klimat", "salon", "Salon", { id = "<adres MAC>" })`. Bez `id` pokazuje pierwsze urządzenie.

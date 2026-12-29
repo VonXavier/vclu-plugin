@@ -129,6 +129,11 @@
       "type": "boolean", "default": false, "showIf": { "dashboard": true },
       "label": { "pl": "Dashboard w aplikacji vclu poza domem (przez chmurę)", "en": "Dashboard in the vclu app away from home (via cloud)" }
     },
+    "dashboardLan": {
+      "type": "boolean", "default": false, "showIf": { "dashboard": true },
+      "label": { "pl": "Dashboard w aplikacji vclu tylko w domu (bez chmury)", "en": "Dashboard in the vclu app only at home (no cloud)" },
+      "description": { "pl": "Podgląd kamer w aplikacji działa tylko w sieci domowej, nigdy przez chmurę. Ma pierwszeństwo przed opcją „poza domem”. Wymaga vCLU 1.17+", "en": "The cameras show in the app only on the home network, never through the cloud. Wins over the away-from-home option. Needs vCLU 1.17+" }
+    },
     "dashboardPin": {
       "type": "string", "showIf": { "dashboard": true },
       "label": { "pl": "PIN dashboardu (opcjonalnie)", "en": "Dashboard PIN (optional)" },

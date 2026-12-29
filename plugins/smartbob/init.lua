@@ -23,7 +23,7 @@
     light (opts.brightness = true when it dims), cover (0 closed .. 100 open), text (a text sensor).
 ]]
 
-local VERSION = "0.2.0"
+local VERSION = "0.3.0"
 
 local plugin = Plugin:new("smartbob", {
     name = "Smartbob",
@@ -886,7 +886,7 @@ plugin:moduleCode(function(cfg, rows)
         local as = tostring(r.expose or "none")
         local kind = tostring(r.kind or "")
         local info = decode(r.extra) or {}
-        if (EXPOSE_OK[as] or grenton ~= "") and OPT_KEYS[kind] and validDevice(r.device) and parseId(r.entity) then
+        if (EXPOSE_OK[as] or grenton ~= "" or (tonumber(r.maxOn) or 0) > 0) and OPT_KEYS[kind] and validDevice(r.device) and parseId(r.entity) then
             local id = slug(r.id)
             if id == "" or seen[id] then id = id .. "_" .. i end
             seen[id] = true
@@ -899,6 +899,13 @@ plugin:moduleCode(function(cfg, rows)
             local label = (tostring(r.name or id):gsub("%s+", " "))
             out[#out + 1] = string.format("local %s = sb:entity(%s, %s, %s) -- %s", v, q(r.device), q(r.entity), lit(opts), label)
 
+            local limit = tonumber(r.maxOn)
+            if not (limit and limit > 0 and (kind == "switch" or kind == "light")) then limit = nil end
+            if limit and not EXPOSE_OK[as] then
+                -- limit czasu bez wystawiania: ukryty uchwyt tylko dla strażnika
+                out[#out + 1] = string.format("local h%d = expose(%s, %s, { name = %s, mqtt = false, homekit = false })",
+                    i, v, q(kind), q(trim(r.name) ~= "" and trim(r.name) or id))
+            end
             if EXPOSE_OK[as] then
                 local o = { "path = " .. q("smartbob." .. id), "name = " .. q(trim(r.name) ~= "" and trim(r.name) or id) }
                 if as == "number" or as == "temperature" then
@@ -909,7 +916,12 @@ plugin:moduleCode(function(cfg, rows)
                     o[#o + 1] = "readonly = true"
                 end
                 if trim(r.area) ~= "" then o[#o + 1] = "area = " .. q(trim(r.area)) end
-                out[#out + 1] = string.format("expose(%s, %s, { %s })", v, q(as), table.concat(o, ", "))
+                out[#out + 1] = string.format("%sexpose(%s, %s, { %s })",
+                    limit and ("local h" .. i .. " = ") or "", v, q(as), table.concat(o, ", "))
+            end
+            -- :maxOn jest od vCLU 1.16
+            if limit and (not EXPOSE_OK[as] or as == "switch" or as == "light") then
+                out[#out + 1] = string.format("if h%d and h%d.maxOn then h%d:maxOn(%d) end", i, i, i, math.floor(limit * 60))
             end
 
             if grenton ~= "" then

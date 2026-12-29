@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.15.1
+# Analiza Grenton (@vonxavier/analiza) 0.16.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -23,6 +23,10 @@ moduł ładuje się wcześniej, strona jest na jego porcie. Wpisz wtedy ten port
 | Zdrowie | dla każdego CLU: czas odpowiedzi, czas pracy, restarty, błędy; lista wszystkich obiektów i stanów |
 | Audyt | pętle, odwołania do nieistniejących obiektów, nieużywane wejścia, wyjścia i skrypty, domyślne nazwy |
 | Mapa | co czym steruje, z kodem zdarzeń i skryptów |
+
+## Nowe w 0.16.0
+
+- Od vCLU 1.17 powiadomienia wysyłane do wszystkich mają własnego nadawcę `analiza`: na stronie Powiadomienia można go osobno wyciszyć albo wybrać mu kanały. Powiadomienia tylko dla administratorów i na starszym vCLU idą jak dotąd. Po aktualizacji otwórz kreator i zapisz moduł ponownie.
 
 ## Nowe w 0.2.0
 
