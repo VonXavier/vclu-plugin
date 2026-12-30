@@ -1,25 +1,24 @@
 {
   "code": true,
   "settings": {
-    "title": { "type": "string", "default": "Auto", "label": { "pl": "Nazwa dashboardu", "en": "Dashboard name" } },
+    "title": { "type": "string", "required": true, "label": { "pl": "Nazwa dashboardu (wpisz, np. Auto)", "en": "Dashboard name (type one, e.g. Auto)" } },
     "pin": { "type": "string", "default": "", "label": { "pl": "PIN dla bram (4 cyfry, puste = bez PIN-u)", "en": "Gate PIN (4 digits, empty = none)" },
       "description": { "pl": "Z PIN-em bramy trafiają na osobny ekran. PIN wpisujesz raz w telefonie", "en": "With a PIN, gates go to a separate screen. You enter it once on the phone" } },
     "roles": { "type": "string", "default": "", "label": { "pl": "Rola z chmury (puste = wszyscy)", "en": "Cloud role (empty = all)" } },
-    "confirm": { "type": "boolean", "default": true, "label": { "pl": "Bramy, impulsy i sceny: samochód najpierw pyta", "en": "Gates, pulses and scenes: the car asks first" } },
+    "confirm": { "type": "boolean", "default": true, "label": { "pl": "Impulsy i sceny: samochód najpierw pyta", "en": "Pulses and scenes: the car asks first" } },
     "pulse": { "type": "number", "default": 1000, "min": 100, "max": 10000, "unit": "ms", "label": { "pl": "Długość impulsu", "en": "Pulse length" } }
   },
   "devices": {
-    "discover": true,
-    "max": 500,
+    "max": 100,
     "fields": {
-      "id": { "type": "string", "readonly": true, "label": { "pl": "Znaleziono jako", "en": "Found as" } },
-      "object": { "type": "object", "required": true, "label": { "pl": "Obiekt", "en": "Object" } },
+      "object": { "type": "object", "bind": "wybor", "direction": "to-plugin", "label": { "pl": "Obiekt z listy", "en": "Object" },
+        "description": { "pl": "Dla sceny zostaw puste", "en": "Leave empty for a scene" } },
       "kind": {
         "type": "enum",
-        "default": "none",
-        "options": ["none", "toggle", "pulse", "gate", "cover", "scene"],
+        "required": true,
+        "default": "toggle",
+        "options": ["toggle", "pulse", "gate", "cover", "scene"],
         "optionLabels": {
-          "none": { "pl": "Nie pokazuj", "en": "Don't show" },
           "toggle": { "pl": "Przełącznik (światło, gniazdo)", "en": "Toggle (light, socket)" },
           "pulse": { "pl": "Przycisk z impulsem", "en": "Pulse button" },
           "gate": { "pl": "Brama / garaż", "en": "Gate / garage" },
@@ -28,12 +27,13 @@
         },
         "label": { "pl": "Na ekranie auta", "en": "On the car screen" }
       },
-      "name": { "type": "string", "required": true, "label": { "pl": "Napis na przycisku", "en": "Button label" },
-        "description": { "pl": "Do 12 znaków, dłuższy auto utnie", "en": "Up to 12 characters, the car cuts longer ones" } },
+      "scene": { "type": "string", "showIf": { "kind": "scene" }, "label": { "pl": "Scena (ścieżka, np. scene:wyjscie)", "en": "Scene (path, e.g. scene:leave)" } },
+      "name": { "type": "string", "label": { "pl": "Napis na przycisku", "en": "Button label" },
+        "description": { "pl": "Do 12 znaków, dłuższy auto utnie. Puste = nazwa obiektu", "en": "Up to 12 characters. Empty = the object's name" } },
       "order": { "type": "number", "default": 0, "min": 0, "max": 99, "label": { "pl": "Kolejność", "en": "Order" },
         "description": { "pl": "1 = pierwszy; 0 = na końcu", "en": "1 = first; 0 = at the end" } },
-      "state": { "type": "object", "label": { "pl": "Kontaktron bramy (opcjonalnie)", "en": "Gate contact sensor (optional)" },
-        "description": { "pl": "Tylko dla bramy: wartość 1 = zamknięta", "en": "Gates only: value 1 = closed" } }
+      "state": { "type": "object", "bind": "wybor", "direction": "to-plugin", "showIf": { "kind": "gate" }, "label": { "pl": "Kontaktron bramy (opcjonalnie)", "en": "Gate contact sensor (optional)" },
+        "description": { "pl": "Wartość 1 = zamknięta", "en": "Value 1 = closed" } }
     }
   }
 }
