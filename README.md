@@ -14,7 +14,7 @@ Prosta induicyjna konfiguracja na zasadach "klik i działa". Pamiętaj, że w wi
 | [Automatyczny Dashboard](plugins/auto-dashboard/README.md) | Sam buduje dashboard ze świateł, ściemniaczy, rolet i czujników w vCLU, także dla aplikacji vclu. |
 | [Auto & Edit Dashboard](plugins/auto-edit-dashboard/README.md) | Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność, motywy, zdjęcie domu, pogoda i kamery. |
 | [Dashboard Total](plugins/dashboard-total/README.md) | Natywny dashboard vCLU: edycja w aplikacji, pokoje, sceny, plany, energia, wykresy i plan domu. |
-| [Car-Dash](plugins/car-dash/README.md) | Dashboard do samochodu (CarPlay i Android Auto): obiekty wybierane z listy w kreatorze, ekrany po 6 przycisków. |
+| [Car-Dash](plugins/car-dash/README.md) | Dashboard do samochodu (CarPlay i Android Auto): 6 przycisków wybieranych z listy w kreatorze. |
 | [BleBox](plugins/blebox/README.md) | Steruje urządzeniami switchBox, switchBoxD i gateBox po lokalnym HTTP, bez chmury. |
 | [Energetyczny Kompas](plugins/energetyczny-kompas/README.md) | Dane z Energetycznego Kompasu PSE: zalecenie „zużywaj / oszczędzaj” na bieżącą i następną godzinę, wiatr, fotowoltaika i zapotrzebowanie jako czujniki i sygnały dla Grentona. |
 | [Gree](plugins/gree/README.md) | Klimatyzatory Gree lokalnie po UDP, bez chmury: kreator znajduje je w sieci, termostat (temperatura, tryb, wentylator, nawiew) w Home Assistancie i HomeKit, włącz/wyłącz dla Grentona przez DOUT. |
