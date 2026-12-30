@@ -1,4 +1,4 @@
-# Car-Dash (@vonxavier/car-dash) 0.1.0
+# Car-Dash (@vonxavier/car-dash) 0.1.1
 
 Dashboard do samochodu: CarPlay i Android Auto w aplikacji vclu. Obiekty wybierasz z listy w kreatorze,
 a plugin zapisuje moduł z dashboardami [`:car()`](https://docs.vclu.pl/docs/mobile-app/car/lua/).
@@ -29,4 +29,5 @@ Wymagania: vCLU 1.17 lub nowszy, aplikacja vclu w telefonie.
 
 ## Zmiany
 
+- 0.1.1: plugin startuje od razu po instalacji (`"config": {}`). W 0.1.0 zostawał jako „not configured” i **Wykryj** nie działało.
 - 0.1.0: pierwsza wersja.
