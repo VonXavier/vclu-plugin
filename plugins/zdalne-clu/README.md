@@ -1,4 +1,4 @@
-# Zdalne CLU (@vonxavier/zdalne-clu) 0.2.0
+# Zdalne CLU (@vonxavier/zdalne-clu) 0.2.1
 
 Reguły „gdy X, zrób Y” na obiektach zdalnych CLU, klikane w kreatorze, bez pisania kodu. Działa na obiektach
 z fizycznych CLU Grenton i z innych instancji vCLU, które vCLU widzi jak lokalne
@@ -7,8 +7,6 @@ z fizycznych CLU Grenton i z innych instancji vCLU, które vCLU widzi jak lokaln
 Wymagania: vCLU 1.13 lub nowszy, projekt z Object Managera zaimportowany do vCLU
 (**Integracje → Grenton → OM Files**) i klucze szyfrowania CLU ustawione w wizardzie (krok 3).
 Ustawianie cech użytkownika CLU wymaga vCLU 1.11+ i firmware CLU, który tę cechę ma.
-
-> **Status:** generator modułu i silnik reguł sprawdzone na atrapach obiektów. Na żywym CLU jeszcze nie.
 
 ## Jak użyć
 

@@ -18,7 +18,7 @@
 
 local plugin = Plugin:new("xiaomi", {
     name = "Xiaomi",
-    version = "0.2.1",
+    version = "0.2.2",
     description = "Xiaomi Home devices through the cloud, signed in with a QR code"
 })
 if type(plugin.has) ~= "function" or not plugin:has("login") then

@@ -7,9 +7,6 @@ wpisujesz User Code z aplikacji, skanujesz kod QR i urządzenia z Twojego konta 
 Wymagania: vCLU 1.14 lub nowsze, konto w aplikacji Smart Life lub Tuya Smart z dodanymi urządzeniami i dostęp
 vCLU do internetu.
 
-> **Status:** wersja wstępna. Sprawdzona na symulacji serwera Tuya (podpisy i szyfrowanie zgodne z oficjalnym SDK
-> Tuya), jeszcze nie na prawdziwym koncie. Jeśli coś nie działa, zajrzyj do **Debug → Logs**.
-
 ## Co obsługuje
 
 | Urządzenie | Jako co |

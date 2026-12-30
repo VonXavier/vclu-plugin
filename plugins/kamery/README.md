@@ -1,4 +1,4 @@
-# Kamery Pro (@vonxavier/kamery) 0.3.0
+# Kamery Pro (@vonxavier/kamery) 0.3.1
 
 Kamery IP jako czujniki dla vCLU i Grentona. Plugin rozwija
 [tutorial „Kamery” z dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-26-kamery/): podgląd na
@@ -16,9 +16,6 @@ Co dostajesz:
 - **PTZ**: przyciski presetów i reguły „wejście Grentona → kamera obraca się do presetu”;
 - **tryb prywatności** dla kamer wewnętrznych, gdy ktoś jest w domu;
 - **powiadomienia** w aplikacji vclu, **domyślnie wyłączone**, włączasz je w ustawieniach pluginu.
-
-> **Status:** sprawdzony na atrapie vCLU i kamer (strumienie Hikvision i Dahua, ONVIF PullPoint, Reolink,
-> wykrywanie, moduł, dashboard, powiadomienia), w Lua 5.1 i 5.4. Na żywych kamerach jeszcze nie.
 
 Wymagania: vCLU 1.14 lub nowszy. Kamery ze stałym adresem IP. Do powiadomień, obecności i podglądu poza domem
 vCLU musi być sparowany z chmurą.

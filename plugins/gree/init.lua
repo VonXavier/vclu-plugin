@@ -33,7 +33,7 @@
     plugin znajduje klimatyzator rozgloszeniem UDP i sam sledzi zmiane adresu (DHCP).
 ]]
 
-local VERSION = "0.3.1"
+local VERSION = "0.3.2"
 
 local plugin = Plugin:new("gree", {
     name = "Gree",

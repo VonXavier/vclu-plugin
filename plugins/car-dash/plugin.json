@@ -1,7 +1,7 @@
 {
   "id": "car-dash",
   "name": "Car-Dash",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Dashboard do samochodu (CarPlay i Android Auto): 6 dużych przycisków, każdy wybierany z listy w kreatorze",
   "author": "VonXavier",
   "api": 2,

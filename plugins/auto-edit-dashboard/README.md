@@ -1,4 +1,4 @@
-# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.5.1
+# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.5.2
 
 Automatyczny dashboard z edycją w aplikacji vclu. Dashboardy (zakładki u góry):
 
@@ -44,7 +44,6 @@ sekcja na głównej (jak pogoda) albo wyłączona. Powiadomienia o nowych pozycj
 - Wrażliwe przełączniki (słowa BRAMA, GARAZ, ALARM, ZAMEK, DRZWI) nie są widoczne w aplikacji przez chmurę, a w domu działają dopiero po przytrzymaniu.
 
 ## Ograniczenia
-- Przetestowana w sandboxie vCLU; kreator i aplikacja na żywym vCLU jeszcze nie.
 - Strony są stałą pulą 6 dashboardów; nieużywane są ukryte tylko w pasku zakładek.
 - Wybrany obiekt w edytorze jest wspólny dla wszystkich.
 - Listy wyboru mogą się odświeżyć dopiero po ponownym otwarciu dashboardu.
@@ -56,8 +55,8 @@ sekcja na głównej (jak pogoda) albo wyłączona. Powiadomienia o nowych pozycj
 - Motyw „Dzień / noc”: jasny od 7:00 do 19:00, w nocy ciemny (na vCLU 1.17+ zmienia się sam).
 
 ## Zmiany
-- 0.4.0: przenoszenie sekcji między stronami, zmiana kolejności stron. Niesprawdzona na żywym vCLU.
-- 0.3.0: własne strony (podział obiektów na zakładki), lista zakupów jako zakładka lub sekcja. Niesprawdzona na żywym vCLU.
+- 0.4.0: przenoszenie sekcji między stronami, zmiana kolejności stron.
+- 0.3.0: własne strony (podział obiektów na zakładki), lista zakupów jako zakładka lub sekcja.
 - 0.2.0: motywy, zdjęcie domu, tapeta, pogoda, kamery, rozmiary i ikony kafli, zakładki widok/układ.
 - 0.1.1: edytor i widok domyślnie za logowaniem, wrażliwe przełączniki z przytrzymaniem, ostrzeżenie o złym PIN-ie.
 - 0.1.0: pierwsza wersja.

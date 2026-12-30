@@ -15,7 +15,7 @@
     execute(0, "funkcja()") (bez "return", CLU dokleja go sam).
 ]]
 
-local VERSION = "0.2.0"
+local VERSION = "0.2.1"
 
 local plugin = Plugin:new("zdalne-clu", {
     name = "Zdalne CLU",

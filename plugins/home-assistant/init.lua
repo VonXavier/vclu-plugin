@@ -22,7 +22,7 @@
 
 local plugin = Plugin:new("home-assistant", {
     name = "Home Assistant",
-    version = "0.3.3",
+    version = "0.3.4",
     description = "Home Assistant entities as vclu objects, optionally linked to Grenton objects"
 })
 if type(plugin.discover) ~= "function" or type(plugin.moduleCode) ~= "function" then

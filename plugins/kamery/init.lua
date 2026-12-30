@@ -29,7 +29,7 @@
         brama:gotoPreset("2")
 ]]
 
-local VERSION = "0.3.0"
+local VERSION = "0.3.1"
 
 local plugin = Plugin:new("kamery", {
     name = "Kamery Pro",

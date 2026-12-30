@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.16.0"
+local VERSION = "0.16.1"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {

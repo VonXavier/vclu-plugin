@@ -1,4 +1,4 @@
-# Vaillant eBusd (@vonxavier/vaillant) 0.2.1
+# Vaillant eBusd (@vonxavier/vaillant) 0.2.2
 
 Kocioł lub pompa ciepła **Vaillant** w vCLU, Home Assistancie, HomeKit i Grentonie, przez
 [ebusd](https://github.com/john30/ebusd) i MQTT. Działa lokalnie, bez chmury Vaillanta.
@@ -8,10 +8,6 @@ Vaillant ── eBUS (2 żyły) ── adapter eBUS ── ebusd ── broker M
 ```
 
 **Ta wersja tylko czyta.** Niczego nie zapisuje do pieca ani regulatora (nie ma nawet uprawnienia do `/set`).
-
-> **Status:** sprawdzona w silniku vCLU z prawdziwym ebusd 26.1 i brokerem MQTT, na testowych telegramach,
-> z wbudowanym symulatorem oraz na odczytach z prawdziwego pieca Vaillant z regulatorem 700 (na atrapie vCLU).
-> Kreatora i wtyczki w działającym vCLU z prawdziwym piecem jeszcze nie sprawdzono.
 
 ## Nowe w 0.2.1
 

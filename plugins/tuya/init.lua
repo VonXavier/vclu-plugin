@@ -22,7 +22,7 @@
 
 local plugin = Plugin:new("tuya", {
     name = "Tuya",
-    version = "0.6.1",
+    version = "0.6.2",
     description = "Tuya / Smart Life devices through the cloud, signed in with a QR code"
 })
 -- vclu before 1.14 has neither the wizard sign-in nor MQTT to the internet

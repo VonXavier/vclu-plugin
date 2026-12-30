@@ -1,4 +1,4 @@
-# Zigbee (@vonxavier/zigbee) 0.2.1
+# Zigbee (@vonxavier/zigbee) 0.2.2
 
 Urządzenia Zigbee w vCLU przez Zigbee2MQTT, klikane w kreatorze, bez pisania kodu. Plugin robi to samo co
 [tutorial Zigbee w dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-7-zigbee/), ale dla
@@ -7,9 +7,6 @@ wszystkich urządzeń naraz: czujniki, światła, gniazda, rolety, termostaty i 
 Wymagania: vCLU 1.14 lub nowszy i Zigbee2MQTT podłączony do tego samego brokera MQTT co vCLU. Koordynator może być
 dowolny obsługiwany przez Zigbee2MQTT (np. SONOFF Dongle Plus, ConBee II): plugin z nim nie rozmawia, czyta tylko MQTT.
 Jeśli Zigbee2MQTT już działa, np. z Home Assistantem, nic nie trzeba parować od nowa. Jak postawić Zigbee2MQTT i sparować urządzenie: kroki 1 i 2 tutoriala.
-
-> **Status:** sprawdzony na atrapie vCLU połączonej z żywą siecią Zigbee (Zigbee2MQTT 2.14, ConBee II, 15 urządzeń):
-> lista, odczyty i sterowanie światłem. Kreatora i wtyczki w działającym vCLU jeszcze nie sprawdzono.
 
 ## Nowe w 0.2.1
 

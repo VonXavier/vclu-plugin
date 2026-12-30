@@ -12,7 +12,7 @@
         expose(t, "temperature", { path = "vaillant.700_z1roomtemp", name = "Salon" })
 ]]
 
-local VERSION = "0.2.1"
+local VERSION = "0.2.2"
 
 local plugin = Plugin:new("vaillant", {
     name = "Vaillant eBusd",
