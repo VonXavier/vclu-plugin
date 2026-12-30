@@ -1,12 +1,11 @@
 --[[
     @vonxavier/car-dash
-    The wizard lists registry objects, the user picks which go to the car screen, and the plugin
+    The user picks objects from the list in the wizard, and the plugin
     writes a module with Dashboard.new(...):car() dashboards, at most 6 widgets each (vclu 1.17+).
 ]]
 
-local VERSION = "0.1.1"
+local VERSION = "0.2.0"
 local PER_SCREEN = 6
-local MAX_ROWS = 500
 
 local plugin = Plugin:new("car-dash", {
     name = "Car-Dash",
@@ -19,56 +18,11 @@ local KINDS = { toggle = true, pulse = true, gate = true, cover = true, scene = 
 local function trim(s) return (tostring(s or ""):match("^%s*(.-)%s*$")) end
 local function q(s) return string.format("%q", tostring(s)) end
 
-local function registry()
-    local ok, reg = pcall(function() return _registry or _ end)
-    if ok and type(reg) == "table" and type(reg.list) == "function" then return reg end
-    return nil
-end
-
--- only what a button can drive: CLU outputs, dimmers, covers, lights and scenes,
--- and anything else in the registry that can be switched, opened or executed
-local function controllable(reg, path)
-    if path:match("^scene:") then return true end
-    local prefix = path:match("^CLU%w+%.(%u%u%u)%w*$")
-    if prefix == "DOU" or prefix == "DIM" or prefix == "ROL" or prefix == "LED" then return true end
-    if prefix then return false end
-    local ok, yes = pcall(function()
-        local o = reg:get(path)
-        return type(o) == "table" and (o.switchOn ~= nil or o.open ~= nil or o.execute ~= nil)
-    end)
-    return ok and yes or false
-end
-
+-- The pick list of the wizard exists only for fields with "bind": the core lists the home
+-- objects and links the pick to this control. Nothing is done with the values.
 plugin:onInit(function()
+    plugin:control("wybor", function() return nil end, function() end)
     plugin:log("info", "Car-Dash " .. VERSION)
-end)
-
-plugin:discover(function(cfg, done)
-    local reg = registry()
-    if not reg then
-        done(nil, "Plugin nie ma dostępu do rejestru: dodaj obiekty ręcznie")
-        return
-    end
-    local ok, list = pcall(reg.list, reg)
-    if not ok or type(list) ~= "table" then
-        done(nil, "Nie udało się odczytać rejestru: " .. tostring(list))
-        return
-    end
-    local rows = {}
-    for _, e in ipairs(list) do
-        local path = type(e) == "table" and tostring(e.path or "") or ""
-        if path ~= "" and controllable(reg, path) then
-            local name = trim(e.name)
-            rows[#rows + 1] = { id = path, object = path, name = name ~= "" and name or path, kind = "none" }
-        end
-    end
-    table.sort(rows, function(a, b) return a.name < b.name end)
-    for i = #rows, MAX_ROWS + 1, -1 do rows[i] = nil end
-    if #rows == 0 then
-        done(nil, "Nie znaleziono obiektów do sterowania w rejestrze")
-    else
-        done(rows)
-    end
 end)
 
 local RUNTIME = [==[
@@ -88,20 +42,25 @@ end
 
 local function add(s, it)
     local p = it.path
+    local name = it.name
+    if name == "" then
+        local o = _:get(p)
+        name = (o and o._name) or p
+    end
     local opts = it.confirm and { remote = { confirm = true } } or nil
     if it.kind == "toggle" then
-        s:toggle(it.id, it.name, "lightbulb",
+        s:toggle(it.id, name, "lightbulb",
             function()
                 local v = read(p, "getValue")
                 return v == true or (tonumber(v) or 0) > 0
             end,
             function(on) call(p, on and "switchOn" or "switchOff") end)
     elseif it.kind == "pulse" then
-        s:button(it.id, it.name, "lightning", function() call(p, "switchOn", PULSE) end, opts)
+        s:button(it.id, name, "lightning", function() call(p, "switchOn", PULSE) end, opts)
     elseif it.kind == "scene" then
-        s:button(it.id, it.name, "play-circle", function() call(p, "execute") end, opts)
+        s:button(it.id, name, "play-circle", function() call(p, "execute") end, opts)
     elseif it.kind == "cover" then
-        s:cover(it.id, it.name, "window", {
+        s:cover(it.id, name, "window", {
             getPosition = function() return read(p, "getPosition") end,
             open = function() call(p, "open") end,
             close = function() call(p, "close") end,
@@ -120,8 +79,7 @@ local function add(s, it)
                 return "open"
             end
         end
-        if it.confirm then g.remote = { confirm = true } end
-        s:gate(it.id, it.name, g)
+        s:gate(it.id, name, g)
     end
 end
 
@@ -138,14 +96,15 @@ end
 local function selected(rows)
     local out, seen = {}, {}
     for i, r in ipairs(rows) do
+        local kind = tostring(r.kind or "toggle")
         local path = trim(r.object)
-        local kind = tostring(r.kind or "none")
+        if kind == "scene" and trim(r.scene) ~= "" then path = trim(r.scene) end
         if path ~= "" and KINDS[kind] and not seen[path .. kind] then
             seen[path .. kind] = true
             local order = tonumber(r.order) or 0
             local name = trim(r.name)
             out[#out + 1] = {
-                path = path, kind = kind, name = name ~= "" and name or path,
+                path = path, kind = kind, name = name,
                 state = trim(r.state), order = order > 0 and order or 1000, index = i,
             }
         end
@@ -160,7 +119,7 @@ end
 local function itemCode(it, n, confirm)
     local f = { "id = " .. q("w" .. n), "kind = " .. q(it.kind), "path = " .. q(it.path), "name = " .. q(it.name) }
     if it.kind == "gate" and it.state ~= "" then f[#f + 1] = "state = " .. q(it.state) end
-    if confirm and (it.kind == "gate" or it.kind == "pulse" or it.kind == "scene") then f[#f + 1] = "confirm = true" end
+    if confirm and (it.kind == "pulse" or it.kind == "scene") then f[#f + 1] = "confirm = true" end
     return "        { " .. table.concat(f, ", ") .. " },"
 end
 
@@ -189,7 +148,7 @@ plugin:moduleCode(function(cfg, rows)
     end
     if badPin then out[#out + 1] = "-- PIN musi mieć 4 cyfry: bramy pominięte, popraw PIN w kreatorze" end
     if #plain + #secured == 0 then
-        out[#out + 1] = "-- nic nie wybrano: ustaw „Na ekranie auta” przy obiektach"
+        out[#out + 1] = "-- nic nie wybrano: dodaj obiekty w kroku Urządzenia"
         out[#out + 1] = ""
         return table.concat(out, "\n")
     end
