@@ -23,7 +23,7 @@
     light (opts.brightness = true when it dims), cover (0 closed .. 100 open), text (a text sensor).
 ]]
 
-local VERSION = "0.3.1"
+local VERSION = "0.3.2"
 
 local plugin = Plugin:new("smartbob", {
     name = "Smartbob",

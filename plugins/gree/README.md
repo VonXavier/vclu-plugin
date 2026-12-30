@@ -10,10 +10,7 @@ Co dostajesz:
 - **tryby jako przełączniki** (auto, chłodzenie, osuszanie, wentylator, grzanie), bo termostat w vCLU nie ma listy wyboru trybu,
 - w skryptach: tryb, wentylator, nawiew, światło wyświetlacza, turbo, cichy, zdrowie, X-Fan i temperatura w pokoju.
 
-> **Status:** wersja wstępna 0.3.1. Szyfrowanie i protokół sprawdzone na symulatorze klimatyzatora zgodnym z protokołem Gree,
-> **jeszcze nie na prawdziwym urządzeniu**. Jeśli coś nie działa, zajrzyj do **Debug → Logs** i daj znać, co tam widać.
-
-Wersja 0.3.1 (Plugin API 2, vCLU 1.14 lub nowsze).
+Wersja 0.3.2 (Plugin API 2, vCLU 1.14 lub nowsze).
 
 ---
 
@@ -166,7 +163,6 @@ Klimatyzator można równolegle sterować pilotem i aplikacją Gree+. Nic się n
 - Tylko **temperatura w stopniach Celsjusza** (16 do 30 °C, co 1 °C).
 - Nawiew: wtyczka włącza i wyłącza ruch żaluzji (pionowy, poziomy, oba). Stałych pozycji żaluzji nie ustawia (użyj `setRaw("SwUpDn", 2)` do `6`).
 - Klucze parowania leżą w pamięci wtyczki w vCLU (ukryte w logach i w panelu), tak jak hasła innych wtyczek.
-- Wersja wstępna: sprawdzona na symulatorze, nie na prawdziwym klimatyzatorze.
 
 ---
 

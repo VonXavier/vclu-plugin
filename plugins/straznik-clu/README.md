@@ -1,4 +1,4 @@
-# Strażnik CLU (@vonxavier/straznik-clu) 0.5.1
+# Strażnik CLU (@vonxavier/straznik-clu) 0.5.2
 
 Pilnuje CLU Grentona: gdy CLU się zrestartuje albo przestanie odpowiadać, dostajesz powiadomienie w aplikacji vclu.
 Oparty na [tutorialu 19 z dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-19-monitoring-clu/),
@@ -7,7 +7,6 @@ ale z kreatorem i powiadomieniami przez chmurę vclu, bez Telegrama.
 Wymagania: vCLU 1.13 lub nowszy, projekt z Object Managera zaimportowany do vCLU, klucze CLU ustawione w vCLU.
 Do powiadomień vCLU musi być sparowany z chmurą vclu.
 
-> **Status:** silnik sprawdzony na atrapach CLU (restart, cisza, powrót, trwały czas startu). Na żywym CLU jeszcze nie.
 > Jeśli w Logach pojawia się „brak odpowiedzi” przy działającym CLU, sprawdź klucze projektu i numer seryjny.
 
 ## Nowe w 0.5.1

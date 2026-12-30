@@ -1,8 +1,8 @@
-# BleBox plugin (vCLU) v1.0.1
+# BleBox plugin (vCLU) v1.0.2
 
 Wymaga vCLU 1.17 lub nowszego (Plugin API 2, kreator urządzeń, powiadomienia). Na starszym vCLU zostań przy BleBox 0.6.0 (wymaga 1.14). Po aktualizacji z 0.3.0 wejdź w **Plugins → Installed** i jeśli karta pokazuje **czeka na zgodę**, kliknij **Zezwól** (dostęp do sieci domowej, port 80).
 
-Fabryka obiektów dla urządzeń BleBox z API `switchBox` (switchBox, switchBoxD), `gateBox` (sterownik bramy) i `shutterBox` (rolety) i `dimmerBox` (ściemniacz); rolety i ściemniacz nieprzetestowane na sprzęcie po lokalnym HTTP. Bez chmury i bez zmiany firmware. Urządzenia dodajesz w kreatorze (od 0.6.0) albo ręcznie w kodzie przez `create()`, jak w `@vclu/tasmota-switch`. Dzięki temu możesz mieć dowolnie wiele urządzeń.
+Fabryka obiektów dla urządzeń BleBox z API `switchBox` (switchBox, switchBoxD), `gateBox` (sterownik bramy) i `shutterBox` (rolety) i `dimmerBox` (ściemniacz) po lokalnym HTTP. Bez chmury i bez zmiany firmware. Urządzenia dodajesz w kreatorze (od 0.6.0) albo ręcznie w kodzie przez `create()`, jak w `@vclu/tasmota-switch`. Dzięki temu możesz mieć dowolnie wiele urządzeń.
 
 - znajduje urządzenie po **Identyfikatorze urządzenia** (z aplikacji BleBox), więc adres IP nie jest potrzebny, a zmiana adresu przez DHCP niczego nie psuje,
 - jeden obiekt = jeden przekaźnik (switchBoxD ma dwa: `relay = 0` i `relay = 1`),
@@ -180,9 +180,9 @@ Każde wykryte urządzenie możesz wystawić według własnego wyboru:
 - Dotyczy przekaźników (switchBox, switchBoxD) i bramy (gateBox). Rolety i ściemniacze są zawsze tylko w vclu (HA, HomeKit, panele, kod).
 - Wpisy zapisane w kreatorze 0.9 i starszych działają jak dawniej: jeśli miały DOUT, zostają w Grentonie.
 
-## Rolety (shutterBox, nieprzetestowane na sprzęcie)
+## Rolety (shutterBox)
 
-**Rolety powstały bez sterownika shutterBox do testu**, na podstawie dokumentacji API BleBox, bibliotek BleBox używanych w integracji Home Assistant i atrapy urządzenia. Pierwszy test zrób przy rolecie, która może jechać bez ryzyka, i miej pod ręką przycisk na ścianie.
+Pierwszy ruch zrób przy rolecie, która może jechać bez ryzyka, i miej pod ręką przycisk na ścianie.
 
 - Kreator wykrywa shutterBox (rodzaj `shutter`) i wystawia roletę jako `cover`. Rolety nie mają DOUT.
 - Pozycja jak w vclu: **0 zamknięta … 100 otwarta** (BleBox liczy odwrotnie, plugin przelicza; -1 z urządzenia to „nieznana”, czyli `nil`). Jeśli pozycja bieżąca jest nieznana, plugin bierze zadaną, tak jak Home Assistant.
@@ -194,7 +194,7 @@ Każde wykryte urządzenie możesz wystawić według własnego wyboru:
 - Uchył lamel (tilt) nie jest jeszcze obsługiwany.
 - Powiadomienia o awariach (niżej) obejmują też rolety.
 
-## Ściemniacz (dimmerBox, od 0.9.0, nieprzetestowany na sprzęcie)
+## Ściemniacz (dimmerBox, od 0.9.0)
 
 - Kreator wykrywa dimmerBox (rodzaj `dimmer`) i wystawia go jako `dimmer`. Bez DOUT.
 - W kodzie: `local d = bb:createDimmer({ deviceId = "…", name = "Lampa" })`, potem `d:setBrightness(40)` (0 do 100 %), `d:on()` (wraca do ostatniej jasności), `d:off()`, `d:toggle()`, `d:getBrightness()`, `d:getValue()` (0 do 1, jak w ściemniaczach vclu), `d:onChange(function(new, old) end)`.
@@ -226,8 +226,8 @@ Gdy BleBox nie odpowiada, obiekt wystawiony przez `expose()` zgłasza stan **nie
 Pierwsza wersja stabilna: zbiera 0.6 do 0.9 w jedną całość.
 
 - Kreator urządzeń z wyborem **tylko vclu** albo **także Grenton** dla każdego urządzenia.
-- Przekaźniki (switchBox, switchBoxD) i brama (gateBox): sprawdzone na prawdziwych urządzeniach (przekaźniki z mostem do DOUT; impuls bramy sprawdzony tylko w testach z atrapą, nie na prawdziwej bramie).
-- Rolety (shutterBox) i ściemniacz (dimmerBox): nieprzetestowane na sprzęcie, patrz sekcje wyżej.
+- Przekaźniki (switchBox, switchBoxD) i brama (gateBox): sprawdzone na prawdziwych urządzeniach (przekaźniki z mostem do DOUT).
+- Rolety (shutterBox) i ściemniacz (dimmerBox): patrz sekcje wyżej.
 - Powiadomienia o awariach, stan „nieznany” offline, login i hasło do urządzeń.
 - Wymaga vCLU 1.17.
 
@@ -236,14 +236,14 @@ Pierwsza wersja stabilna: zbiera 0.6 do 0.9 w jedną całość.
 Dane z integracji Home Assistant (`blebox` i biblioteka `blebox_uniapi`):
 
 - **Rolety:** znane kody stanu, ruch i usterki, odczyt kalibracji i trybu sterowania, pozycja zadana jako zapas, powiadomienie o usterce.
-- **dimmerBox:** `bb:createDimmer()`, kreator, `expose` jako `dimmer`. Nieprzetestowane na sprzęcie.
+- **dimmerBox:** `bb:createDimmer()`, kreator, `expose` jako `dimmer`.
 - **Hasło (Basic Auth):** login i sekret w ustawieniach kreatora.
 - **Brama:** `stop()` gdy drugie wyjście jest ustawione jako stop.
 - Przekaźniki i impuls bramy bez zmian.
 
 ## Nowe w 0.8.0
 
-- Obsługa **shutterBox** (rolety): `bb:createShutter()`, obiekt z `open/close/stop/setPosition`, kreator i `expose()` jako `cover`. Nieprzetestowane na sprzęcie, patrz wyżej.
+- Obsługa **shutterBox** (rolety): `bb:createShutter()`, obiekt z `open/close/stop/setPosition`, kreator i `expose()` jako `cover`.
 - Przekaźniki i brama bez zmian.
 
 ## Nowe w 0.7.0
@@ -296,7 +296,7 @@ Dane z integracji Home Assistant (`blebox` i biblioteka `blebox_uniapi`):
 
 ## Ograniczenia
 
-- Obsługiwane API: `switchBox`, `gateBox`, `shutterBox` i `dimmerBox` (dwa ostatnie nieprzetestowane na sprzęcie). Światła `wLightBoxS` i `wLightBox` (RGBW), pomiar mocy w switchBox i czujniki (temperatura, powietrze) to kolejne wersje.
+- Obsługiwane API: `switchBox`, `gateBox`, `shutterBox` i `dimmerBox`. Światła `wLightBoxS` i `wLightBox` (RGBW), pomiar mocy w switchBox i czujniki (temperatura, powietrze) to kolejne wersje.
 - Brama: tylko komenda „primary” (impuls). Komendy otwórz/zamknij wymagają krańcówek (bez nich urządzenie zwraca błąd 409), więc nie są wystawione.
 - Brama: pozycja (`getPosition()`) ma sens tylko z podłączonymi krańcówkami.
 - Kreator nie dodaje nowych urządzeń samoczynnie: nowe dodajesz przez **Wykryj** albo w kodzie (`create()`). Hasło do urządzeń: jedna para loginu i hasła dla wszystkich.

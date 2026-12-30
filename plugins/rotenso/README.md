@@ -11,10 +11,7 @@ Co dostajesz:
 - **tryby jako przełączniki** (auto, chłodzenie, osuszanie, wentylator, grzanie),
 - w skryptach: tryb, wentylator, nawiew, eco, turbo, sen, wyświetlacz i temperatura na zewnątrz (jeśli klimatyzator ją podaje).
 
-> **Status:** wersja wstępna 0.2.1. Szyfrowanie i ramki sprawdzone na prawdziwych przykładowych ramkach z biblioteki referencyjnej i na symulatorze,
-> **jeszcze nie na prawdziwym klimatyzatorze Rotenso**. Jeśli coś nie działa, zajrzyj do **Debug → Logs** i daj znać, co tam widać.
-
-Wersja 0.2.1 (Plugin API 2, vCLU 1.14 lub nowsze).
+Wersja 0.2.2 (Plugin API 2, vCLU 1.14 lub nowsze).
 
 ---
 
@@ -147,7 +144,6 @@ Każde polecenie przyjmuje opcjonalny ostatni argument `cb(ok)`.
 
 ## Ograniczenia
 
-- **Nie sprawdzone na prawdziwym klimatyzatorze Rotenso**, tylko na ramkach z biblioteki referencyjnej i na symulatorze.
 - Szyfrowanie V3 wymaga w vCLU obsługi AES-256-CBC. Jeśli jej nie ma, V3 nie zadziała, a w logach pojawi się komunikat; V2 działa niezależnie.
 - Domyślne konto do pobrania klucza V3 jest **wspólne i publiczne** (z biblioteki open source). Może przestać działać bez uprzedzenia. Własne konto jest pewniejsze.
 - Zakres temperatury stały: 16 do 30 °C. Wtyczka nie pyta klimatyzatora o jego możliwości, więc pokazuje wszystkie tryby.

@@ -15,7 +15,7 @@
     The other way (Home Assistant entities in vclu) is the Home Assistant plugin.
 ]]
 
-local VERSION = "0.2.0"
+local VERSION = "0.2.1"
 
 local plugin = Plugin:new("grenton-ha", {
     name = "Grenton",

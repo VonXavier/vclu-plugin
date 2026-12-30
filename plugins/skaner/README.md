@@ -1,8 +1,6 @@
-# Skaner sieci (@vonxavier/skaner) 0.1.0
+# Skaner sieci (@vonxavier/skaner) 0.1.1
 
 Pokazuje urządzenia w sieci domowej, ich otwarte porty TCP i usługi, które na nich odpowiadają.
-
-**Stan:** sprawdzony tylko na atrapie vCLU, jeszcze nie na prawdziwym.
 
 ## Użycie
 

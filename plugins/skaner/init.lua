@@ -11,7 +11,7 @@
     na żywych adresach.
 ]]
 
-local VERSION = "0.1.0"
+local VERSION = "0.1.1"
 
 local plugin = Plugin:new("skaner", {
     name = "Skaner sieci",

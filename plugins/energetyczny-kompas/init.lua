@@ -6,7 +6,7 @@
 --   pdgsz       zalecenie na każdą godzinę doby (usage_fcst: 0 zużywaj, 1 normalnie, 2 oszczędzaj, 3 ogranicz)
 --   his-wlk-cal generacja i zapotrzebowanie co 15 minut (jg konwencjonalna, wi wiatr, pv fotowoltaika, demand)
 
-local VERSION = "0.2.1"
+local VERSION = "0.2.2"
 
 local plugin = Plugin:new("energetyczny-kompas", {
     name = "Energetyczny Kompas",

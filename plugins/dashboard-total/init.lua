@@ -5,7 +5,7 @@
 
 local plugin = Plugin:new("dashboard-total", {
   name = "Dashboard Total",
-  version = "0.6.1"
+  version = "0.6.2"
 })
 
 local TEMPLATE = [==[

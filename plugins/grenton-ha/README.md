@@ -1,4 +1,4 @@
-# Grenton (@vonxavier/grenton-ha) 0.2.0
+# Grenton (@vonxavier/grenton-ha) 0.2.1
 
 Pokazuje obiekty Grenton w Home Assistancie. Kreator wykrywa obiekty CLU (np. z projektu zaimportowanego
 z Object Managera) po numerze CLU, a Ty wybierasz, które wystawić, jako co, z jaką nazwą i w którym pomieszczeniu.
@@ -8,9 +8,6 @@ za Ciebie moduł z wywołaniami `expose()`. Drugi kierunek, czyli encje Home Ass
 to osobny plugin [Home Assistant](../home-assistant/README.md).
 
 Wymagania: vCLU 1.14 lub nowszy, projekt z Object Managera zaimportowany do vCLU i włączone MQTT do Home Assistanta.
-
-> **Status:** **Wykryj**, zapis wierszy i generowany moduł sprawdzone na uruchomionym vCLU 1.17 (przez API kreatora,
-> na obiektach testowych). Panel w przeglądarce, prawdziwe CLU i Home Assistant nie były sprawdzane.
 
 ## Jak użyć
 

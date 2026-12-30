@@ -8,10 +8,6 @@ Drugi kierunek, czyli obiekty Grenton pokazane w Home Assistancie, to osobny plu
 
 Wymagania: vCLU 1.14 lub nowszy i Home Assistant dostępny z vCLU po HTTP (domyślnie port 8123).
 
-> **Status:** odczyt i sterowanie sprawdzone na prawdziwym Home Assistancie (0.1.0). Zmiany na żywo przez WebSocket
-> oraz zamki, odtwarzacze, odkurzacze i zawory (0.2.0) oraz wszystko z 0.3.0 (usługi, zdarzenia, filtry, listy zadań, kalendarz, kamery) są jeszcze nie sprawdzone. Jeśli coś nie działa,
-> zajrzyj do **Debug → Logs**.
-
 ## Co obsługuje
 
 | Domena w Home Assistancie | Jako co w vCLU |

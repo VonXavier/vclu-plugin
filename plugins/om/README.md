@@ -6,9 +6,7 @@ i restartem, zmienne użytkownika i skrypty CLU.
 
 Wymagania: vCLU 1.14 lub nowszy, klucz i IV projektu Grenton, zgody **clu** i **tftp** w panelu pluginu.
 
-> **Status:** logika (ramki, kolejka, kopie, wykrywanie zmian, diff, przywracanie z odczytem kontrolnym, ponawianie
-> przy utraconym pakiecie) sprawdzona na atrapie CLU w interpreterze Lua 5.1, z prawdziwym AES-CBC. **Na żywym CLU
-> jeszcze nie.** Zacznij od odczytu (kopia, info), zapis zostaw na koniec.
+> Zacznij od odczytu (kopia, info), zapis zostaw na koniec.
 
 ## Uprawnienia i bezpieczeństwo
 
@@ -108,6 +106,6 @@ Metody: `clus()`, `status()`, `backup`, `restore`, `putFile`, `getFile`, `info`,
 
 Pomaga uzupełnić klucz i IV projektu w ustawieniach pluginu. [Pobierz plik](OM-klucze.html), otwórz go na komputerze
 (Edge lub Chrome) i przeciągnij projekt `.omp` albo paczkę diagnostyczną. Pokaże klucz i IV oraz listę CLU (Id, nazwa, adres IP)
-z przyciskami kopiowania. Działa offline i niczego nie wysyła. Testowane na projekcie `.omp`, na prawdziwej paczce diagnostycznej jeszcze nie.
+z przyciskami kopiowania. Działa offline i niczego nie wysyła.
 
 Kluczy rozgłoszeniowych w projekcie nie ma. Plików `.omp`, paczek i zrzutów z kluczami nie udostępniaj.

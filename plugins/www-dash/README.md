@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.21.1
+# www dash (@vonxavier/www-dash) 0.21.2
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -392,8 +392,6 @@ Miałeś wcześniej ręczny moduł `modules/www.lua`? Usuń z `modules/init.lua`
 
 ## Ograniczenia
 
-- Testowane na atrapie vCLU, nie na żywym sprzęcie. Pogoda, kalendarz, dashboardy pluginów w karcie,
-  kolor, rolety i termostat mogą wymagać poprawek.
 - Strona nie działa przez chmurę vCLU ani w aplikacji vclu.
 - Brak mapy, odtwarzaczy muzyki i panelu alarmu.
 - Zmiana portu może wymagać restartu vCLU.

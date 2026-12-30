@@ -94,8 +94,8 @@
           "en": "Kind"
         },
         "description": {
-          "pl": "switch = przekaźnik, gate = brama (gateBox), shutter = roleta (shutterBox), dimmer = ściemniacz (dimmerBox). Rolety i ściemniacze nieprzetestowane na sprzęcie",
-          "en": "switch = relay, gate = gate (gateBox), shutter = roller shutter (shutterBox), dimmer = dimmer (dimmerBox). Shutters and dimmers not tested on hardware"
+          "pl": "switch = przekaźnik, gate = brama (gateBox), shutter = roleta (shutterBox), dimmer = ściemniacz (dimmerBox)",
+          "en": "switch = relay, gate = gate (gateBox), shutter = roller shutter (shutterBox), dimmer = dimmer (dimmerBox)"
         }
       },
       "relay": {

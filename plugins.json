@@ -9,7 +9,7 @@
     {
       "id": "skaner",
       "name": "Skaner sieci",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Skaner sieci domowej: urządzenia, otwarte porty TCP i usługi, z oznaczaniem nowych portów",
       "author": "VonXavier",
       "path": "plugins/skaner",
@@ -31,7 +31,7 @@
     {
       "id": "auto-edit-dashboard",
       "name": "Auto & Edit Dashboard",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "description": "Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność",
       "author": "VonXavier",
       "path": "plugins/auto-edit-dashboard",
@@ -42,7 +42,7 @@
     {
       "id": "dashboard-total",
       "name": "Dashboard Total",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "description": "Natywny dashboard vCLU: edycja w aplikacji, pokoje, sceny, plany, energia, wykresy, plan domu",
       "author": "VonXavier",
       "path": "plugins/dashboard-total",
@@ -53,7 +53,7 @@
     {
       "id": "car-dash",
       "name": "Car-Dash",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "description": "Dashboard do samochodu (CarPlay i Android Auto): 6 przycisków wybieranych z listy w kreatorze",
       "author": "VonXavier",
       "path": "plugins/car-dash",
@@ -64,8 +64,8 @@
     {
       "id": "blebox",
       "name": "BleBox",
-      "version": "1.0.1",
-      "description": "BleBox switchBox, switchBoxD, gateBox (brama), shutterBox (rolety) i dimmerBox (nieprzetestowane na sprzecie) po lokalnym HTTP, takze z haslem: kreator znajduje urzadzenia i podlacza je do DOUT dla Grentona",
+      "version": "1.0.2",
+      "description": "BleBox switchBox, switchBoxD, gateBox (brama), shutterBox (rolety) i dimmerBox po lokalnym HTTP, takze z haslem: kreator znajduje urzadzenia i podlacza je do DOUT dla Grentona",
       "author": "VonXavier",
       "path": "plugins/blebox",
       "category": "devices",
@@ -86,7 +86,7 @@
     {
       "id": "gree",
       "name": "Gree",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "description": "Klimatyzatory Gree lokalnie po UDP, bez chmury: kreator znajduje je w sieci, termostat w Home Assistancie i HomeKit, włącz/wyłącz dla Grentona przez DOUT",
       "author": "VonXavier",
       "path": "plugins/gree",
@@ -97,7 +97,7 @@
     {
       "id": "home-assistant",
       "name": "Home Assistant",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "description": "Encje Home Assistanta w vCLU jednym kliknięciem: światła, przełączniki, zamki, czujniki, rolety, termostaty, wentylatory, odtwarzacze, odkurzacze, listy zadań i sceny, zmiany na żywo, wywoływanie usług i zdarzenia, opcjonalnie z przypisaniem do obiektów Grenton",
       "author": "VonXavier",
       "path": "plugins/home-assistant",
@@ -108,7 +108,7 @@
     {
       "id": "grenton-ha",
       "name": "Grenton",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Obiekty Grenton w Home Assistancie: kreator wykrywa obiekty CLU po numerze, wybierasz które, jako co, z jaką nazwą i w którym pomieszczeniu; vCLU wystawia je przez MQTT",
       "author": "VonXavier",
       "path": "plugins/grenton-ha",
@@ -119,7 +119,7 @@
     {
       "id": "energetyczny-kompas",
       "name": "Energetyczny Kompas",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "description": "Dane z Energetycznego Kompasu PSE: zalecenie zużywaj/oszczędzaj na bieżącą i następną godzinę, wiatr, fotowoltaika i zapotrzebowanie jako czujniki i sygnały dla Grentona",
       "author": "VonXavier",
       "path": "plugins/energetyczny-kompas",
@@ -152,7 +152,7 @@
     {
       "id": "kamery",
       "name": "Kamery Pro",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "description": "Kamery IP jako czujniki: zdarzenia na żywo z Hikvision, Dahua, Reolink i ONVIF, kreator z wykrywaniem, obiekty Grenton, watchdog, galeria, PTZ, tryb prywatności i opcjonalne powiadomienia w aplikacji vclu",
       "author": "VonXavier",
       "path": "plugins/kamery",
@@ -163,7 +163,7 @@
     {
       "id": "om",
       "name": "OM: odczyt i zapis CLU",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "description": "Odczyt i zapis konfiguracji CLU jak w Object Managerze: kopie plików przez TFTP, wykrywanie zmian projektu, diff, przywracanie ze sprawdzeniem, zmienne i skrypty CLU",
       "author": "VonXavier",
       "path": "plugins/om",
@@ -185,7 +185,7 @@
     {
       "id": "rotenso",
       "name": "Rotenso",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "description": "Klimatyzatory Rotenso (NetHome Plus, protokół Midea) lokalnie po TCP: kreator znajduje je w sieci, termostat w Home Assistancie i HomeKit, włącz/wyłącz dla Grentona przez DOUT",
       "author": "VonXavier",
       "path": "plugins/rotenso",
@@ -207,7 +207,7 @@
     {
       "id": "smartbob",
       "name": "Smartbob",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "description": "Sterowniki Smartbob (ESPHome) lokalnie przez HTTP lub MQTT: wyjścia, światła, rolety, wejścia i czujniki w vCLU kreatorem, opcjonalnie przypisane do obiektów Grenton",
       "author": "VonXavier",
       "path": "plugins/smartbob",
@@ -218,7 +218,7 @@
     {
       "id": "straznik-clu",
       "name": "Strażnik CLU",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "description": "Pilnuje CLU Grentona: wykrywa restart i brak odpowiedzi (Uptime co minutę) i wysyła powiadomienie w aplikacji vclu; z kreatorem",
       "author": "VonXavier",
       "path": "plugins/straznik-clu",
@@ -229,7 +229,7 @@
     {
       "id": "tuya",
       "name": "Tuya",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "description": "Urządzenia Tuya i Smart Life przez chmurę: logowanie kodem QR jak w Home Assistant, przełączniki, światła z jasnością i kolorem, czujniki, termostaty, wentylatory, rolety i sceny",
       "author": "VonXavier",
       "path": "plugins/tuya",
@@ -240,7 +240,7 @@
     {
       "id": "www-dash",
       "name": "www dash",
-      "version": "0.21.1",
+      "version": "0.21.2",
       "description": "Twój panel domu w przeglądarce: automatyczny widok z pokoi, mozaika pomieszczeń ze zdjęciami, dom na planie ze strefami pokoi, karty, historia, zawartość z pluginów, tryb tabletu, przeciąganie palcem między widokami, wykresy z pluginu Historia; opcjonalnie za loginem i hasłem lub PIN-em",
       "author": "VonXavier",
       "path": "plugins/www-dash",
@@ -251,7 +251,7 @@
     {
       "id": "xiaomi",
       "name": "Xiaomi",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "description": "Urządzenia Xiaomi Home: logowanie kodem QR, chmura i sterowanie lokalne, odkurzacze, lampki, czujniki, oczyszczacze, klimatyzacja, rolety i sceny",
       "author": "VonXavier",
       "path": "plugins/xiaomi",
@@ -273,7 +273,7 @@
     {
       "id": "zdalne-clu",
       "name": "Zdalne CLU",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Reguły „gdy X, zrób Y” na obiektach zdalnych CLU bez pisania kodu: włącz, wyłącz, impuls, wartość, cecha i skrypt CLU, powiadomienie; z kreatorem",
       "author": "VonXavier",
       "path": "plugins/zdalne-clu",
@@ -284,7 +284,7 @@
     {
       "id": "vaillant",
       "name": "Vaillant eBusd",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "description": "Ogrzewanie Vaillant przez ebusd i MQTT: temperatury, ciśnienie, stan pracy, błędy i uszkodzone czujniki, z wyborem, gdzie je wystawić (tylko odczyt), z symulatorem",
       "author": "VonXavier",
       "path": "plugins/vaillant",
@@ -295,7 +295,7 @@
     {
       "id": "zigbee",
       "name": "Zigbee",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "description": "Urządzenia Zigbee z Zigbee2MQTT w vCLU kreatorem: czujniki, światła, gniazda, rolety, termostaty i przyciski, opcjonalnie przypisane do obiektów Grenton",
       "author": "VonXavier",
       "path": "plugins/zigbee",
@@ -306,7 +306,7 @@
     {
       "id": "analiza",
       "name": "Analiza Grenton",
-      "version": "0.16.0",
+      "version": "0.16.1",
       "description": "Głęboka analiza instalacji Grentona na żywo w przeglądarce: zdarzenia, zdrowie CLU, audyt konfiguracji i mapa powiązań. Kreator generuje moduł",
       "author": "VonXavier",
       "path": "plugins/analiza",

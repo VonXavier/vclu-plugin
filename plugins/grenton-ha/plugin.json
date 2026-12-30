@@ -1,7 +1,7 @@
 {
   "id": "grenton-ha",
   "name": "Grenton",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Obiekty Grenton w Home Assistancie: kreator wykrywa obiekty CLU po numerze, wybierasz które, jako co, z jaką nazwą i w którym pomieszczeniu, a vCLU wystawia je do Home Assistanta przez MQTT",
   "author": "VonXavier",
   "api": 2,

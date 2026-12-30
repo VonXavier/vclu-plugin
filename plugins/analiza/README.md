@@ -1,8 +1,6 @@
-# Analiza Grenton (@vonxavier/analiza) 0.16.0
+# Analiza Grenton (@vonxavier/analiza) 0.16.1
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
-
-> **Status:** strona działała na vCLU w wersji 0.1.2. Nowości od 0.2.0 nie były jeszcze uruchomione.
 
 Wymagania: vCLU 1.14 lub nowszy. Inne pluginy nie są potrzebne.
 

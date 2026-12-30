@@ -35,7 +35,7 @@
     plugin znajduje klimatyzator rozgloszeniem UDP i sam sledzi zmiane adresu (DHCP).
 ]]
 
-local VERSION = "0.2.1"
+local VERSION = "0.2.2"
 
 local plugin = Plugin:new("rotenso", {
     name = "Rotenso",
