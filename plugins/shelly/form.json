@@ -1,6 +1,15 @@
 {
   "code": true,
   "settings": {
+    "area": {
+      "type": "string",
+      "required": true,
+      "label": { "pl": "Pomieszczenie dla nowych urządzeń (wpisz, np. Dom)", "en": "Room for new devices (type, e.g. Home)" },
+      "description": {
+        "pl": "Wykryj wpisze je przy znalezionych Shelly. Możesz je zmienić przy każdym urządzeniu",
+        "en": "Discover puts it next to the Shellys it finds. You can change it per device"
+      }
+    },
     "transport": {
       "type": "enum",
       "default": "http",
@@ -17,15 +26,11 @@
     },
     "subnet": {
       "type": "string",
-      "label": {
-        "pl": "Podsieć domowa (wpisz, np. 192.168.1)",
-        "en": "Home subnet (type, e.g. 192.168.1)"
-      },
+      "label": { "pl": "Podsieć do skanowania (opcjonalnie)", "en": "Subnet to scan (optional)" },
       "description": {
-        "pl": "Trzy pierwsze liczby adresu domowej sieci. Tu kreator szuka Shelly. Zapisz ustawienia, potem Wykryj",
-        "en": "The first three numbers of your home network address. The wizard searches it for Shelly. Save, then Discover"
-      },
-      "required": true
+        "pl": "Zostaw puste: vCLU 1.15+ sam odczyta podsieć domową. Wpisz trzy pierwsze liczby adresu (np. 192.168.1), gdy kreator nic nie znajduje. Zapisz ustawienia, potem Wykryj",
+        "en": "Leave empty: vCLU 1.15+ reads the home subnet itself. Enter the first three numbers of the address (e.g. 192.168.1) if the wizard finds nothing. Save, then Discover"
+      }
     },
     "clu": {
       "type": "string",

@@ -1,16 +1,25 @@
 {
   "code": true,
-  "settings": {},
+  "settings": {
+    "clu": {
+      "type": "string",
+      "required": true,
+      "label": { "pl": "Numer CLU (wpisz, np. CLU221010884)", "en": "CLU serial (type, e.g. CLU221010884)" },
+      "description": {
+        "pl": "Z Debug → Registry; kilka po przecinku. Zapisz ustawienia, potem Wykryj",
+        "en": "From Debug → Registry; several separated by commas. Save the settings, then Discover"
+      }
+    }
+  },
   "devices": {
+    "discover": true,
     "max": 500,
     "fields": {
       "object": {
         "type": "object",
-        "bind": "wybor",
-        "direction": "to-plugin",
         "required": true,
-        "label": { "pl": "Obiekt Grenton (z listy)", "en": "Grenton object (from the list)" },
-        "description": { "pl": "Wybierz obiekt z listy", "en": "Pick an object from the list" }
+        "label": { "pl": "Obiekt Grenton", "en": "Grenton object" },
+        "description": { "pl": "Ścieżka obiektu CLU, np. CLU221010884.DOU0961", "en": "Path of a CLU object, e.g. CLU221010884.DOU0961" }
       },
       "name": {
         "type": "string",

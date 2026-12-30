@@ -2,8 +2,8 @@
     Grenton for vclu: Grenton objects from the CLUs shown in Home Assistant.
 
     vclu already publishes every expose()d object to Home Assistant over MQTT discovery. This
-    plugin only writes those expose() calls: in the wizard the user picks an object from the list
-    of home objects, what to show it as, with which name and in which room, and the module it
+    plugin only writes those expose() calls: the wizard finds the CLU objects, the user picks
+    what to show, as what, with which name and in which room, and the module it
     writes looks like this:
 
         local function show(path, kind, opts)
@@ -22,9 +22,17 @@ local plugin = Plugin:new("grenton-ha", {
     version = VERSION,
     description = "Grenton objects shown in Home Assistant through vclu"
 })
-if type(plugin.moduleCode) ~= "function" then
-    error("@vonxavier/grenton-ha needs vclu 1.15 or newer", 0)
+if type(plugin.discover) ~= "function" or type(plugin.moduleCode) ~= "function" then
+    error("@vonxavier/grenton-ha needs vclu 1.14 or newer", 0)
 end
+
+local MAX_ROWS = 500
+
+-- The object ids of a Grenton CLU: a prefix and four digits (DOU0961). A plugin cannot list the
+-- registry, but _:get reads any path, so Discover asks for every one of them.
+local PREFIXES = {
+    "DOU", "DIM", "LED", "ROL", "ANA", "AOU", "ONE", "HUM", "THE", "PAN", "DIN", "PRE", "ZWA", "SAT", "JAB", "MOD",
+}
 
 local ALLOWED = {
     light = true, switch = true, dimmer = true, cover = true, temperature = true, humidity = true,
@@ -33,11 +41,53 @@ local ALLOWED = {
 
 local function trim(s) return (tostring(s or ""):match("^%s*(.-)%s*$")) end
 
--- The pick list of the wizard exists only for fields with "bind": the core lists the home
--- objects and links the pick to this control. Nothing is done with the values.
+local function serials(s)
+    local out, seen = {}, {}
+    for part in trim(s):gmatch("[^,%s;]+") do
+        part = part:upper()
+        if part:match("^%d+$") then part = "CLU" .. part end
+        if part:match("^CLU%w+$") then part = "CLU" .. part:sub(4) else part = nil end
+        if part and not seen[part] then
+            seen[part] = true
+            out[#out + 1] = part
+        end
+    end
+    return out
+end
+
 plugin:onInit(function()
-    plugin:control("wybor", function() return nil end, function() end)
     plugin:log("info", "Grenton " .. VERSION)
+end)
+
+plugin:discover(function(cfg, done)
+    local clus = serials(cfg and cfg.clu)
+    if #clus == 0 then
+        done(nil, "Wpisz numer CLU w ustawieniach (Debug → Registry, np. CLU221010884) i zapisz")
+        return
+    end
+    local rows, more = {}, false
+    for _, clu in ipairs(clus) do
+        for _, prefix in ipairs(PREFIXES) do
+            for n = 0, 9999 do
+                local path = string.format("%s.%s%04d", clu, prefix, n)
+                local obj = _registry[path]
+                if obj ~= nil then
+                    if #rows >= MAX_ROWS then
+                        more = true
+                    else
+                        local name = trim(obj.name)
+                        rows[#rows + 1] = { object = path, name = name, area = "", expose = "none" }
+                    end
+                end
+            end
+        end
+    end
+    if more then plugin:log("warn", "Więcej niż " .. MAX_ROWS .. " obiektów: pokazuję pierwsze, zostaw mniej CLU w ustawieniach") end
+    if #rows == 0 then
+        done(nil, "Nie znaleziono obiektów dla " .. table.concat(clus, ", ") .. " (sprawdź numer w Debug → Registry i import z Object Managera)")
+    else
+        done(rows)
+    end
 end)
 
 --------------------------------------------------------------------------------

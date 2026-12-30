@@ -109,12 +109,12 @@
       "id": "grenton-ha",
       "name": "Grenton",
       "version": "0.2.0",
-      "description": "Obiekty Grenton w Home Assistancie: w kreatorze wybierasz obiekty z listy, jako co, z jaką nazwą i w którym pomieszczeniu; vCLU wystawia je przez MQTT",
+      "description": "Obiekty Grenton w Home Assistancie: kreator wykrywa obiekty CLU po numerze, wybierasz które, jako co, z jaką nazwą i w którym pomieszczeniu; vCLU wystawia je przez MQTT",
       "author": "VonXavier",
       "path": "plugins/grenton-ha",
       "category": "apps",
       "tags": ["home-assistant", "grenton", "eksport", "mqtt"],
-      "requires": { "vclu": ">=1.15.0" }
+      "requires": { "vclu": ">=1.14.0" }
     },
     {
       "id": "energetyczny-kompas",
