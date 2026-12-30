@@ -1,29 +1,52 @@
 {
   "id": "blebox",
   "name": "BleBox",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "api": 2,
-  "requires": { "vclu": ">=1.13.0" },
+  "requires": {
+    "vclu": ">=1.17.0"
+  },
   "permissions": {
     "lan": {
-      "ports": [80],
-      "why": { "pl": "Sterowanie urządzeniami BleBox w sieci domowej i szukanie ich po identyfikatorze", "en": "Controls BleBox devices on the home network and finds them by id" }
+      "ports": [
+        80
+      ],
+      "why": {
+        "pl": "Sterowanie urządzeniami BleBox w sieci domowej i szukanie ich po identyfikatorze",
+        "en": "Controls BleBox devices on the home network and finds them by id"
+      }
+    },
+    "notify": {
+      "why": {
+        "pl": "Powiadomienie w aplikacji vCLU, gdy BleBox przestaje odpowiadać albo komenda do bramy się nie uda. Włączasz je w ustawieniach kreatora, adresatów wybierasz na stronie Powiadomienia.",
+        "en": "A notification in the vCLU app when a BleBox stops answering or a gate command fails. You turn it on in the wizard settings and choose recipients on the Notifications page."
+      }
     }
   },
-  "description": "Fabryka obiektow dla BleBox switchBox/switchBoxD i gateBox po lokalnym HTTP (create, createGate)",
+  "description": "BleBox switchBox, switchBoxD, gateBox (brama), shutterBox (rolety) i dimmerBox lokalnie po HTTP, takze z haslem: kreator znajduje urzadzenia w sieci i podlacza je do DOUT dla Grentona; bez chmury i bez zmiany firmware",
   "author": "VonXavier",
   "homepage": "https://github.com/VonXavier/vclu-plugin",
   "files": [
     "init.lua",
+    "form.json",
     "README.md"
   ],
   "config": {},
   "category": "devices",
-  "tags": ["blebox", "przekaznik", "brama", "http", "grenton"],
+  "tags": [
+    "blebox",
+    "przekaznik",
+    "brama",
+    "rolety",
+    "sciemniacz",
+    "http",
+    "grenton"
+  ],
   "docs": [
     {
       "title": "README",
       "file": "README.md"
     }
-  ]
+  ],
+  "form": "form.json"
 }

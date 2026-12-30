@@ -1,0 +1,197 @@
+{
+  "code": true,
+  "settings": {
+    "subnet": {
+      "type": "string",
+      "label": {
+        "pl": "Podsieć do skanowania (opcjonalnie)",
+        "en": "Subnet to scan (optional)"
+      },
+      "description": {
+        "pl": "Zostaw puste: vCLU 1.15+ sam odczyta podsieć domową. Wpisz trzy pierwsze liczby adresu (np. 192.168.1), gdy kreator nic nie znajduje. Zapisz ustawienia, potem Wykryj",
+        "en": "Leave empty: vCLU 1.15+ reads the home subnet itself. Enter the first three numbers of the address (e.g. 192.168.1) if the wizard finds nothing. Save, then Discover"
+      }
+    },
+    "username": {
+      "type": "string",
+      "label": {
+        "pl": "Login BleBox (opcjonalnie)",
+        "en": "BleBox login (optional)"
+      },
+      "description": {
+        "pl": "Tylko gdy urządzenia mają włączone hasło (aplikacja BleBox, ustawienia zabezpieczeń). Ten sam login dla wszystkich urządzeń. Zapisz ustawienia, potem Wykryj",
+        "en": "Only if the devices have a password set (BleBox app, security settings). The same login for all devices. Save the settings, then Discover"
+      }
+    },
+    "password": {
+      "type": "secret",
+      "label": {
+        "pl": "Hasło BleBox",
+        "en": "BleBox password"
+      },
+      "description": {
+        "pl": "Nie trafia do kodu modułu ani do przeglądarki. Wymaga loginu powyżej",
+        "en": "Never goes into the module code or the browser. Needs the login above"
+      }
+    },
+    "notify": {
+      "type": "boolean",
+      "default": false,
+      "label": {
+        "pl": "Powiadamiaj o awariach",
+        "en": "Notify about failures"
+      },
+      "description": {
+        "pl": "Powiadomienie w aplikacji vCLU, gdy BleBox nie odpowiada dłużej niż podany czas oraz gdy impuls do bramy się nie uda. Adresatów i wyciszenie ustawiasz na stronie Powiadomienia. Wymaga vCLU 1.17+",
+        "en": "A notification in the vCLU app when a BleBox does not answer for longer than the given time and when a gate pulse fails. Recipients and muting are set on the Notifications page. Needs vCLU 1.17+"
+      }
+    },
+    "notifyAfter": {
+      "type": "number",
+      "default": 10,
+      "label": {
+        "pl": "Brak odpowiedzi po (minuty)",
+        "en": "No answer after (minutes)"
+      },
+      "description": {
+        "pl": "Po ilu minutach bez odpowiedzi wysłać powiadomienie. Domyślnie 10",
+        "en": "After how many minutes without an answer to notify. Default 10"
+      }
+    }
+  },
+  "devices": {
+    "discover": true,
+    "max": 200,
+    "fields": {
+      "id": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": {
+          "pl": "Id",
+          "en": "Id"
+        }
+      },
+      "device": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": {
+          "pl": "Identyfikator urządzenia",
+          "en": "Device ID"
+        },
+        "description": {
+          "pl": "To samo ID co w aplikacji BleBox (Szczegóły, aktualizacja i pomoc)",
+          "en": "The same ID as in the BleBox app (Details, update and help)"
+        }
+      },
+      "kind": {
+        "type": "string",
+        "required": true,
+        "readonly": true,
+        "label": {
+          "pl": "Rodzaj",
+          "en": "Kind"
+        },
+        "description": {
+          "pl": "switch = przekaźnik, gate = brama (gateBox), shutter = roleta (shutterBox), dimmer = ściemniacz (dimmerBox). Rolety i ściemniacze nieprzetestowane na sprzęcie",
+          "en": "switch = relay, gate = gate (gateBox), shutter = roller shutter (shutterBox), dimmer = dimmer (dimmerBox). Shutters and dimmers not tested on hardware"
+        }
+      },
+      "relay": {
+        "type": "number",
+        "required": true,
+        "readonly": true,
+        "label": {
+          "pl": "Przekaźnik",
+          "en": "Relay"
+        },
+        "description": {
+          "pl": "Numer od 0 (switchBoxD ma 0 i 1). Dla bramy, rolety i ściemniacza zawsze 0",
+          "en": "Number from 0 (switchBoxD has 0 and 1). Always 0 for a gate, a shutter and a dimmer"
+        }
+      },
+      "model": {
+        "type": "string",
+        "readonly": true,
+        "label": {
+          "pl": "Model",
+          "en": "Model"
+        }
+      },
+      "ip": {
+        "type": "string",
+        "readonly": true,
+        "label": {
+          "pl": "Adres IP",
+          "en": "IP address"
+        },
+        "description": {
+          "pl": "Tylko informacja. Wtyczka sama śledzi zmianę adresu",
+          "en": "Information only. The plugin follows address changes by itself"
+        }
+      },
+      "name": {
+        "type": "string",
+        "required": true,
+        "label": {
+          "pl": "Nazwa",
+          "en": "Name"
+        }
+      },
+      "area": {
+        "type": "string",
+        "label": {
+          "pl": "Pomieszczenie",
+          "en": "Room"
+        }
+      },
+      "grenton": {
+        "type": "boolean",
+        "default": false,
+        "label": {
+          "pl": "Wystaw do Grentona",
+          "en": "Expose to Grenton"
+        },
+        "description": {
+          "pl": "Włączone: urządzenie jest widoczne w Grentonie jako DOUT (wpisz go niżej). Wyłączone: tylko w vclu (HA, HomeKit, panele, kod). Dotyczy przekaźników i bramy",
+          "en": "On: the device appears in Grenton as a DOUT (enter it below). Off: only in vclu (HA, HomeKit, panels, code). For relays and gates"
+        }
+      },
+      "dout": {
+        "type": "string",
+        "label": {
+          "pl": "DOUT w vCLU (dla Grentona)",
+          "en": "DOUT in vCLU (for Grenton)"
+        },
+        "description": {
+          "pl": "Potrzebne tylko przy „Wystaw do Grentona”. ID wolnego DOUT z Registry, np. CLU221062464->DOU6243. Przekaźnik: Grenton widzi go jako zwykły przekaźnik, stan i komendy idą w obie strony. Brama: ustaw w OM dla DOUT sygnał 0.8 s, każde włączenie to jeden impuls. Rolety i ściemniacze nie mają DOUT (wystawiasz je do HA i HomeKit)",
+          "en": "Needed only with “Expose to Grenton”. The ID of a free DOUT from the Registry, e.g. CLU221062464->DOU6243. Relay: Grenton sees it as a normal relay, state and commands go both ways. Gate: set a 0.8 s signal for the DOUT in OM, each switch-on is one pulse. Shutters and dimmers have no DOUT (you expose them to HA and HomeKit)"
+        }
+      },
+      "maxOn": {
+        "type": "number",
+        "label": {
+          "pl": "Wyłącz sam po (minuty)",
+          "en": "Switch off by itself after (minutes)"
+        },
+        "description": {
+          "pl": "Tylko przekaźniki. Puste = bez limitu. Działa też po włączeniu przyciskiem. Wymaga vCLU 1.16+.",
+          "en": "Relays only. Empty = no limit. Also works when switched on by a button. Needs vCLU 1.16+."
+        }
+      },
+      "expose": {
+        "type": "boolean",
+        "default": true,
+        "label": {
+          "pl": "Wystaw do Home Assistant i HomeKit",
+          "en": "Expose to Home Assistant and HomeKit"
+        },
+        "description": {
+          "pl": "Nie używasz ich? Zostaw bez zmian. Bramę włączaj tylko świadomie: otwiera się wtedy także zdalnie (przez chmurę vCLU dopiero po potwierdzeniu). Roleta jest wystawiana jako cover, ściemniacz jako dimmer",
+          "en": "Don't use them? Leave it as is. Switch it on for a gate only on purpose: it then also opens remotely (through the vCLU cloud only after a confirmation). A shutter is exposed as a cover, a dimmer as a dimmer"
+        }
+      }
+    }
+  }
+}
