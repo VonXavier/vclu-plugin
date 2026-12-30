@@ -14,15 +14,15 @@
     },
     "discoveryPrefix": {
       "type": "string",
-      "default": "homeassistant",
       "label": {
-        "pl": "Prefiks discovery MQTT",
-        "en": "MQTT discovery prefix"
+        "pl": "Prefiks discovery MQTT (wpisz, np. homeassistant)",
+        "en": "MQTT discovery prefix (type, e.g. homeassistant)"
       },
       "description": {
         "pl": "Tylko dla sterowników mqtt:. discovery_prefix z ESPHome, domyślnie homeassistant",
         "en": "Only for mqtt: controllers. ESPHome's discovery_prefix, homeassistant by default"
-      }
+      },
+      "required": true
     }
   },
   "devices": {

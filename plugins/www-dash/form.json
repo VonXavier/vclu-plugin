@@ -71,13 +71,13 @@
     },
     "port": {
       "type": "number",
-      "default": 8081,
       "min": 1024,
       "max": 65535,
       "label": {
-        "pl": "Port strony",
-        "en": "Page port"
-      }
+        "pl": "Port strony (wpisz, np. 8081)",
+        "en": "Page port (type, e.g. 8081)"
+      },
+      "required": true
     },
     "address": {
       "type": "string",

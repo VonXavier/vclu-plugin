@@ -7,6 +7,10 @@ w aplikacji vclu u wszystkich domowników (przez chmurę vclu, bez Telegrama).
 Plugin nie potrzebuje żadnych uprawnień: nie łączy się z siecią ani z urządzeniami.
 Wymaga vclu 1.15.
 
+## Nowe w 1.6.1
+
+- Pole kreatora **Zbieraj dopisania przez** jest teraz wymagane (wpisz np. `20`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
+
 ## Strona z kafelkami
 
 Kreator (ustawienie **Strona z kafelkami**, domyślnie włączone) zapisuje w module stronę `/d/zakupy`:

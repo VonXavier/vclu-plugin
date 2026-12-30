@@ -1,8 +1,12 @@
-# Zadania Pro (@vonxavier/zadania-pro) 1.2.0
+# Zadania Pro (@vonxavier/zadania-pro) 1.2.1
 
 Domowe zadania, jednorazowe i powtarzane, z osobami, punktami i przypomnieniami. Na podstawie wtyczki
 [Zadania](https://github.com/Domktorymysli/vclu-plugins/tree/main/plugins/zadania) 1.0.0 (vCLU, MIT).
 Wymaga vCLU 1.17 lub nowszego. Bez dodatkowych zgód.
+
+## Nowe w 1.2.1
+
+- Pole kreatora **Domownicy** jest teraz wymagane (wpisz np. `Ania, Tomek`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
 
 ## Instalacja
 

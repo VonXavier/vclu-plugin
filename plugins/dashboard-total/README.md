@@ -17,6 +17,10 @@ Zakładki u góry:
 
 Zakładki Pokoje, Sceny, Energia, Wykresy i Plan domu pojawiają się same, gdy jest co pokazać.
 
+## Nowe w 0.6.1
+
+- Pole kreatora **Nazwa dashboardu** jest teraz wymagane (wpisz np. `Dom`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
+
 ## Instalacja
 1. W **Plugins → Repositories** dodaj `https://github.com/VonXavier/vclu-plugin`.
 2. Zainstaluj **Dashboard Total**, kliknij **Konfiguruj**, ustaw PIN edytora (albo zostaw puste: logowanie do vCLU).

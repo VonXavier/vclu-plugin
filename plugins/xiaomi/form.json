@@ -24,14 +24,14 @@
     },
     "interval": {
       "type": "number",
-      "default": 30,
       "min": 15,
       "max": 600,
       "unit": "s",
       "label": {
-        "pl": "Odczyt stanu co",
-        "en": "Read the state every"
-      }
+        "pl": "Odczyt stanu co (wpisz, np. 30)",
+        "en": "Read the state every (type, e.g. 30)"
+      },
+      "required": true
     },
     "local": {
       "type": "boolean",

@@ -1,4 +1,4 @@
-# Zigbee (@vonxavier/zigbee) 0.2.0
+# Zigbee (@vonxavier/zigbee) 0.2.1
 
 Urządzenia Zigbee w vCLU przez Zigbee2MQTT, klikane w kreatorze, bez pisania kodu. Plugin robi to samo co
 [tutorial Zigbee w dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-7-zigbee/), ale dla
@@ -10,6 +10,10 @@ Jeśli Zigbee2MQTT już działa, np. z Home Assistantem, nic nie trzeba parować
 
 > **Status:** sprawdzony na atrapie vCLU połączonej z żywą siecią Zigbee (Zigbee2MQTT 2.14, ConBee II, 15 urządzeń):
 > lista, odczyty i sterowanie światłem. Kreatora i wtyczki w działającym vCLU jeszcze nie sprawdzono.
+
+## Nowe w 0.2.1
+
+- Pole kreatora **Temat bazowy Zigbee2MQTT** jest teraz wymagane (wpisz np. `zigbee2mqtt`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
 
 ## Jak użyć
 

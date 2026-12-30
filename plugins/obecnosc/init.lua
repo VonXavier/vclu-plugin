@@ -3,7 +3,7 @@
 -- Plugin w piaskownicy nie widzi chmury, więc kreator pisze moduł, który to robi:
 -- czujnik 1/0 dla każdego domownika, "ktoś w domu" i sygnały dla Grentona.
 
-local VERSION = "0.2.0"
+local VERSION = "0.2.1"
 
 local plugin = Plugin:new("obecnosc", {
   name = "Obecność domowników",
@@ -19,6 +19,7 @@ local SCIEZKI = {
     pierwszy  = @@OUT_FIRST@@,       -- impuls: pierwsza osoba wraca
     ostatni   = @@OUT_LAST@@,        -- impuls: ostatnia osoba wychodzi
 }
+local TYTUL = @@TITLE@@
 
 local function log(level, text)
     Logger:getShared()[level](Logger:getShared(), "[Obecnosc] " .. text)
@@ -110,7 +111,7 @@ Cloud.onPresence(function(e)
     byloKtos = ktos
     log("info", tostring(e.name) .. (e.home and " w domu" or " poza domem"))
     if POWIADOM then
-        wyslijPowiadomienie{ title = "Obecność", body = tostring(e.name) .. (e.home and " jest w domu" or " wyszedł z domu"), to = "all" }
+        wyslijPowiadomienie{ title = TYTUL, body = tostring(e.name) .. (e.home and " jest w domu" or " wyszedł z domu"), to = "all" }
     end
 end)
 
@@ -124,8 +125,10 @@ local function q(s) return string.format("%q", tostring(s or "")) end
 
 plugin:moduleCode(function(cfg)
   cfg = cfg or {}
+  local title = tostring(cfg.title or ""):match("^%s*(.-)%s*$")
   local map = {
     VERSION = VERSION,
+    TITLE = q(title ~= "" and title or "Obecność"),
     NOTIFY = cfg.notify and "true" or "false",
     OUT_ANYONE = q(cfg.outAnyone),
     OUT_FIRST = q(cfg.outFirstHome),

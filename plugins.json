@@ -20,7 +20,7 @@
     {
       "id": "auto-dashboard",
       "name": "Automatyczny Dashboard",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "description": "Sam buduje dashboard ze wszystkich obiektów w rejestrze i udostępnia go w aplikacji vclu na Androida. Kreator generuje moduł",
       "author": "VonXavier",
       "path": "plugins/auto-dashboard",
@@ -31,7 +31,7 @@
     {
       "id": "auto-edit-dashboard",
       "name": "Auto & Edit Dashboard",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "description": "Automatyczny dashboard z edycją w aplikacji vclu: nazwy, sekcje, ukrywanie, kolejność",
       "author": "VonXavier",
       "path": "plugins/auto-edit-dashboard",
@@ -42,7 +42,7 @@
     {
       "id": "dashboard-total",
       "name": "Dashboard Total",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "description": "Natywny dashboard vCLU: edycja w aplikacji, pokoje, sceny, plany, energia, wykresy, plan domu",
       "author": "VonXavier",
       "path": "plugins/dashboard-total",
@@ -64,7 +64,7 @@
     {
       "id": "blebox",
       "name": "BleBox",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "BleBox switchBox, switchBoxD, gateBox (brama), shutterBox (rolety) i dimmerBox (nieprzetestowane na sprzecie) po lokalnym HTTP, takze z haslem: kreator znajduje urzadzenia i podlacza je do DOUT dla Grentona",
       "author": "VonXavier",
       "path": "plugins/blebox",
@@ -86,7 +86,7 @@
     {
       "id": "gree",
       "name": "Gree",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "description": "Klimatyzatory Gree lokalnie po UDP, bez chmury: kreator znajduje je w sieci, termostat w Home Assistancie i HomeKit, włącz/wyłącz dla Grentona przez DOUT",
       "author": "VonXavier",
       "path": "plugins/gree",
@@ -108,18 +108,18 @@
     {
       "id": "grenton-ha",
       "name": "Grenton",
-      "version": "0.1.0",
-      "description": "Obiekty Grenton w Home Assistancie: kreator wykrywa obiekty CLU, wybierasz które, jako co, z jaką nazwą i w którym pomieszczeniu; vCLU wystawia je przez MQTT",
+      "version": "0.2.0",
+      "description": "Obiekty Grenton w Home Assistancie: w kreatorze wybierasz obiekty z listy, jako co, z jaką nazwą i w którym pomieszczeniu; vCLU wystawia je przez MQTT",
       "author": "VonXavier",
       "path": "plugins/grenton-ha",
       "category": "apps",
       "tags": ["home-assistant", "grenton", "eksport", "mqtt"],
-      "requires": { "vclu": ">=1.14.0" }
+      "requires": { "vclu": ">=1.15.0" }
     },
     {
       "id": "energetyczny-kompas",
       "name": "Energetyczny Kompas",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Dane z Energetycznego Kompasu PSE: zalecenie zużywaj/oszczędzaj na bieżącą i następną godzinę, wiatr, fotowoltaika i zapotrzebowanie jako czujniki i sygnały dla Grentona",
       "author": "VonXavier",
       "path": "plugins/energetyczny-kompas",
@@ -174,7 +174,7 @@
     {
       "id": "obecnosc",
       "name": "Obecność domowników",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Kto jest w domu z aplikacji vclu: czujnik dla każdego domownika, ktoś w domu i sygnały dla Grentona",
       "author": "VonXavier",
       "path": "plugins/obecnosc",
@@ -185,7 +185,7 @@
     {
       "id": "rotenso",
       "name": "Rotenso",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Klimatyzatory Rotenso (NetHome Plus, protokół Midea) lokalnie po TCP: kreator znajduje je w sieci, termostat w Home Assistancie i HomeKit, włącz/wyłącz dla Grentona przez DOUT",
       "author": "VonXavier",
       "path": "plugins/rotenso",
@@ -196,7 +196,7 @@
     {
       "id": "shelly",
       "name": "Shelly",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "description": "Shelly Gen2+ po lokalnym HTTP lub MQTT: kreator znajduje urządzenia w sieci, przypisuje je do DOUT dla Grentona i do cech użytkownika",
       "author": "VonXavier",
       "path": "plugins/shelly",
@@ -207,7 +207,7 @@
     {
       "id": "smartbob",
       "name": "Smartbob",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "description": "Sterowniki Smartbob (ESPHome) lokalnie przez HTTP lub MQTT: wyjścia, światła, rolety, wejścia i czujniki w vCLU kreatorem, opcjonalnie przypisane do obiektów Grenton",
       "author": "VonXavier",
       "path": "plugins/smartbob",
@@ -218,7 +218,7 @@
     {
       "id": "straznik-clu",
       "name": "Strażnik CLU",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "description": "Pilnuje CLU Grentona: wykrywa restart i brak odpowiedzi (Uptime co minutę) i wysyła powiadomienie w aplikacji vclu; z kreatorem",
       "author": "VonXavier",
       "path": "plugins/straznik-clu",
@@ -240,7 +240,7 @@
     {
       "id": "www-dash",
       "name": "www dash",
-      "version": "0.21.0",
+      "version": "0.21.1",
       "description": "Twój panel domu w przeglądarce: automatyczny widok z pokoi, mozaika pomieszczeń ze zdjęciami, dom na planie ze strefami pokoi, karty, historia, zawartość z pluginów, tryb tabletu, przeciąganie palcem między widokami, wykresy z pluginu Historia; opcjonalnie za loginem i hasłem lub PIN-em",
       "author": "VonXavier",
       "path": "plugins/www-dash",
@@ -251,7 +251,7 @@
     {
       "id": "xiaomi",
       "name": "Xiaomi",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Urządzenia Xiaomi Home: logowanie kodem QR, chmura i sterowanie lokalne, odkurzacze, lampki, czujniki, oczyszczacze, klimatyzacja, rolety i sceny",
       "author": "VonXavier",
       "path": "plugins/xiaomi",
@@ -262,7 +262,7 @@
     {
       "id": "zakupy",
       "name": "Lista zakupów",
-      "version": "1.6.0",
+      "version": "1.6.1",
       "description": "Listy zakupów (np. po jednej na sklep) na dashboardzie, dla asystentów głosowych i agentów (akcje) oraz modułów (API Lua, zdarzenie o nowych pozycjach); bez uprawnień",
       "author": "vCLU",
       "path": "plugins/zakupy",
@@ -284,7 +284,7 @@
     {
       "id": "vaillant",
       "name": "Vaillant eBusd",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Ogrzewanie Vaillant przez ebusd i MQTT: temperatury, ciśnienie, stan pracy, błędy i uszkodzone czujniki, z wyborem, gdzie je wystawić (tylko odczyt), z symulatorem",
       "author": "VonXavier",
       "path": "plugins/vaillant",
@@ -295,7 +295,7 @@
     {
       "id": "zigbee",
       "name": "Zigbee",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Urządzenia Zigbee z Zigbee2MQTT w vCLU kreatorem: czujniki, światła, gniazda, rolety, termostaty i przyciski, opcjonalnie przypisane do obiektów Grenton",
       "author": "VonXavier",
       "path": "plugins/zigbee",
@@ -317,7 +317,7 @@
     {
       "id": "zadania-pro",
       "name": "Zadania Pro",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "description": "Zadania domowe z osobami i kolejką, punktami i historią, priorytetami, krokami i powiadomieniami; własna strona dashboardu",
       "author": "VonXavier",
       "path": "plugins/zadania-pro",

@@ -1,29 +1,21 @@
 {
   "code": true,
-  "settings": {
-    "clu": {
-      "type": "string",
-      "label": { "pl": "Tylko te CLU (puste = wszystkie)", "en": "Only these CLUs (empty = all)" },
-      "description": {
-        "pl": "Numery CLU oddzielone przecinkami, np. CLU221010884. Zapisz ustawienia, potem Wykryj",
-        "en": "CLU serials separated by commas, e.g. CLU221010884. Save the settings, then Discover"
-      }
-    }
-  },
+  "settings": {},
   "devices": {
-    "discover": true,
     "max": 500,
     "fields": {
       "object": {
         "type": "object",
+        "bind": "wybor",
+        "direction": "to-plugin",
         "required": true,
-        "label": { "pl": "Obiekt Grenton", "en": "Grenton object" },
-        "description": { "pl": "Ścieżka obiektu CLU, np. CLU221010884.DOU0961", "en": "Path of a CLU object, e.g. CLU221010884.DOU0961" }
+        "label": { "pl": "Obiekt Grenton (z listy)", "en": "Grenton object (from the list)" },
+        "description": { "pl": "Wybierz obiekt z listy", "en": "Pick an object from the list" }
       },
       "name": {
         "type": "string",
-        "required": true,
-        "label": { "pl": "Nazwa w Home Assistancie", "en": "Name in Home Assistant" }
+        "label": { "pl": "Nazwa w Home Assistancie", "en": "Name in Home Assistant" },
+        "description": { "pl": "Puste = nazwa obiektu", "en": "Empty = the object's name" }
       },
       "area": {
         "type": "string",

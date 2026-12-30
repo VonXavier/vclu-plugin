@@ -1,7 +1,7 @@
 {
   "id": "shelly",
   "name": "Shelly",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "api": 2,
   "requires": {
     "vclu": ">=1.14.0"

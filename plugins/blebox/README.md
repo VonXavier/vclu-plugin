@@ -1,4 +1,4 @@
-# BleBox plugin (vCLU) v1.0.0
+# BleBox plugin (vCLU) v1.0.1
 
 Wymaga vCLU 1.17 lub nowszego (Plugin API 2, kreator urządzeń, powiadomienia). Na starszym vCLU zostań przy BleBox 0.6.0 (wymaga 1.14). Po aktualizacji z 0.3.0 wejdź w **Plugins → Installed** i jeśli karta pokazuje **czeka na zgodę**, kliknij **Zezwól** (dostęp do sieci domowej, port 80).
 
@@ -9,6 +9,10 @@ Fabryka obiektów dla urządzeń BleBox z API `switchBox` (switchBox, switchBoxD
 - **gateBox**: obiekt bramy z jedną akcją `trigger()` (impuls jak z pilota) i zabezpieczeniami przed przypadkowym otwarciem (patrz niżej),
 - stan odświeża co 2 s, a zmiany z aplikacji BleBox trafiają do vclu,
 - obiekt działa z `expose()` (HA, HomeKit) i można go połączyć z DOUT-em z Object Managera (most).
+
+## Nowe w 1.0.1
+
+- Pole kreatora **Brak odpowiedzi po (minuty)** jest teraz wymagane (wpisz np. `10`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
 
 ## Szybki start (kreator, od 0.6.0)
 

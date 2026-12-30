@@ -41,7 +41,7 @@
     Wymagania: Shelly Gen2 lub nowszy. HTTP: bez hasla (auth_en = false).
 ]]
 
-local VERSION = "0.6.0"
+local VERSION = "0.6.1"
 
 local plugin = Plugin:new("shelly", {
     name = "Shelly",

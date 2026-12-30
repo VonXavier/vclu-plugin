@@ -1,7 +1,12 @@
-# Obecność domowników (@vonxavier/obecnosc) 0.2.0
+# Obecność domowników (@vonxavier/obecnosc) 0.2.1
 
 Pokazuje w vCLU, **kto jest w domu**, i daje Grentonowi sygnały: ktoś jest w domu, pierwsza osoba wróciła, ostatnia wyszła.
 Bez dodatkowych aplikacji: dane bierze z aplikacji vclu, którą domownicy już mają.
+
+## Nowe w 0.2.1
+
+- Pole kreatora **Tytuł powiadomień** jest teraz wymagane (wpisz np. `Obecność`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
+- Wpisany tytuł pojawia się w powiadomieniach o przyjściu i wyjściu. Po aktualizacji zapisz moduł w kreatorze ponownie.
 
 ## Zanim zaczniesz
 

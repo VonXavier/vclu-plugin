@@ -1,4 +1,4 @@
-# Smartbob (@vonxavier/smartbob) 0.3.0
+# Smartbob (@vonxavier/smartbob) 0.3.1
 
 Sterowniki [Smartbob](https://smartbob.pl/) (ESP32 z firmware ESPHome) w vCLU, lokalnie (HTTP albo MQTT) i bez chmury, klikane w kreatorze bez pisania kodu: wyjścia (przekaźniki), światła ściemniane, rolety, wejścia i czujniki.
 
@@ -10,6 +10,10 @@ Wymagania: vCLU 1.14 lub nowszy i sterownik Smartbob z firmware ESPHome z szablo
 Sterownik musi być w tej samej sieci co vCLU.
 
 > **Status:** sprawdzony na atrapach (strumień zdarzeń ESPHome oraz wiadomości MQTT discovery): wykrywanie, stany, komendy, kod modułu. Na prawdziwym sterowniku Smartbob jeszcze nie. Tematy MQTT są zapisane według domyślnych ustawień ESPHome, ale nie widziałem ich z prawdziwego urządzenia.
+
+## Nowe w 0.3.1
+
+- Pole kreatora **Prefiks discovery MQTT** jest teraz wymagane (wpisz np. `homeassistant`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
 
 ## Jak użyć
 

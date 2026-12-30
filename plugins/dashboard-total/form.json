@@ -1,6 +1,13 @@
 {
   "settings": {
-    "title":          { "type": "string",  "default": "Dom", "label": { "pl": "Nazwa dashboardu", "en": "Dashboard name" } },
+    "title":          {
+      "type": "string",
+      "label": {
+        "pl": "Nazwa dashboardu (wpisz, np. Dom)",
+        "en": "Dashboard name (type, e.g. Dom)"
+      },
+      "required": true
+    },
     "remote":         { "type": "boolean", "default": true,  "label": { "pl": "Pokaż w aplikacji vclu (przez chmurę)", "en": "Show in the vclu app (via cloud)" } },
     "login":          { "type": "boolean", "default": true,  "label": { "pl": "Widok bez PIN-u: wymagaj logowania do vCLU także w domu", "en": "View without a PIN: require a vCLU login at home too" } },
     "pin":            { "type": "string",  "default": "",    "label": { "pl": "PIN widoku (4 cyfry, puste = bez PIN-u)", "en": "View PIN (4 digits, empty = none)" } },

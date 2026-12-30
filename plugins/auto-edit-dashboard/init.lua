@@ -4,7 +4,7 @@
 
 local plugin = Plugin:new("auto-edit-dashboard", {
   name = "Auto & Edit Dashboard",
-  version = "0.5.0"
+  version = "0.5.1"
 })
 
 local TEMPLATE = [==[
