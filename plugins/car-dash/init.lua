@@ -4,7 +4,8 @@
     writes a module with Dashboard.new(...):car() dashboards, at most 6 widgets each (vclu 1.17+).
 ]]
 
-local VERSION = "0.2.0"
+local VERSION = "0.3.0"
+local SLOTS = 6
 local PER_SCREEN = 6
 
 local plugin = Plugin:new("car-dash", {
@@ -93,26 +94,18 @@ for _, screen in ipairs(SCREENS) do
 end
 ]==]
 
-local function selected(rows)
+-- the six slots of the form, in their order
+local function selected(cfg)
     local out, seen = {}, {}
-    for i, r in ipairs(rows) do
-        local kind = tostring(r.kind or "toggle")
-        local path = trim(r.object)
-        if kind == "scene" and trim(r.scene) ~= "" then path = trim(r.scene) end
+    for i = 1, SLOTS do
+        local kind = tostring(cfg["kind" .. i] or "toggle")
+        local path = trim(cfg["obj" .. i])
+        if kind == "scene" and trim(cfg["scene" .. i]) ~= "" then path = trim(cfg["scene" .. i]) end
         if path ~= "" and KINDS[kind] and not seen[path .. kind] then
             seen[path .. kind] = true
-            local order = tonumber(r.order) or 0
-            local name = trim(r.name)
-            out[#out + 1] = {
-                path = path, kind = kind, name = name,
-                state = trim(r.state), order = order > 0 and order or 1000, index = i,
-            }
+            out[#out + 1] = { path = path, kind = kind, name = trim(cfg["name" .. i]), state = trim(cfg["state" .. i]) }
         end
     end
-    table.sort(out, function(a, b)
-        if a.order ~= b.order then return a.order < b.order end
-        return a.index < b.index
-    end)
     return out
 end
 
@@ -123,9 +116,9 @@ local function itemCode(it, n, confirm)
     return "        { " .. table.concat(f, ", ") .. " },"
 end
 
-plugin:moduleCode(function(cfg, rows)
+plugin:moduleCode(function(cfg)
     cfg = cfg or {}
-    local items = selected(rows or cfg.devices or {})
+    local items = selected(cfg)
     local title = trim(cfg.title) ~= "" and trim(cfg.title) or "Auto"
     local pin, roles = trim(cfg.pin), trim(cfg.roles)
     local confirm = cfg.confirm ~= false
@@ -148,7 +141,7 @@ plugin:moduleCode(function(cfg, rows)
     end
     if badPin then out[#out + 1] = "-- PIN musi mieć 4 cyfry: bramy pominięte, popraw PIN w kreatorze" end
     if #plain + #secured == 0 then
-        out[#out + 1] = "-- nic nie wybrano: dodaj obiekty w kroku Urządzenia"
+        out[#out + 1] = "-- nic nie wybrano: wybierz obiekty w kroku Ustawienia"
         out[#out + 1] = ""
         return table.concat(out, "\n")
     end
