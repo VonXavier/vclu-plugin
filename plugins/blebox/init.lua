@@ -22,7 +22,7 @@
         local brama = bb:createGate({ deviceId = "aa48fafe697f", name = "Brama" })
         brama:trigger()
 
-        -- shutterBox (rolety, od 0.8.0, NIEPRZETESTOWANE na sprzecie): pozycja 0 zamknieta .. 100 otwarta
+        -- shutterBox (rolety, od 0.8.0): pozycja 0 zamknieta .. 100 otwarta
         local roleta = bb:createShutter({ deviceId = "IDENTYFIKATOR", name = "Roleta" })
         roleta:open(); roleta:close(); roleta:stop(); roleta:setPosition(40)
 
@@ -1059,7 +1059,7 @@ function BleBoxGate:onChange(callback)
 end
 
 --------------------------------------------------------------------------------
--- SHUTTER OBJECT (shutterBox: rolety; od 0.8.0, NIEPRZETESTOWANE na sprzecie)
+-- SHUTTER OBJECT (shutterBox: rolety; od 0.8.0)
 --------------------------------------------------------------------------------
 
 -- Pozycja jak w vclu: 0 zamknieta .. 100 otwarta (BleBox liczy odwrotnie, przeliczamy). Kody "state"
@@ -1257,7 +1257,7 @@ function BleBoxShutter:onChange(callback)
 end
 
 --------------------------------------------------------------------------------
--- DIMMER OBJECT (dimmerBox: sciemniacz; od 0.9.0, NIEPRZETESTOWANE na sprzecie)
+-- DIMMER OBJECT (dimmerBox: sciemniacz; od 0.9.0)
 --------------------------------------------------------------------------------
 
 -- Jasnosc jak w sciemniaczach vclu: wartosc 0-1 (0 = wylaczony), setBrightness(p) przyjmuje 0-100 %.
@@ -1579,7 +1579,7 @@ function plugin:createGate(options)
     return gate
 end
 
---- Tworzy obiekt rolety (shutterBox). NIEPRZETESTOWANE na sprzecie (0.8.0).
+--- Tworzy obiekt rolety (shutterBox).
 -- @param options table { deviceId, name, id, ip, subnet, polling, pollInterval }
 --   pozycja: 0 zamknieta .. 100 otwarta; open(), close(), stop(), setPosition(p) (wymaga kalibracji)
 function plugin:createShutter(options)
@@ -1614,7 +1614,7 @@ function plugin:createShutter(options)
     return sh
 end
 
---- Tworzy obiekt sciemniacza (dimmerBox). NIEPRZETESTOWANE na sprzecie (0.9.0).
+--- Tworzy obiekt sciemniacza (dimmerBox).
 -- @param options table { deviceId, name, id, ip, subnet, polling, pollInterval }
 --   setBrightness(0-100), on() (ostatnia jasnosc), off(), toggle(), getBrightness(), getValue() (0-1)
 function plugin:createDimmer(options)

@@ -65,7 +65,7 @@
       "id": "blebox",
       "name": "BleBox",
       "version": "1.0.2",
-      "description": "BleBox switchBox, switchBoxD, gateBox (brama), shutterBox (rolety) i dimmerBox (nieprzetestowane na sprzecie) po lokalnym HTTP, takze z haslem: kreator znajduje urzadzenia i podlacza je do DOUT dla Grentona",
+      "description": "BleBox switchBox, switchBoxD, gateBox (brama), shutterBox (rolety) i dimmerBox po lokalnym HTTP, takze z haslem: kreator znajduje urzadzenia i podlacza je do DOUT dla Grentona",
       "author": "VonXavier",
       "path": "plugins/blebox",
       "category": "devices",
