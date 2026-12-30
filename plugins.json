@@ -64,13 +64,13 @@
     {
       "id": "blebox",
       "name": "BleBox",
-      "version": "0.5.0",
-      "description": "BleBox switchBox, switchBoxD i gateBox (brama) po lokalnym HTTP",
+      "version": "1.0.0",
+      "description": "BleBox switchBox, switchBoxD, gateBox (brama), shutterBox (rolety) i dimmerBox (nieprzetestowane na sprzecie) po lokalnym HTTP, takze z haslem: kreator znajduje urzadzenia i podlacza je do DOUT dla Grentona",
       "author": "VonXavier",
       "path": "plugins/blebox",
       "category": "devices",
-      "tags": ["blebox", "przekaznik", "brama", "http", "grenton"],
-      "requires": { "vclu": ">=1.13.0" }
+      "tags": ["blebox", "przekaznik", "brama", "rolety", "sciemniacz", "http", "grenton"],
+      "requires": { "vclu": ">=1.17.0" }
     },
     {
       "id": "historia",
