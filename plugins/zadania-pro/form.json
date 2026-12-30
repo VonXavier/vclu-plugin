@@ -3,15 +3,15 @@
   "settings": {
     "people": {
       "type": "string",
-      "default": "",
       "label": {
-        "pl": "Domownicy",
-        "en": "Household"
+        "pl": "Domownicy (wpisz, np. Ania, Tomek)",
+        "en": "Household (type, e.g. Ania, Tomek)"
       },
       "description": {
         "pl": "Imiona po przecinku, najwyżej 5, np. „Ania, Tomek”. Takie same jak w aplikacji vclu, żeby przypomnienie trafiło do właściwej osoby.",
         "en": "Names with commas, at most 5. The same as in the vclu app, so a reminder reaches the right person."
-      }
+      },
+      "required": true
     },
     "app": {
       "type": "boolean",

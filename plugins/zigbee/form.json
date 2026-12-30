@@ -3,10 +3,9 @@
   "settings": {
     "baseTopic": {
       "type": "string",
-      "default": "zigbee2mqtt",
       "label": {
-        "pl": "Temat bazowy Zigbee2MQTT",
-        "en": "Zigbee2MQTT base topic"
+        "pl": "Temat bazowy Zigbee2MQTT (wpisz, np. zigbee2mqtt)",
+        "en": "Zigbee2MQTT base topic (type, e.g. zigbee2mqtt)"
       },
       "description": {
         "pl": "mqtt.base_topic z configuration.yaml Zigbee2MQTT, jeden poziom (bez /). Zapisz ustawienia, potem Wykryj",

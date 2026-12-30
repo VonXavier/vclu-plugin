@@ -1,7 +1,7 @@
 {
   "id": "smartbob",
   "name": "Smartbob",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "api": 2,
   "requires": {
     "vclu": ">=1.14.0"

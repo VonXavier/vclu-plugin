@@ -57,7 +57,6 @@
     },
     "delay": {
       "type": "number",
-      "default": 20,
       "min": 0,
       "max": 600,
       "unit": "s",
@@ -65,13 +64,14 @@
         "notify": true
       },
       "label": {
-        "pl": "Zbieraj dopisania przez",
-        "en": "Collect additions for"
+        "pl": "Zbieraj dopisania przez (wpisz, np. 20)",
+        "en": "Collect additions for (type, e.g. 20)"
       },
       "description": {
         "pl": "Wszystko, co dopisano w tym czasie, idzie w jednym powiadomieniu (chmura przyjmuje 5 na minutę). 0 = każde dopisanie osobno.",
         "en": "Everything added in this time goes in one notification (the cloud takes 5 a minute). 0 = each addition on its own."
-      }
+      },
+      "required": true
     },
     "notifyDone": {
       "type": "boolean",

@@ -10,12 +10,16 @@ Co dostajesz:
 - **tryby jako przełączniki** (auto, chłodzenie, osuszanie, wentylator, grzanie), bo termostat w vCLU nie ma listy wyboru trybu,
 - w skryptach: tryb, wentylator, nawiew, światło wyświetlacza, turbo, cichy, zdrowie, X-Fan i temperatura w pokoju.
 
-> **Status:** wersja wstępna 0.3.0. Szyfrowanie i protokół sprawdzone na symulatorze klimatyzatora zgodnym z protokołem Gree,
+> **Status:** wersja wstępna 0.3.1. Szyfrowanie i protokół sprawdzone na symulatorze klimatyzatora zgodnym z protokołem Gree,
 > **jeszcze nie na prawdziwym urządzeniu**. Jeśli coś nie działa, zajrzyj do **Debug → Logs** i daj znać, co tam widać.
 
-Wersja 0.3.0 (Plugin API 2, vCLU 1.14 lub nowsze).
+Wersja 0.3.1 (Plugin API 2, vCLU 1.14 lub nowsze).
 
 ---
+
+## Nowe w 0.3.1
+
+- Pole kreatora **Odczyt stanu co** jest teraz wymagane (wpisz np. `5`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
 
 ## Czego potrzebujesz
 

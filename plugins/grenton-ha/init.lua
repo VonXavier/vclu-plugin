@@ -2,8 +2,8 @@
     Grenton for vclu: Grenton objects from the CLUs shown in Home Assistant.
 
     vclu already publishes every expose()d object to Home Assistant over MQTT discovery. This
-    plugin only writes those expose() calls: the wizard lists the CLU objects from the registry,
-    the user picks what to show, as what, with which name and in which room, and the module it
+    plugin only writes those expose() calls: the wizard finds the CLU objects, the user picks
+    what to show, as what, with which name and in which room, and the module it
     writes looks like this:
 
         local function show(path, kind, opts)
@@ -15,7 +15,7 @@
     The other way (Home Assistant entities in vclu) is the Home Assistant plugin.
 ]]
 
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 
 local plugin = Plugin:new("grenton-ha", {
     name = "Grenton",
@@ -28,6 +28,12 @@ end
 
 local MAX_ROWS = 500
 
+-- The object ids of a Grenton CLU: a prefix and four digits (DOU0961). A plugin cannot list the
+-- registry, but _:get reads any path, so Discover asks for every one of them.
+local PREFIXES = {
+    "DOU", "DIM", "LED", "ROL", "ANA", "AOU", "ONE", "HUM", "THE", "PAN", "DIN", "PRE", "ZWA", "SAT", "JAB", "MOD",
+}
+
 local ALLOWED = {
     light = true, switch = true, dimmer = true, cover = true, temperature = true, humidity = true,
     sensor = true, binary_sensor = true, motion = true,
@@ -35,38 +41,18 @@ local ALLOWED = {
 
 local function trim(s) return (tostring(s or ""):match("^%s*(.-)%s*$")) end
 
-local function listSet(s)
-    s = trim(s)
-    if s == "" then return nil end
-    local set = {}
-    for part in s:gmatch("[^,%s]+") do set[part:upper()] = true end
-    return next(set) and set or nil
-end
-
--- What the wizard proposes: the kind of an object something already exposes (a module written
--- by hand: switching to the plugin keeps its names and rooms), else nothing. Every output is
--- not a lamp: a gate or a helper output must not land in Home Assistant unasked.
--- The registry gives the Grenton class (DOUT) and the Object Manager name; the kind, name and
--- room an expose() gave are on its handle.
-local function exposedAs(path)
-    local ok, h = pcall(function() return ExposedObjects and ExposedObjects:get(path) end)
-    if ok and type(h) == "table" then return h end
-    return nil
-end
-
-local function proposal(e, path)
-    local h = exposedAs(path)
-    local o = h and type(h.options) == "table" and h.options or {}
-    local kind = h and ALLOWED[h.type] and h.type or "none"
-    local name = trim(o.name) ~= "" and trim(o.name) or trim(e.name)
-    return kind, (name ~= "" and name or path), trim(o.area) ~= "" and trim(o.area) or trim(e.area)
-end
-
--- the registry, where the plugin may read it
-local function registry()
-    local ok, reg = pcall(function() return _registry or _ end)
-    if ok and type(reg) == "table" and type(reg.list) == "function" then return reg end
-    return nil
+local function serials(s)
+    local out, seen = {}, {}
+    for part in trim(s):gmatch("[^,%s;]+") do
+        part = part:upper()
+        if part:match("^%d+$") then part = "CLU" .. part end
+        if part:match("^CLU%w+$") then part = "CLU" .. part:sub(4) else part = nil end
+        if part and not seen[part] then
+            seen[part] = true
+            out[#out + 1] = part
+        end
+    end
+    return out
 end
 
 plugin:onInit(function()
@@ -74,43 +60,31 @@ plugin:onInit(function()
 end)
 
 plugin:discover(function(cfg, done)
-    local reg = registry()
-    if not reg then
-        done(nil, "Ta wersja vCLU nie daje pluginowi dostępu do rejestru: dodaj obiekty ręcznie (Obiekt Grenton, nazwa, typ)")
+    local clus = serials(cfg and cfg.clu)
+    if #clus == 0 then
+        done(nil, "Wpisz numer CLU w ustawieniach (Debug → Registry, np. CLU221010884) i zapisz")
         return
     end
-    local ok, list = pcall(reg.list, reg)
-    if not ok or type(list) ~= "table" then
-        done(nil, "Nie udało się odczytać rejestru: " .. tostring(list))
-        return
-    end
-    local want = listSet(cfg and cfg.clu)
-    local rows = {}
-    for _, e in ipairs(list) do
-        local path = type(e) == "table" and tostring(e.path or "") or ""
-        local clu = path:match("^(CLU%w+)%.%u%u%u%w*$")
-        if clu and (not want or want[clu:upper()]) then
-            local kind, name, area = proposal(e, path)
-            rows[#rows + 1] = {
-                object = path,
-                name = name,
-                area = area,
-                expose = kind,
-                _order = (kind == "none") and 1 or 0,
-            }
+    local rows, more = {}, false
+    for _, clu in ipairs(clus) do
+        for _, prefix in ipairs(PREFIXES) do
+            for n = 0, 9999 do
+                local path = string.format("%s.%s%04d", clu, prefix, n)
+                local obj = _registry[path]
+                if obj ~= nil then
+                    if #rows >= MAX_ROWS then
+                        more = true
+                    else
+                        local name = trim(obj.name)
+                        rows[#rows + 1] = { object = path, name = name, area = "", expose = "none" }
+                    end
+                end
+            end
         end
     end
-    table.sort(rows, function(a, b)
-        if a._order ~= b._order then return a._order < b._order end
-        return a.object < b.object
-    end)
-    for _, r in ipairs(rows) do r._order = nil end
-    if #rows > MAX_ROWS then
-        plugin:log("warn", #rows .. " objects: the first " .. MAX_ROWS .. " are listed, narrow it down with the CLU setting")
-        for i = #rows, MAX_ROWS + 1, -1 do rows[i] = nil end
-    end
+    if more then plugin:log("warn", "Więcej niż " .. MAX_ROWS .. " obiektów: pokazuję pierwsze, zostaw mniej CLU w ustawieniach") end
     if #rows == 0 then
-        done(nil, "Nie znaleziono obiektów CLU w rejestrze (zaimportuj projekt z Object Managera albo sprawdź filtr CLU)")
+        done(nil, "Nie znaleziono obiektów dla " .. table.concat(clus, ", ") .. " (sprawdź numer w Debug → Registry i import z Object Managera)")
     else
         done(rows)
     end
@@ -147,8 +121,9 @@ plugin:moduleCode(function(cfg, rows)
             seen[path] = true
             n = n + 1
             local name = trim(r.name)
-            if name == "" then name = path end
-            local opts = { "name = " .. q(name) }
+            -- no name: expose() takes the one the object has in the registry
+            local opts = {}
+            if name ~= "" then opts[#opts + 1] = "name = " .. q(name) end
             local area = trim(r.area)
             -- an empty room is left out: Home Assistant and InfluxDB both trip on an empty value
             if area ~= "" then opts[#opts + 1] = "area = " .. q(area) end

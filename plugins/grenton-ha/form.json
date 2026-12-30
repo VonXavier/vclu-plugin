@@ -3,10 +3,11 @@
   "settings": {
     "clu": {
       "type": "string",
-      "label": { "pl": "Tylko te CLU (puste = wszystkie)", "en": "Only these CLUs (empty = all)" },
+      "required": true,
+      "label": { "pl": "Numer CLU (wpisz, np. CLU221010884)", "en": "CLU serial (type, e.g. CLU221010884)" },
       "description": {
-        "pl": "Numery CLU oddzielone przecinkami, np. CLU221010884. Zapisz ustawienia, potem Wykryj",
-        "en": "CLU serials separated by commas, e.g. CLU221010884. Save the settings, then Discover"
+        "pl": "Z Debug → Registry; kilka po przecinku. Zapisz ustawienia, potem Wykryj",
+        "en": "From Debug → Registry; several separated by commas. Save the settings, then Discover"
       }
     }
   },
@@ -22,8 +23,8 @@
       },
       "name": {
         "type": "string",
-        "required": true,
-        "label": { "pl": "Nazwa w Home Assistancie", "en": "Name in Home Assistant" }
+        "label": { "pl": "Nazwa w Home Assistancie", "en": "Name in Home Assistant" },
+        "description": { "pl": "Puste = nazwa obiektu", "en": "Empty = the object's name" }
       },
       "area": {
         "type": "string",

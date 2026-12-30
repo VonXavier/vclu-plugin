@@ -1,7 +1,7 @@
 {
   "id": "xiaomi",
   "name": "Xiaomi",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Urzadzenia Xiaomi Home (Mi Home): logowanie kodem QR, chmura i sterowanie lokalne, odkurzacze, lampki, czujniki, oczyszczacze, klimatyzacja, rolety i sceny",
   "api": 2,
   "requires": {

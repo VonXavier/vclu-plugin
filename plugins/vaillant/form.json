@@ -3,15 +3,15 @@
   "settings": {
     "baseTopic": {
       "type": "string",
-      "default": "ebusd",
       "label": {
-        "pl": "Temat bazowy ebusd",
-        "en": "ebusd base topic"
+        "pl": "Temat bazowy ebusd (wpisz, np. ebusd)",
+        "en": "ebusd base topic (type, e.g. ebusd)"
       },
       "description": {
         "pl": "Pierwszy człon tematów MQTT ebusd (--mqtttopic), jeden poziom",
         "en": "First level of ebusd's MQTT topics (--mqtttopic), one level"
-      }
+      },
+      "required": true
     },
     "priority": {
       "type": "number",

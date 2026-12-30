@@ -13,7 +13,7 @@
     Na podstawie tutoriala 19 z dokumentacji vCLU (Monitoring CLU).
 ]]
 
-local VERSION = "0.5.0"
+local VERSION = "0.5.1"
 
 local plugin = Plugin:new("straznik-clu", {
     name = "Strażnik CLU",

@@ -1,6 +1,15 @@
 {
   "code": true,
   "settings": {
+    "area": {
+      "type": "string",
+      "required": true,
+      "label": { "pl": "Pomieszczenie dla nowych urządzeń (wpisz, np. Dom)", "en": "Room for new devices (type, e.g. Home)" },
+      "description": {
+        "pl": "Wykryj wpisze je przy znalezionych Shelly. Możesz je zmienić przy każdym urządzeniu",
+        "en": "Discover puts it next to the Shellys it finds. You can change it per device"
+      }
+    },
     "transport": {
       "type": "enum",
       "default": "http",

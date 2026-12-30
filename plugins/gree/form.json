@@ -3,18 +3,18 @@
   "settings": {
     "interval": {
       "type": "number",
-      "default": 5,
       "min": 2,
       "max": 120,
       "unit": "s",
       "label": {
-        "pl": "Odczyt stanu co",
-        "en": "Read the state every"
+        "pl": "Odczyt stanu co (wpisz, np. 5)",
+        "en": "Read the state every (type, e.g. 5)"
       },
       "description": {
         "pl": "Jak często vCLU pyta klimatyzator o stan (zmiany z pilota pojawią się po tylu sekundach)",
         "en": "How often vCLU asks the air conditioner for its state (changes from the remote show up after this long)"
-      }
+      },
+      "required": true
     },
     "subnet": {
       "type": "string",

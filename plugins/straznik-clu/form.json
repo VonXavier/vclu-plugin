@@ -3,9 +3,15 @@
   "settings": {
     "interval": {
       "type": "number",
-      "default": 60,
-      "label": { "pl": "Co ile sekund pytać", "en": "Ask every (seconds)" },
-      "description": { "pl": "Domyślnie 60. CLU pytane są po kolei, bo Grenton gubi pakiety UDP wysyłane seriami", "en": "Default 60. CLUs are asked one after another because Grenton drops UDP packets sent in bursts" }
+      "label": {
+        "pl": "Co ile sekund pytać (wpisz, np. 60)",
+        "en": "Ask every (seconds; type, e.g. 60)"
+      },
+      "description": {
+        "pl": "Zwykle 60. CLU pytane są po kolei, bo Grenton gubi pakiety UDP wysyłane seriami",
+        "en": "Usually 60. CLUs are asked one after another because Grenton drops UDP packets sent in bursts"
+      },
+      "required": true
     },
     "tolerance": {
       "type": "number",

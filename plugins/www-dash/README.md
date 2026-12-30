@@ -1,4 +1,4 @@
-# www dash (@vonxavier/www-dash) 0.21.0
+# www dash (@vonxavier/www-dash) 0.21.1
 
 Twój własny panel domu w przeglądarce: na telefonie, tablecie na ścianie albo komputerze.
 Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
@@ -6,6 +6,10 @@ Ta instrukcja prowadzi krok po kroku. Nie trzeba umieć programować.
 **Spis:** [Instalacja](#instalacja) · [Pierwszy panel](#pierwszy-panel) · [Obsługa](#obsługa) ·
 [Układanie](#układanie-po-swojemu) · [Pluginy](#zawartość-z-pluginów) · [Tablet](#tablet-na-ścianie) ·
 [Aktualizacja](#aktualizacja) · [Problemy](#coś-nie-działa)
+
+## Nowe w 0.21.1
+
+- Pole kreatora **Port strony** jest teraz wymagane (wpisz np. `8081`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
 
 ## Zanim zaczniesz
 

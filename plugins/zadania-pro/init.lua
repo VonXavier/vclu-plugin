@@ -9,7 +9,7 @@
 
 local plugin = Plugin:new("zadania-pro", {
     name = "Zadania Pro",
-    version = "1.2.0",
+    version = "1.2.1",
     description = "Household jobs with people, turns, points, steps and notifications"
 })
 if type(plugin.widget) ~= "function" then

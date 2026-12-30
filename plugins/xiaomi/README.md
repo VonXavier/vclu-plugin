@@ -5,8 +5,12 @@ kreator pobiera urządzenia z konta i sam pisze moduł.
 
 Wymagania: vCLU 1.14 lub nowsze, konto Xiaomi z dodanymi urządzeniami, dostęp vCLU do internetu.
 
-> **Status: wersja 0.2.0, jeszcze nie sprawdzona na prawdziwym koncie ani urządzeniach.** Testowana tylko na
+> **Status: wersja 0.2.1, jeszcze nie sprawdzona na prawdziwym koncie ani urządzeniach.** Testowana tylko na
 > symulacji chmury Xiaomi. Możliwy problem przy logowaniu opisuje sekcja „Znane ograniczenia”.
+
+## Nowe w 0.2.1
+
+- Pole kreatora **Odczyt stanu co** jest teraz wymagane (wpisz np. `30`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
 
 ## Instalacja
 

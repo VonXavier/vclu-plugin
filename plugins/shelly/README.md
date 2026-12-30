@@ -10,9 +10,13 @@ Co dostajesz:
 - opcjonalnie pomiary jako **cechy użytkownika** na CLU, do skryptów Grentona i aplikacji myGrenton,
 - opcjonalnie wystawienie do Home Assistanta i HomeKit.
 
-Wersja 0.6.0 (Plugin API 2, vCLU 1.14 lub nowsze). Połączenie z Shelly: **HTTP** (domyślnie) albo **MQTT**, do wyboru w kreatorze osobno dla każdego urządzenia.
+Wersja 0.6.1 (Plugin API 2, vCLU 1.14 lub nowsze). Połączenie z Shelly: **HTTP** (domyślnie) albo **MQTT**, do wyboru w kreatorze osobno dla każdego urządzenia.
 
 ---
+
+## Nowe w 0.6.1
+
+- Pole kreatora **Pomieszczenie dla nowych urządzeń** to nowe, wymagane ustawienie (wpisz np. `Dom`). Podsieć nadal wykrywa się sama. Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
 
 ## Czego potrzebujesz
 
@@ -57,7 +61,8 @@ Otwórz **Plugins → Shelly → Konfiguruj**.
 | Pole | Co wpisać |
 |---|---|
 | **Domyślne połączenie z Shelly** | `HTTP` (vCLU pyta Shelly) albo `MQTT` (Shelly wysyła zmiany do brokera, patrz krok 4). Możesz je zmienić dla każdego urządzenia |
-| **Podsieć do skanowania** | Trzy pierwsze liczby adresu Twojej sieci, np. `192.168.1`. Skan obejmie `.1` do `.254`. Puste: vCLU 1.15+ wykryje ją sam |
+| **Podsieć do skanowania** | Zostaw puste: vCLU 1.15+ wykryje ją sam. Inaczej trzy pierwsze liczby adresu, np. `192.168.1`. |
+| **Pomieszczenie dla nowych urządzeń** | Wymagane, np. `Dom`. **Wykryj** wpisze je przy znalezionych Shelly. |
 | **CLU z cechami użytkownika** | Tylko jeśli chcesz pomiary w Grentonie (krok 5). Numer CLU z **Registry**, np. `CLU221000290` |
 
 Zapisz ustawienia.

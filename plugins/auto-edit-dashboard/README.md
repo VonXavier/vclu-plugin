@@ -1,4 +1,4 @@
-# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.5.0
+# Auto & Edit Dashboard (@vonxavier/auto-edit-dashboard) 0.5.1
 
 Automatyczny dashboard z edycją w aplikacji vclu. Dashboardy (zakładki u góry):
 
@@ -6,6 +6,10 @@ Automatyczny dashboard z edycją w aplikacji vclu. Dashboardy (zakładki u góry
 - `autoedit_p1` … `autoedit_p6`: własne strony (od 0.3.0)
 - `autoedit_shop`: zakładka Zakupy (od 0.3.0)
 - `autoedit_cfg`: edycja (`/d/autoedit_cfg`)
+
+## Nowe w 0.5.1
+
+- Pole kreatora **Nazwa dashboardu** jest teraz wymagane (wpisz np. `Dom`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
 
 ## Instalacja
 1. Dodaj repozytorium w **Plugins → Repositories**.

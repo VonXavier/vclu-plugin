@@ -11,12 +11,16 @@ Co dostajesz:
 - **tryby jako przełączniki** (auto, chłodzenie, osuszanie, wentylator, grzanie),
 - w skryptach: tryb, wentylator, nawiew, eco, turbo, sen, wyświetlacz i temperatura na zewnątrz (jeśli klimatyzator ją podaje).
 
-> **Status:** wersja wstępna 0.2.0. Szyfrowanie i ramki sprawdzone na prawdziwych przykładowych ramkach z biblioteki referencyjnej i na symulatorze,
+> **Status:** wersja wstępna 0.2.1. Szyfrowanie i ramki sprawdzone na prawdziwych przykładowych ramkach z biblioteki referencyjnej i na symulatorze,
 > **jeszcze nie na prawdziwym klimatyzatorze Rotenso**. Jeśli coś nie działa, zajrzyj do **Debug → Logs** i daj znać, co tam widać.
 
-Wersja 0.2.0 (Plugin API 2, vCLU 1.14 lub nowsze).
+Wersja 0.2.1 (Plugin API 2, vCLU 1.14 lub nowsze).
 
 ---
+
+## Nowe w 0.2.1
+
+- Pole kreatora **Odczyt stanu co** jest teraz wymagane (wpisz np. `10`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
 
 ## Czego potrzebujesz
 

@@ -1,7 +1,7 @@
 {
   "id": "obecnosc",
   "name": "Obecność domowników",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Kto jest w domu: czujnik dla każdego domownika i „ktoś w domu” z aplikacji vclu, sygnały dla Grentona; z kreatorem",
   "api": 2,
   "requires": {

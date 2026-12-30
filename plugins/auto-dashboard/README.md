@@ -4,6 +4,10 @@ Buduje dashboard ze wszystkich obiektów w rejestrze vCLU (światła, ściemniac
 rolety, czujniki) i udostępnia go w aplikacji vclu. Wymaga vclu 1.13 lub nowszego
 (Plugin API 2).
 
+## Nowe w 0.4.1
+
+- Pole kreatora **Nazwa dashboardu** jest teraz wymagane (wpisz np. `Dom`). Bez tego świeżo zainstalowana wtyczka nie startowała („not configured”), jeśli w pierwszym kroku nic się nie zmieniło.
+
 ## Jak to działa
 Plugin niczego sam nie steruje. Kreator generuje zwykły moduł Lua
 (`modules/plugins/vonxavier__auto-dashboard.lua`) z `Dashboard.dynamic("auto")`.

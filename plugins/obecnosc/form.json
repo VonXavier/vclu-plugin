@@ -1,6 +1,7 @@
 {
   "code": true,
   "settings": {
+    "title": { "type": "string", "required": true, "label": { "pl": "Tytuł powiadomień (wpisz, np. Obecność)", "en": "Notification title (type, e.g. Presence)" } },
     "outAnyone": {
       "type": "object",
       "label": { "pl": "Wyjście DOUT: ktoś jest w domu (stan)", "en": "DOUT output: someone is home (state)" },

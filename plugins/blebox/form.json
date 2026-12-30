@@ -48,15 +48,15 @@
     },
     "notifyAfter": {
       "type": "number",
-      "default": 10,
       "label": {
-        "pl": "Brak odpowiedzi po (minuty)",
-        "en": "No answer after (minutes)"
+        "pl": "Brak odpowiedzi po (minuty; wpisz, np. 10)",
+        "en": "No answer after (minutes; type, e.g. 10)"
       },
       "description": {
-        "pl": "Po ilu minutach bez odpowiedzi wysłać powiadomienie. Domyślnie 10",
-        "en": "After how many minutes without an answer to notify. Default 10"
-      }
+        "pl": "Po ilu minutach bez odpowiedzi wysłać powiadomienie. Zwykle 10",
+        "en": "After how many minutes without an answer to notify. Usually 10"
+      },
+      "required": true
     }
   },
   "devices": {

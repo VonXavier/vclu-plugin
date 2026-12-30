@@ -5,7 +5,7 @@
 
 local plugin = Plugin:new("auto-dashboard", {
   name = "Automatyczny Dashboard",
-  version = "0.4.0"
+  version = "0.4.1"
 })
 
 local TEMPLATE = [==[

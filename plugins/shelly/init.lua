@@ -41,7 +41,7 @@
     Wymagania: Shelly Gen2 lub nowszy. HTTP: bez hasla (auth_en = false).
 ]]
 
-local VERSION = "0.6.0"
+local VERSION = "0.6.1"
 
 local plugin = Plugin:new("shelly", {
     name = "Shelly",
@@ -1185,6 +1185,7 @@ if type(plugin.discover) == "function" then
         cfg = type(cfg) == "table" and cfg or {}
         local subnet = parseSubnet(cfg.subnet) or defaultSubnet
         local transport = (string.lower(tostring(cfg.transport or "")) == "mqtt") and "mqtt" or "http"
+        local room = tostring(cfg.area or ""):match("^%s*(.-)%s*$")
 
         local rows, rowIds, found = {}, {}, {}
         local authSkipped = {}
@@ -1197,7 +1198,7 @@ if type(plugin.discover) == "function" then
             if multi then name = name .. " #" .. (ch + 1) end
             rows[#rows + 1] = {
                 id = id, device = devId, channel = ch, model = model, ip = ip or "", name = name,
-                transport = transport, topic = "", dout = "", area = "", expose = true,
+                transport = transport, topic = "", dout = "", area = room, expose = true,
                 grenton = "", features = "moc,energia"
             }
         end
