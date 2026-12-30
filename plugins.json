@@ -53,8 +53,8 @@
     {
       "id": "car-dash",
       "name": "Car-Dash",
-      "version": "0.2.0",
-      "description": "Dashboard do samochodu (CarPlay i Android Auto): obiekty wybierane z listy w kreatorze, ekrany po 6 przycisków",
+      "version": "0.3.0",
+      "description": "Dashboard do samochodu (CarPlay i Android Auto): 6 przycisków wybieranych z listy w kreatorze",
       "author": "VonXavier",
       "path": "plugins/car-dash",
       "category": "dashboards",

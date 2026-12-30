@@ -1,39 +1,40 @@
 {
   "code": true,
   "settings": {
-    "title": { "type": "string", "required": true, "label": { "pl": "Nazwa dashboardu (wpisz, np. Auto)", "en": "Dashboard name (type one, e.g. Auto)" } },
-    "pin": { "type": "string", "default": "", "label": { "pl": "PIN dla bram (4 cyfry, puste = bez PIN-u)", "en": "Gate PIN (4 digits, empty = none)" },
-      "description": { "pl": "Z PIN-em bramy trafiają na osobny ekran. PIN wpisujesz raz w telefonie", "en": "With a PIN, gates go to a separate screen. You enter it once on the phone" } },
-    "roles": { "type": "string", "default": "", "label": { "pl": "Rola z chmury (puste = wszyscy)", "en": "Cloud role (empty = all)" } },
-    "confirm": { "type": "boolean", "default": true, "label": { "pl": "Impulsy i sceny: samochód najpierw pyta", "en": "Pulses and scenes: the car asks first" } },
-    "pulse": { "type": "number", "default": 1000, "min": 100, "max": 10000, "unit": "ms", "label": { "pl": "Długość impulsu", "en": "Pulse length" } }
-  },
-  "devices": {
-    "max": 100,
-    "fields": {
-      "object": { "type": "object", "bind": "wybor", "direction": "to-plugin", "label": { "pl": "Obiekt z listy", "en": "Object" },
-        "description": { "pl": "Dla sceny zostaw puste", "en": "Leave empty for a scene" } },
-      "kind": {
-        "type": "enum",
-        "required": true,
-        "default": "toggle",
-        "options": ["toggle", "pulse", "gate", "cover", "scene"],
-        "optionLabels": {
-          "toggle": { "pl": "Przełącznik (światło, gniazdo)", "en": "Toggle (light, socket)" },
-          "pulse": { "pl": "Przycisk z impulsem", "en": "Pulse button" },
-          "gate": { "pl": "Brama / garaż", "en": "Gate / garage" },
-          "cover": { "pl": "Roleta", "en": "Cover" },
-          "scene": { "pl": "Scena", "en": "Scene" }
-        },
-        "label": { "pl": "Na ekranie auta", "en": "On the car screen" }
-      },
-      "scene": { "type": "string", "showIf": { "kind": "scene" }, "label": { "pl": "Scena (ścieżka, np. scene:wyjscie)", "en": "Scene (path, e.g. scene:leave)" } },
-      "name": { "type": "string", "label": { "pl": "Napis na przycisku", "en": "Button label" },
-        "description": { "pl": "Do 12 znaków, dłuższy auto utnie. Puste = nazwa obiektu", "en": "Up to 12 characters. Empty = the object's name" } },
-      "order": { "type": "number", "default": 0, "min": 0, "max": 99, "label": { "pl": "Kolejność", "en": "Order" },
-        "description": { "pl": "1 = pierwszy; 0 = na końcu", "en": "1 = first; 0 = at the end" } },
-      "state": { "type": "object", "bind": "wybor", "direction": "to-plugin", "showIf": { "kind": "gate" }, "label": { "pl": "Kontaktron bramy (opcjonalnie)", "en": "Gate contact sensor (optional)" },
-        "description": { "pl": "Wartość 1 = zamknięta", "en": "Value 1 = closed" } }
-    }
+    "title": {"type": "string", "required": true, "label": {"pl": "Nazwa dashboardu (wpisz, np. Auto)", "en": "Dashboard name (type one, e.g. Auto)"}},
+    "obj1": {"type": "object", "bind": "wybor", "direction": "to-plugin", "label": {"pl": "1. Obiekt z listy", "en": "1. Object"}, "description": {"pl": "Pusta opcja na liście czyści pozycję. Dla sceny zostaw pustą", "en": "The empty option clears the slot. Leave empty for a scene"}},
+    "kind1": {"type": "enum", "required": true, "default": "toggle", "options": ["toggle", "pulse", "gate", "cover", "scene"], "optionLabels": {"toggle": {"pl": "Przełącznik (światło, gniazdo)", "en": "Toggle (light, socket)"}, "pulse": {"pl": "Przycisk z impulsem", "en": "Pulse button"}, "gate": {"pl": "Brama / garaż", "en": "Gate / garage"}, "cover": {"pl": "Roleta", "en": "Cover"}, "scene": {"pl": "Scena", "en": "Scene"}}, "label": {"pl": "1. Co to jest", "en": "1. What it is"}},
+    "name1": {"type": "string", "label": {"pl": "1. Napis (puste = nazwa obiektu)", "en": "1. Label (empty = object name)"}},
+    "scene1": {"type": "string", "showIf": {"kind1": "scene"}, "label": {"pl": "1. Scena (ścieżka, np. scene:wyjscie)", "en": "1. Scene (path, e.g. scene:leave)"}},
+    "state1": {"type": "object", "bind": "wybor", "direction": "to-plugin", "showIf": {"kind1": "gate"}, "label": {"pl": "1. Kontaktron (1 = zamknięta, opcjonalnie)", "en": "1. Contact sensor (1 = closed, optional)"}},
+    "obj2": {"type": "object", "bind": "wybor", "direction": "to-plugin", "label": {"pl": "2. Obiekt z listy", "en": "2. Object"}},
+    "kind2": {"type": "enum", "required": true, "default": "toggle", "options": ["toggle", "pulse", "gate", "cover", "scene"], "optionLabels": {"toggle": {"pl": "Przełącznik (światło, gniazdo)", "en": "Toggle (light, socket)"}, "pulse": {"pl": "Przycisk z impulsem", "en": "Pulse button"}, "gate": {"pl": "Brama / garaż", "en": "Gate / garage"}, "cover": {"pl": "Roleta", "en": "Cover"}, "scene": {"pl": "Scena", "en": "Scene"}}, "label": {"pl": "2. Co to jest", "en": "2. What it is"}},
+    "name2": {"type": "string", "label": {"pl": "2. Napis (puste = nazwa obiektu)", "en": "2. Label (empty = object name)"}},
+    "scene2": {"type": "string", "showIf": {"kind2": "scene"}, "label": {"pl": "2. Scena (ścieżka, np. scene:wyjscie)", "en": "2. Scene (path, e.g. scene:leave)"}},
+    "state2": {"type": "object", "bind": "wybor", "direction": "to-plugin", "showIf": {"kind2": "gate"}, "label": {"pl": "2. Kontaktron (1 = zamknięta, opcjonalnie)", "en": "2. Contact sensor (1 = closed, optional)"}},
+    "obj3": {"type": "object", "bind": "wybor", "direction": "to-plugin", "label": {"pl": "3. Obiekt z listy", "en": "3. Object"}},
+    "kind3": {"type": "enum", "required": true, "default": "toggle", "options": ["toggle", "pulse", "gate", "cover", "scene"], "optionLabels": {"toggle": {"pl": "Przełącznik (światło, gniazdo)", "en": "Toggle (light, socket)"}, "pulse": {"pl": "Przycisk z impulsem", "en": "Pulse button"}, "gate": {"pl": "Brama / garaż", "en": "Gate / garage"}, "cover": {"pl": "Roleta", "en": "Cover"}, "scene": {"pl": "Scena", "en": "Scene"}}, "label": {"pl": "3. Co to jest", "en": "3. What it is"}},
+    "name3": {"type": "string", "label": {"pl": "3. Napis (puste = nazwa obiektu)", "en": "3. Label (empty = object name)"}},
+    "scene3": {"type": "string", "showIf": {"kind3": "scene"}, "label": {"pl": "3. Scena (ścieżka, np. scene:wyjscie)", "en": "3. Scene (path, e.g. scene:leave)"}},
+    "state3": {"type": "object", "bind": "wybor", "direction": "to-plugin", "showIf": {"kind3": "gate"}, "label": {"pl": "3. Kontaktron (1 = zamknięta, opcjonalnie)", "en": "3. Contact sensor (1 = closed, optional)"}},
+    "obj4": {"type": "object", "bind": "wybor", "direction": "to-plugin", "label": {"pl": "4. Obiekt z listy", "en": "4. Object"}},
+    "kind4": {"type": "enum", "required": true, "default": "toggle", "options": ["toggle", "pulse", "gate", "cover", "scene"], "optionLabels": {"toggle": {"pl": "Przełącznik (światło, gniazdo)", "en": "Toggle (light, socket)"}, "pulse": {"pl": "Przycisk z impulsem", "en": "Pulse button"}, "gate": {"pl": "Brama / garaż", "en": "Gate / garage"}, "cover": {"pl": "Roleta", "en": "Cover"}, "scene": {"pl": "Scena", "en": "Scene"}}, "label": {"pl": "4. Co to jest", "en": "4. What it is"}},
+    "name4": {"type": "string", "label": {"pl": "4. Napis (puste = nazwa obiektu)", "en": "4. Label (empty = object name)"}},
+    "scene4": {"type": "string", "showIf": {"kind4": "scene"}, "label": {"pl": "4. Scena (ścieżka, np. scene:wyjscie)", "en": "4. Scene (path, e.g. scene:leave)"}},
+    "state4": {"type": "object", "bind": "wybor", "direction": "to-plugin", "showIf": {"kind4": "gate"}, "label": {"pl": "4. Kontaktron (1 = zamknięta, opcjonalnie)", "en": "4. Contact sensor (1 = closed, optional)"}},
+    "obj5": {"type": "object", "bind": "wybor", "direction": "to-plugin", "label": {"pl": "5. Obiekt z listy", "en": "5. Object"}},
+    "kind5": {"type": "enum", "required": true, "default": "toggle", "options": ["toggle", "pulse", "gate", "cover", "scene"], "optionLabels": {"toggle": {"pl": "Przełącznik (światło, gniazdo)", "en": "Toggle (light, socket)"}, "pulse": {"pl": "Przycisk z impulsem", "en": "Pulse button"}, "gate": {"pl": "Brama / garaż", "en": "Gate / garage"}, "cover": {"pl": "Roleta", "en": "Cover"}, "scene": {"pl": "Scena", "en": "Scene"}}, "label": {"pl": "5. Co to jest", "en": "5. What it is"}},
+    "name5": {"type": "string", "label": {"pl": "5. Napis (puste = nazwa obiektu)", "en": "5. Label (empty = object name)"}},
+    "scene5": {"type": "string", "showIf": {"kind5": "scene"}, "label": {"pl": "5. Scena (ścieżka, np. scene:wyjscie)", "en": "5. Scene (path, e.g. scene:leave)"}},
+    "state5": {"type": "object", "bind": "wybor", "direction": "to-plugin", "showIf": {"kind5": "gate"}, "label": {"pl": "5. Kontaktron (1 = zamknięta, opcjonalnie)", "en": "5. Contact sensor (1 = closed, optional)"}},
+    "obj6": {"type": "object", "bind": "wybor", "direction": "to-plugin", "label": {"pl": "6. Obiekt z listy", "en": "6. Object"}},
+    "kind6": {"type": "enum", "required": true, "default": "toggle", "options": ["toggle", "pulse", "gate", "cover", "scene"], "optionLabels": {"toggle": {"pl": "Przełącznik (światło, gniazdo)", "en": "Toggle (light, socket)"}, "pulse": {"pl": "Przycisk z impulsem", "en": "Pulse button"}, "gate": {"pl": "Brama / garaż", "en": "Gate / garage"}, "cover": {"pl": "Roleta", "en": "Cover"}, "scene": {"pl": "Scena", "en": "Scene"}}, "label": {"pl": "6. Co to jest", "en": "6. What it is"}},
+    "name6": {"type": "string", "label": {"pl": "6. Napis (puste = nazwa obiektu)", "en": "6. Label (empty = object name)"}},
+    "scene6": {"type": "string", "showIf": {"kind6": "scene"}, "label": {"pl": "6. Scena (ścieżka, np. scene:wyjscie)", "en": "6. Scene (path, e.g. scene:leave)"}},
+    "state6": {"type": "object", "bind": "wybor", "direction": "to-plugin", "showIf": {"kind6": "gate"}, "label": {"pl": "6. Kontaktron (1 = zamknięta, opcjonalnie)", "en": "6. Contact sensor (1 = closed, optional)"}},
+    "pin": {"type": "string", "default": "", "label": {"pl": "PIN dla bram (4 cyfry, puste = bez PIN-u)", "en": "Gate PIN (4 digits, empty = none)"}, "description": {"pl": "Z PIN-em bramy trafiają na osobny ekran. PIN wpisujesz raz w telefonie", "en": "With a PIN, gates go to a separate screen. You enter it once on the phone"}},
+    "confirm": {"type": "boolean", "default": true, "label": {"pl": "Impulsy i sceny: samochód najpierw pyta", "en": "Pulses and scenes: the car asks first"}},
+    "pulse": {"type": "number", "default": 1000, "min": 100, "max": 10000, "unit": "ms", "label": {"pl": "Długość impulsu", "en": "Pulse length"}},
+    "roles": {"type": "string", "default": "", "label": {"pl": "Rola z chmury (puste = wszyscy)", "en": "Cloud role (empty = all)"}}
   }
 }
