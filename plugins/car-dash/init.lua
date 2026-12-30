@@ -4,7 +4,7 @@
     writes a module with Dashboard.new(...):car() dashboards, at most 6 widgets each (vclu 1.17+).
 ]]
 
-local VERSION = "0.1.0"
+local VERSION = "0.1.1"
 local PER_SCREEN = 6
 local MAX_ROWS = 500
 
