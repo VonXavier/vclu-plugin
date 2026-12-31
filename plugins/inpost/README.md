@@ -153,6 +153,8 @@ W panelu vCLU wejdź w **Plugins**, znajdź **InPost Paczki** na liście **Insta
 | Które maile przeszukiwać | Zostaw domyślne, chyba że chcesz zmienić (krok 5.6) |
 | Sprawdzaj pocztę co | Domyślnie 300 s |
 | Sprawdzaj status paczek co | Domyślnie 600 s |
+| Cecha CLU: liczba czekających paczek | Opcjonalnie, krok 7.6. Np. `CLU221000290.paczki_czeka` |
+| Skrypt CLU po zmianie liczby | Opcjonalnie, krok 7.6 |
 | Powiadomienia w aplikacji vCLU | Zostaw włączone. Wymaga, żeby vCLU było połączone z chmurą vCLU i żeby aplikacja vCLU była zainstalowana na telefonach |
 | Pokaż kod odbioru i telefon w powiadomieniu | Domyślnie wyłączone. Włącz, jeśli chcesz mieć kod w telefonie (patrz 5.4a) |
 | Powiadom też o nowej paczce w drodze | Włączone: dostaniesz też krótką wiadomość o nowej paczce. Wyłączone: tylko „czeka w paczkomacie” i „odebrana” |
@@ -320,6 +322,21 @@ Dokładne nazwy przycisków zależą od wersji Object Managera.
 Poziomy (wyjście 4 i opcjonalnie 5 do 7) aktualizują się przy każdej zmianie statusu
 oraz po każdym uruchomieniu vCLU, więc po restarcie nie zaczynają od zera.
 
+### 7.6 Liczba paczek jako liczba na fizycznym CLU (opcjonalnie)
+
+Wirtualne wyjścia DOUT8T dają tylko „poziomy” (czeka co najmniej 1, 2, 3, 4). Jeśli masz prawdziwy CLU,
+plugin może zapisać **dokładną liczbę** czekających paczek w jego cesze użytkownika:
+
+1. W Object Managerze dodaj cechę użytkownika typu **liczba** na swoim CLU, np. `paczki_czeka`, i wyślij projekt do CLU.
+2. W kreatorze wpisz w polu **Cecha CLU: liczba czekających paczek** `CLU221000290.paczki_czeka`
+   (numer CLU weź z **Debug → Registry**; zapis z `->` też działa).
+3. Opcjonalnie wpisz w **Skrypt CLU po zmianie liczby** nazwę skryptu z OM (np. `PaczkiZmiana`). Uruchomi się po każdej zmianie.
+4. **Zapisz** kreator (krok „Kod modułu") i kliknij **Reload Lua Runtime**. W logu zobaczysz
+   `[InPost] liczba paczek -> CLU221000290.paczki_czeka`.
+
+Zapis idzie bez czekania na odpowiedź CLU (`CLU:bind`), więc chwilowy brak odpowiedzi CLU nie blokuje vCLU
+ani nie daje błędu w logu. vCLU powtarza zapis po restarcie CLU. Wymaga vCLU 1.13 lub nowszego.
+
 ## 8. Automatyzacje w Object Managerze
 
 Poniżej opis w ogólnej formie. Nazwy menu zależą od wersji Object Managera.
@@ -361,6 +378,7 @@ Dla każdego wyjścia DOUT, które podłączyłeś w kroku 7.5, możesz w OM dod
 | Google: `Błąd 400: redirect_uri_mismatch` w OAuth Playground | Klient musi być typu **Web application** z adresem `https://developers.google.com/oauthplayground` w **Authorized redirect URIs** (krok 4.4). Po poprawce odczekaj kilka minut. |
 | Błąd `gmail token: invalid_client` | `clientId` lub `clientSecret` wpisane z błędem (np. dodatkowa spacja). |
 | W logu: `HTTP 404` przy jednym numerze (wersja 0.2.0), czerwone powiadomienie w panelu | InPost nie zna tego numeru (stary numer testowy). Od wersji 0.3.0 plugin sam przestaje go śledzić po trzech próbach. Usuń też linię `paczki:track(...)` z `modules/plugins/vonxavier__inpost.lua`. |
+| `nie ma bind` albo `nie znaleziono CLU` przy cesze CLU | Zaktualizuj vCLU (1.13+) albo sprawdź numer CLU w **Debug → Registry**. Cecha musi istnieć w OM jako liczba. |
 | Brak powiadomień w aplikacji vCLU | Czy pole **Powiadomienia w aplikacji vCLU** jest włączone i zapisałeś kreator? Czy vCLU jest połączone z chmurą? Czy w logu jest `powiadomienie nie poszlo`? |
 | W logu: `registry overflow` przy czytaniu maili | Błąd wersji 0.1.0. Zaktualizuj plugin do 0.2.0 lub nowszej i kliknij **Reload Lua Runtime**. |
 | Plugin nie znajduje paczek z maili | Zmień pole **Które maile przeszukiwać** (5.6): sprawdź nadawcę maili InPost w swojej skrzynce. |

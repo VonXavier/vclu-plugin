@@ -56,6 +56,8 @@
         "admins": { "pl": "Tylko administratorzy", "en": "Admins only" }
       }
     },
+    "cluFeature": {"type": "string", "label": {"pl": "Cecha CLU: liczba czekających paczek", "en": "CLU feature: number of waiting parcels"}, "description": {"pl": "Opcjonalnie. Cecha użytkownika typu liczba na fizycznym CLU w formie CLU.nazwa, np. CLU221000290.paczki_czeka. Plugin zapisuje do niej liczbę paczek czekających w paczkomacie, bez czekania na odpowiedź CLU. Cechę dodaj najpierw w Object Managerze", "en": "Optional. A number user feature on the physical CLU as CLU.name, e.g. CLU221000290.paczki_czeka. The plugin writes the number of parcels waiting in the locker to it, without waiting for the CLU's answer. Add the feature in Object Manager first"}},
+    "cluScript": {"type": "string", "label": {"pl": "Skrypt CLU po zmianie liczby (opcjonalnie)", "en": "CLU script after the number changes (optional)"}, "description": {"pl": "Nazwa skryptu z Object Managera, np. PaczkiZmiana. Uruchomi się po każdej zmianie liczby paczek", "en": "Name of an Object Manager script, e.g. PaczkiZmiana. It runs after each change of the number"}},
     "outNew": {
       "type": "object",
       "label": { "pl": "Wyjście DOUT: nowa paczka (impuls)", "en": "DOUT output: new parcel (pulse)" },
