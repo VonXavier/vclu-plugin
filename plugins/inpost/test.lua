@@ -456,6 +456,35 @@ mOn:_setPickup("600000000000000000000091", { code = "313131", phone = "+48700000
 check("notifyCode=true: code, phone and deadline in the notification", #sent == 1 and sent[1].body:find("313131", 1, true) and sent[1].body:find("+48700000003", 1, true) and sent[1].body:find("20.12 10:00", 1, true))
 Plugin.getPlugin = realGet
 
+-- count of waiting parcels -> a user feature on the physical CLU (CLU:bind, no waiting)
+local binds = {}
+local fakeClu = { bind = function(self, name, obj, opts) binds[#binds + 1] = { name = name, obj = obj, opts = opts } end }
+local realUnderscore = _G["_"]
+_G["_"] = { get = function(self, path) if path == "CLU9" then return fakeClu end; return realUnderscore:get(path) end }
+Plugin.getPlugin = function(id) if id == wiz.id then return wiz end end
+local cluCode = wiz._moduleCode({ cluFeature = " CLU9->paczki_czeka ", cluScript = "PaczkiZmiana" }, {}):gsub('inpost:create%({ id = "paczki" }%)', 'inpost:create({ id = "klu" })')
+check("CLU feature: normalised path is in the module", cluCode:find('clu = "CLU9", nazwa = "paczki_czeka", skrypt = "PaczkiZmiana"', 1, true) ~= nil)
+check("CLU feature: module runs", pcall(load(cluCode)))
+local klu
+for _, i in ipairs(wiz:getInstances()) do if i:getId() == "klu" then klu = i end end
+check("CLU feature: bound once, a number, with the script", #binds == 1 and binds[1].name == "paczki_czeka" and binds[1].opts.type == "number" and binds[1].opts.script == "PaczkiZmiana")
+check("CLU feature: bound to the waiting-parcels sensor", binds[1] and klu and binds[1].obj == klu:sensor())
+binds = {}
+local noClu = wiz._moduleCode({ cluFeature = "" }, {}):gsub('inpost:create%({ id = "paczki" }%)', 'inpost:create({ id = "klu0" })')
+check("CLU feature: empty field binds nothing", pcall(load(noClu)) and #binds == 0)
+local badCode = wiz._moduleCode({ cluFeature = "to nie jest cecha" }, {}):gsub('inpost:create%({ id = "paczki" }%)', 'inpost:create({ id = "klu1" })')
+check("CLU feature: a malformed value is skipped, no crash", pcall(load(badCode)) and #binds == 0)
+-- an old vCLU without bind: a warning, no crash
+fakeClu.bind = nil
+logs = {}
+local oldCode = wiz._moduleCode({ cluFeature = "CLU9.x" }, {}):gsub('inpost:create%({ id = "paczki" }%)', 'inpost:create({ id = "klu2" })')
+check("CLU feature: no bind on the CLU is a warning", pcall(load(oldCode)))
+local warnedBind = false
+for _, l in ipairs(logs) do if l:find("nie ma bind", 1, true) then warnedBind = true end end
+check("CLU feature: the warning names the missing bind", warnedBind)
+_G["_"] = realUnderscore
+Plugin.getPlugin = realGet
+
 -- plugin missing: a log line, no crash
 Plugin.getPlugin = function() return nil end
 local before = #logs

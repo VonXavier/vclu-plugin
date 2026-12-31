@@ -141,7 +141,7 @@
     {
       "id": "inpost",
       "name": "InPost Paczki",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "description": "Powiadomienia o paczkach InPost: nowa, gotowa do odbioru, doręczona",
       "author": "VonXavier",
       "path": "plugins/inpost",

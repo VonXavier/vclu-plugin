@@ -20,7 +20,7 @@
 
 local plugin = Plugin:new("inpost", {
     name = "InPost Paczki",
-    version = "0.5.0",
+    version = "0.6.0",
     description = "Factory for InPost parcel tracking"
 })
 -- vclu 1.12 does not read "requires" in plugin.json: say what is missing instead of failing later
@@ -919,6 +919,27 @@ paczki:on("delivered", function(p)
 end)
 paczki:on("status", function() odswiez() end)
 
+-- Liczba czekajacych paczek -> cecha uzytkownika na CLU. CLU:bind pisze bez czekania na
+-- odpowiedz (setVar), powtarza zapis po restarcie CLU i opcjonalnie odpala skrypt z OM.
+if CECHA.clu ~= "" then
+    local okc, clu = pcall(function() return _:get(CECHA.clu) end)
+    if not okc or clu == nil then clu = rawget(_G, CECHA.clu) end
+    if clu == nil then
+        log("warn", "nie znaleziono CLU " .. CECHA.clu .. " (cecha " .. CECHA.nazwa .. "), sprawdz w Debug -> Registry")
+    elseif type(clu.bind) ~= "function" then
+        log("warn", CECHA.clu .. " nie ma bind: zaktualizuj vCLU (cecha CLU wymaga wersji 1.13 lub nowszej)")
+    else
+        local opcje = { type = "number" }
+        if CECHA.skrypt ~= "" then opcje.script = CECHA.skrypt end
+        local okb, err = pcall(function() clu:bind(CECHA.nazwa, paczki:sensor(), opcje) end)
+        if okb then
+            log("info", "liczba paczek -> " .. CECHA.clu .. "." .. CECHA.nazwa)
+        else
+            log("warn", "cecha " .. CECHA.clu .. "." .. CECHA.nazwa .. ": " .. tostring(err))
+        end
+    end
+end
+
 odswiez()  -- stan po restarcie
 log("info", "uruchomiono")
 ]==]
@@ -927,6 +948,19 @@ local function q(s) return string.format("%q", tostring(s or "")) end
 
 plugin:moduleCode(function(cfg, rows)
     cfg = cfg or {}
+    -- Cecha na CLU: "CLU221000290.paczki_czeka"; skrypt OM (opcjonalnie) po kazdej zmianie.
+    local clu, feat, script = "", "", ""
+    local rawFeature = tostring(cfg.cluFeature or ""):gsub("%s", ""):gsub("%-%>", ".")
+    if rawFeature ~= "" then
+        local c, f = rawFeature:match("^([%w_]+)%.([%a_][%w_]*)$")
+        if c then
+            clu, feat = c, f
+            local sc = tostring(cfg.cluScript or ""):gsub("%s", "")
+            if sc:match("^[%a_][%w_]*$") then script = sc end
+        else
+            plugin:log("warn", "cecha CLU w formie CLU.nazwa, np. CLU221000290.paczki_czeka (dostalem: " .. rawFeature .. ")")
+        end
+    end
     local out = {
         "local inpost = Plugin.getPlugin(" .. q(plugin.id) .. ")",
         "if not inpost then",
@@ -946,6 +980,9 @@ plugin:moduleCode(function(cfg, rows)
         "    czeka3    = " .. q(cfg.outWaiting3) .. ",  -- stan ON: czekaja co najmniej 3",
         "    czeka4    = " .. q(cfg.outWaiting4) .. ",  -- stan ON: czekaja co najmniej 4",
         "}",
+        "",
+        "-- Liczba czekajacych paczek jako cecha uzytkownika na CLU (zapis bez czekania na odpowiedz).",
+        "local CECHA = { clu = " .. q(clu) .. ", nazwa = " .. q(feat) .. ", skrypt = " .. q(script) .. " }",
         "",
         "-- Powiadomienia w aplikacji vCLU.",
         "local POWIADOMIENIA = {",
