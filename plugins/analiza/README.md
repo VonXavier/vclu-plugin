@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.16.1
+# Analiza Grenton (@vonxavier/analiza) 0.16.2
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -142,3 +142,5 @@ Dane trafiają do `analiza-dane.json` w katalogu danych vCLU, jeśli włączony 
 Zapis `analiza-dane.json` co 10 minut zamiast co minutę, spis obiektów w osobnym pliku, mniej pracy przy każdej zmianie stanu,
 strona w ukrytej karcie nie odpytuje modułu. Opcja „Raport, czas pracy, czujniki, czarna skrzynka” wyłącza te funkcje
 całkiem. Pamięć modułu widać na górze strony i w logu co 10 minut.
+
+0.16.2: poprawiony odczyt pamięci modułu, plik danych przycinany do najaktywniejszych obiektów (krótszy zapis), raport z 14 dni, zapis co 15 minut.

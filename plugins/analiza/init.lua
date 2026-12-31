@@ -10,7 +10,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.16.1"
+local VERSION = "0.16.2"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -1604,7 +1604,7 @@ local function raportDnia()
             for i = 1, math.min(20, #list) do top[list[i][1]] = list[i][2] end
             stary.top = top
         end
-        usunStare(dane.raport, 30)
+        usunStare(dane.raport, 14)
         r = { events = 0, restarts = 0, fails = 0, changes = 0, top = {}, alerts = {} }
         dane.raport[d] = r
     end
@@ -1763,22 +1763,45 @@ local function bezpiecznie(fn)
 end
 setTimeout(bezpiecznie(porownajObiekty), 90000)
 setInterval(bezpiecznie(porownajObiekty), 600000)
+-- przed zapisem: z każdego dnia zostają tylko najaktywniejsze obiekty (mały plik = krótki zapis)
+local function przytnij()
+    local dzisiaj = dzis()
+    local function ogranicz(map, limit, wartosc)
+        local list = {}
+        for path, v in pairs(map) do list[#list + 1] = { path, wartosc(v) } end
+        if #list <= limit then return map end
+        table.sort(list, function(a, b) return a[2] > b[2] end)
+        local out = {}
+        for i = 1, limit do out[list[i][1]] = map[list[i][1]] end
+        return out
+    end
+    for dzienKlucz, r in pairs(dane.raport) do
+        if type(r.top) == "table" then
+            r.top = ogranicz(r.top, dzienKlucz == dzisiaj and 60 or 20, function(n) return n end)
+        end
+    end
+    for dzienKlucz, t in pairs(dane.praca) do dane.praca[dzienKlucz] = ogranicz(t, 100, function(w) return w.s end) end
+end
+
 local ostatniZapis, ostatniaPamiec = os.time(), os.time()
 setInterval(bezpiecznie(function()
     if not DODATKI then return end
     naliczWszystko()
     local now = os.time()
-    if daneZmiana and now - ostatniZapis >= 600 then       -- plik jest duży: zapis najwyżej co 10 minut
+    if daneZmiana and now - ostatniZapis >= 900 then       -- zapis najwyżej co 15 minut
         local t0 = __go_time_ms()
+        przytnij()
         if piszPlik("analiza-dane.json", dane) then daneZmiana = false end
         ostatniZapis = now
         local ms = math.floor(__go_time_ms() - t0)
         if ms > 200 then log:warn("[Analiza] zapis danych trwał " .. ms .. " ms") end
+        if ms > 500 then ostatniZapis = now + 3600 end      -- zapis blokuje pętlę: następny dopiero za godzinę
     end
     if now - ostatniaPamiec >= 600 then
         ostatniaPamiec = now
         local ok, kb = pcall(collectgarbage, "count")
-        if ok then log:info("[Analiza] pamięć modułu: " .. math.floor(kb / 1024) .. " MB") end
+        kb = ok and tonumber(kb)
+        if kb then log:info("[Analiza] pamięć modułu: " .. math.floor(kb / 1024) .. " MB") end
     end
 end), 60000)
 
@@ -2398,8 +2421,8 @@ route("/analiza/api/live", function(req)
     for _, id in ipairs(findClus()) do clus[#clus + 1] = health[id] end
     local pilne = 0
     for _, a in ipairs((alertList())) do if a.level ~= "info" then pilne = pilne + 1 end end
-    local _, kb = pcall(collectgarbage, "count")
-    return json({ mem = tonumber(kb), problems = pilne, seq = seq, events = list, clus = clus, alerts = alerts, now = os.time(), started = started })
+    local okmem, kb = pcall(collectgarbage, "count")
+    return json({ mem = okmem and tonumber(kb) or nil, problems = pilne, seq = seq, events = list, clus = clus, alerts = alerts, now = os.time(), started = started })
 end)
 
 route("/analiza/api/history", function()
