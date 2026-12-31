@@ -36,7 +36,7 @@ Ustawianie cech użytkownika CLU wymaga vCLU 1.11+ i firmware CLU, który tę ce
 | Ustaw wartość | obiekt docelowy, liczba z pola **Wartość** (np. jasność, pozycja rolety) |
 | Przepisz wartość | wartość obiektu wyzwalającego idzie do obiektu docelowego |
 | Ustaw cechę użytkownika CLU | `CLU.cecha`, np. `CLU221000290.temp_zadana`, wartość `21` albo `eco` |
-| Uruchom skrypt na CLU | `CLU.skrypt`, np. `CLU221000290.Swiatla_All_Off` (skrypt z Object Managera) |
+| Uruchom skrypt na CLU | `CLU.skrypt`, np. `CLU221000290.Swiatla_All_Off` (skrypt z Object Managera) Skrypt idzie do CLU bez czekania na odpowiedź (`executeNoReply`), więc chwilowy brak odpowiedzi CLU nie daje błędu w logu. Pole „Czekaj na odpowiedź CLU” włącz tylko, gdy potrzebujesz potwierdzenia. |
 | Powiadomienie w aplikacji vclu | do wszystkich domowników przez chmurę vclu; `{wartosc}` w tekście = aktualna wartość |
 
 Każda reguła może mieć **Opóźnienie** w sekundach i daje się wyłączyć bez kasowania.

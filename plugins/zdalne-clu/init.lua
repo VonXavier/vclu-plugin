@@ -15,7 +15,7 @@
     execute(0, "funkcja()") (bez "return", CLU dokleja go sam).
 ]]
 
-local VERSION = "0.2.1"
+local VERSION = "0.2.2"
 
 local plugin = Plugin:new("zdalne-clu", {
     name = "Zdalne CLU",
@@ -94,6 +94,9 @@ local function ruleLine(r, i)
         if not clu then return nil, name .. ": funkcja w formie CLU.nazwa, np. CLU221000290.Swiatla_All_Off" end
         f[#f + 1] = "clu = " .. q(clu)
         f[#f + 1] = "funkcja = " .. q(fn)
+        -- Domyślnie wysyłamy bez czekania na odpowiedź (executeNoReply): skrypt CLU zwykle nic nie zwraca,
+        -- a czekanie blokuje vCLU do 5 s i zgłasza błąd, gdy CLU nie odpowie.
+        if r.wait == true then f[#f + 1] = "czekaj = true" end
     elseif act == "notify" then
         local text = trim(r.value)
         if text == "" then text = name end
@@ -183,7 +186,12 @@ local AKCJE = {
     script = function(r)
         local clu = obiekt(r.clu)
         if not clu then return warn(r.nazwa .. ": nie ma " .. r.clu) end
-        clu:execute(0, r.funkcja .. "()")        -- bez "return": CLU dokleja go sam
+        local skrypt = r.funkcja .. "()"         -- bez "return": CLU dokleja go sam
+        if r.czekaj or not clu.executeNoReply then
+            clu:execute(0, skrypt)               -- czeka na odpowiedź (do 5 s)
+        else
+            clu:executeNoReply(0, skrypt)        -- domyślnie: wyślij i nie czekaj
+        end
     end,
     notify = function(r, v)
         local tekst = r.tekst:gsub("{wartosc}", tostring(v == nil and "" or v))
