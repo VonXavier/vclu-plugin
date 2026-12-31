@@ -6,7 +6,7 @@
 --   k:send("Brama otwarta")              -- do wszystkich
 --   k:send("Pranie skończone", "Ania")   -- do jednej osoby
 
-local VERSION = "0.2.0"
+local VERSION = "0.2.1"
 local API = {
     whatsapp = "https://api.callmebot.com/whatsapp.php",
     messenger = "https://api.callmebot.com/facebook/send.php",

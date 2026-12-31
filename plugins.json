@@ -330,7 +330,7 @@
     {
       "id": "komunikatory",
       "name": "WhatsApp i Messenger",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "description": "Powiadomienia z vCLU na WhatsApp i Messenger przez CallMeBot, kanał wybierany dla każdej osoby",
       "author": "VonXavier",
       "path": "plugins/komunikatory",
