@@ -1,0 +1,77 @@
+{
+  "id": "komunikatory",
+  "name": "WhatsApp i Messenger",
+  "version": "0.1.0",
+  "description": "Powiadomienia z vCLU na WhatsApp i Messenger przez CallMeBot, kanał wybierany dla każdej osoby",
+  "api": 2,
+  "requires": {
+    "vclu": ">=1.13.0"
+  },
+  "permissions": {
+    "internet": {
+      "hosts": [
+        "api.callmebot.com"
+      ],
+      "why": {
+        "pl": "Wysyłanie wiadomości na WhatsApp i Messenger przez usługę CallMeBot",
+        "en": "Sending WhatsApp and Messenger messages through CallMeBot"
+      }
+    }
+  },
+  "author": "VonXavier",
+  "homepage": "https://github.com/VonXavier/vclu-plugin",
+  "form": "form.json",
+  "files": [
+    "init.lua",
+    "form.json",
+    "README.md"
+  ],
+  "docs": [
+    {
+      "title": "README",
+      "file": "README.md"
+    }
+  ],
+  "category": "notifications",
+  "tags": [
+    "whatsapp",
+    "messenger",
+    "callmebot",
+    "powiadomienia"
+  ],
+  "actions": [
+    {
+      "name": "send",
+      "description": {
+        "pl": "Wyślij wiadomość na WhatsApp lub Messenger do domownika albo do wszystkich.",
+        "en": "Send a WhatsApp or Messenger message to a household member or to everyone."
+      },
+      "confirm": true,
+      "params": {
+        "text": {
+          "type": "string",
+          "required": true,
+          "description": {
+            "pl": "Treść wiadomości",
+            "en": "Message text"
+          }
+        },
+        "to": {
+          "type": "string",
+          "required": false,
+          "description": {
+            "pl": "Imię z konfiguracji; puste = wszyscy",
+            "en": "Name from the configuration; empty = everyone"
+          }
+        }
+      }
+    },
+    {
+      "name": "status",
+      "description": {
+        "pl": "Lista odbiorców, liczniki i ostatni błąd.",
+        "en": "Recipients, counters and the last error."
+      }
+    }
+  ]
+}

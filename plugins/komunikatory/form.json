@@ -1,0 +1,258 @@
+{
+  "settings": {
+    "name1": {
+      "type": "string",
+      "label": {
+        "pl": "Osoba 1: imię",
+        "en": "Person 1: name"
+      },
+      "description": {
+        "pl": "Np. Ania. Puste imię = osoba pominięta. Klucze dostajesz od bota CallMeBot (README)",
+        "en": "E.g. Anna. Empty name = skipped. The CallMeBot bot gives the keys (README)"
+      }
+    },
+    "channel1": {
+      "type": "enum",
+      "default": "messenger",
+      "options": [
+        "messenger",
+        "whatsapp"
+      ],
+      "optionLabels": {
+        "messenger": {
+          "pl": "Messenger",
+          "en": "Messenger"
+        },
+        "whatsapp": {
+          "pl": "WhatsApp",
+          "en": "WhatsApp"
+        }
+      },
+      "label": {
+        "pl": "Osoba 1: gdzie wysyłać",
+        "en": "Person 1: channel"
+      }
+    },
+    "phone1": {
+      "type": "string",
+      "showIf": {
+        "channel1": "whatsapp"
+      },
+      "label": {
+        "pl": "Osoba 1: numer WhatsApp",
+        "en": "Person 1: WhatsApp number"
+      },
+      "description": {
+        "pl": "Z kierunkowym, np. +48600100200",
+        "en": "With the country code, e.g. +48600100200"
+      }
+    },
+    "key1": {
+      "type": "secret",
+      "label": {
+        "pl": "Osoba 1: klucz API",
+        "en": "Person 1: API key"
+      }
+    },
+    "name2": {
+      "type": "string",
+      "label": {
+        "pl": "Osoba 2: imię",
+        "en": "Person 2: name"
+      }
+    },
+    "channel2": {
+      "type": "enum",
+      "default": "messenger",
+      "options": [
+        "messenger",
+        "whatsapp"
+      ],
+      "optionLabels": {
+        "messenger": {
+          "pl": "Messenger",
+          "en": "Messenger"
+        },
+        "whatsapp": {
+          "pl": "WhatsApp",
+          "en": "WhatsApp"
+        }
+      },
+      "label": {
+        "pl": "Osoba 2: gdzie wysyłać",
+        "en": "Person 2: channel"
+      }
+    },
+    "phone2": {
+      "type": "string",
+      "showIf": {
+        "channel2": "whatsapp"
+      },
+      "label": {
+        "pl": "Osoba 2: numer WhatsApp",
+        "en": "Person 2: WhatsApp number"
+      },
+      "description": {
+        "pl": "Z kierunkowym, np. +48600100200",
+        "en": "With the country code, e.g. +48600100200"
+      }
+    },
+    "key2": {
+      "type": "secret",
+      "label": {
+        "pl": "Osoba 2: klucz API",
+        "en": "Person 2: API key"
+      }
+    },
+    "name3": {
+      "type": "string",
+      "label": {
+        "pl": "Osoba 3: imię",
+        "en": "Person 3: name"
+      }
+    },
+    "channel3": {
+      "type": "enum",
+      "default": "messenger",
+      "options": [
+        "messenger",
+        "whatsapp"
+      ],
+      "optionLabels": {
+        "messenger": {
+          "pl": "Messenger",
+          "en": "Messenger"
+        },
+        "whatsapp": {
+          "pl": "WhatsApp",
+          "en": "WhatsApp"
+        }
+      },
+      "label": {
+        "pl": "Osoba 3: gdzie wysyłać",
+        "en": "Person 3: channel"
+      }
+    },
+    "phone3": {
+      "type": "string",
+      "showIf": {
+        "channel3": "whatsapp"
+      },
+      "label": {
+        "pl": "Osoba 3: numer WhatsApp",
+        "en": "Person 3: WhatsApp number"
+      },
+      "description": {
+        "pl": "Z kierunkowym, np. +48600100200",
+        "en": "With the country code, e.g. +48600100200"
+      }
+    },
+    "key3": {
+      "type": "secret",
+      "label": {
+        "pl": "Osoba 3: klucz API",
+        "en": "Person 3: API key"
+      }
+    },
+    "name4": {
+      "type": "string",
+      "label": {
+        "pl": "Osoba 4: imię",
+        "en": "Person 4: name"
+      }
+    },
+    "channel4": {
+      "type": "enum",
+      "default": "messenger",
+      "options": [
+        "messenger",
+        "whatsapp"
+      ],
+      "optionLabels": {
+        "messenger": {
+          "pl": "Messenger",
+          "en": "Messenger"
+        },
+        "whatsapp": {
+          "pl": "WhatsApp",
+          "en": "WhatsApp"
+        }
+      },
+      "label": {
+        "pl": "Osoba 4: gdzie wysyłać",
+        "en": "Person 4: channel"
+      }
+    },
+    "phone4": {
+      "type": "string",
+      "showIf": {
+        "channel4": "whatsapp"
+      },
+      "label": {
+        "pl": "Osoba 4: numer WhatsApp",
+        "en": "Person 4: WhatsApp number"
+      },
+      "description": {
+        "pl": "Z kierunkowym, np. +48600100200",
+        "en": "With the country code, e.g. +48600100200"
+      }
+    },
+    "key4": {
+      "type": "secret",
+      "label": {
+        "pl": "Osoba 4: klucz API",
+        "en": "Person 4: API key"
+      }
+    },
+    "name5": {
+      "type": "string",
+      "label": {
+        "pl": "Osoba 5: imię",
+        "en": "Person 5: name"
+      }
+    },
+    "channel5": {
+      "type": "enum",
+      "default": "messenger",
+      "options": [
+        "messenger",
+        "whatsapp"
+      ],
+      "optionLabels": {
+        "messenger": {
+          "pl": "Messenger",
+          "en": "Messenger"
+        },
+        "whatsapp": {
+          "pl": "WhatsApp",
+          "en": "WhatsApp"
+        }
+      },
+      "label": {
+        "pl": "Osoba 5: gdzie wysyłać",
+        "en": "Person 5: channel"
+      }
+    },
+    "phone5": {
+      "type": "string",
+      "showIf": {
+        "channel5": "whatsapp"
+      },
+      "label": {
+        "pl": "Osoba 5: numer WhatsApp",
+        "en": "Person 5: WhatsApp number"
+      },
+      "description": {
+        "pl": "Z kierunkowym, np. +48600100200",
+        "en": "With the country code, e.g. +48600100200"
+      }
+    },
+    "key5": {
+      "type": "secret",
+      "label": {
+        "pl": "Osoba 5: klucz API",
+        "en": "Person 5: API key"
+      }
+    }
+  }
+}
