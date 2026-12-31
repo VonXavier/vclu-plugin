@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.16.2
+# Analiza Grenton (@vonxavier/analiza) 0.17.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -144,3 +144,14 @@ strona w ukrytej karcie nie odpytuje modułu. Opcja „Raport, czas pracy, czujn
 całkiem. Pamięć modułu widać na górze strony i w logu co 10 minut.
 
 0.16.2: poprawiony odczyt pamięci modułu, plik danych przycinany do najaktywniejszych obiektów (krótszy zapis), raport z 14 dni, zapis co 15 minut.
+
+## Pamięć Lua w CLU (0.17.0)
+
+Co kilka minut (ustawienie, domyślnie 5) jedno zapytanie `collectgarbage('count')` do każdego zdalnego CLU. W zakładce Zdrowie:
+aktualna pamięć, min/maks. od startu CLU, trend KB/h i prognoza, kiedy pamięć dojdzie do poziomu sprzed ostatniego restartu.
+Po restarcie CLU zaczyna się nowa seria. Zrzut czarnej skrzynki zawiera ostatnie ok. 24 pomiary. Po 3 błędach z rzędu pomiar
+dla danego CLU wyłącza się („nieobsługiwany”). Seria (600 pomiarów) trafia do `analiza-dane.json`, a przy włączonym InfluxDB
+do pomiaru `analiza_clu_pamiec`.
+
+Opcjonalne **sprzątanie pamięci CLU co N minut** (domyślnie wyłączone, N od 30): pomiar, `collectgarbage('collect')`, pomiar;
+wynik w logu „[ANALIZA] CLU… pamięć: przed X KB, po Y KB”.
