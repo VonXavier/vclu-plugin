@@ -1,7 +1,7 @@
 # WhatsApp i Messenger
 
 Wysyła powiadomienia z vCLU na WhatsApp i Messenger przez [CallMeBot](https://www.callmebot.com/).
-Do 5 osób, każda z własnym kanałem. Wymaga vCLU 1.13 lub nowszego.
+Do 4 osób, każda z własnym kanałem. Wymaga vCLU 1.17 lub nowszego.
 
 ## Klucz API
 
@@ -18,6 +18,12 @@ Każda osoba zdobywa go raz, ze swojego telefonu.
 1. **Plugins → Repositories**, dodaj `https://github.com/VonXavier/vclu-plugin`, zainstaluj **WhatsApp i Messenger**.
 2. **Konfiguruj:** dla każdej osoby imię, kanał, klucz API, a przy WhatsAppie także numer z kierunkowym.
 3. Na stronie wtyczki `test` przycisk **Test: imię** wysyła wiadomość próbną.
+
+## Strona Powiadomienia
+
+Każda skonfigurowana osoba to osobny kanał, np. **Messenger: Ania**. Na stronie **Powiadomienia**
+wybierasz, którzy nadawcy (alarm, kalendarz, inne pluginy) mają do niej pisać. Przycisk testu kanału
+potwierdza tylko przyjęcie do kolejki; błąd wysyłki widać na stronie wtyczki w „Ostatni błąd”.
 
 ## Wysyłanie
 

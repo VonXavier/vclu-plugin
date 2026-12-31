@@ -6,12 +6,12 @@
 --   k:send("Brama otwarta")              -- do wszystkich
 --   k:send("Pranie skończone", "Ania")   -- do jednej osoby
 
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 local API = {
     whatsapp = "https://api.callmebot.com/whatsapp.php",
     messenger = "https://api.callmebot.com/facebook/send.php",
 }
-local OSOBY = 5
+local OSOBY = 4         -- vCLU daje pluginowi najwyżej 4 kanały powiadomień
 local GAP_MS = 5000     -- odstęp między wysyłkami: darmowa usługa, pętla w automatyzacji jej nie zaleje
 local QUEUE_MAX = 30
 local TEXT_MAX = 1000
@@ -21,11 +21,13 @@ local plugin = Plugin:new("komunikatory", {
     version = VERSION,
     description = "WhatsApp and Messenger notifications through CallMeBot"
 })
-if type(plugin.has) ~= "function" then
-    error("@vonxavier/komunikatory needs vclu 1.13 or newer", 0)
+if type(plugin.notifyChannel) ~= "function" then
+    error("@vonxavier/komunikatory needs vclu 1.17 or newer", 0)
 end
 
 local people = {}
+local slots = {}        -- numer osoby z konfiguracji -> odbiorca
+local channels = {}     -- zarejestrowane kanały na stronie Powiadomienia
 local queue, busy, timer = {}, false, nil
 local state = { sent = 0, failed = 0, lastError = nil }
 
@@ -140,6 +142,35 @@ function plugin:getState()
         lastError = state.lastError }
 end
 
+-- tekst przycięty do TEXT_MAX bajtów, bez rozcinania znaku UTF-8
+local function clip(s)
+    if #s <= TEXT_MAX then return s end
+    local cut = TEXT_MAX
+    while cut > 0 and s:byte(cut + 1) >= 0x80 and s:byte(cut + 1) < 0xC0 do cut = cut - 1 end
+    return s:sub(1, cut)
+end
+
+-- Kanał na stronie Powiadomienia (vCLU 1.17). vCLU oczekuje odpowiedzi od razu, a wysyłka trwa,
+-- więc true znaczy „przyjęto do kolejki”; błąd CallMeBot widać w „Ostatni błąd”.
+local function register(i, p)
+    if channels[i] then return end
+    local label = (p.channel == "whatsapp" and "WhatsApp: " or "Messenger: ") .. p.name
+    while #label > 40 do label = label:gsub("[%z\1-\127\194-\244][\128-\191]*$", "") end
+    local ok, err = pcall(function()
+        plugin:notifyChannel("osoba" .. i, { label = label, send = function(msg)
+            local person = slots[i]
+            if not person then return false, "ta osoba nie jest skonfigurowana" end
+            if #queue >= QUEUE_MAX then return false, "kolejka pełna" end
+            local text = msg.title
+            if msg.body and msg.body ~= "" then text = text .. "\n" .. msg.body end
+            queue[#queue + 1] = { person = person, text = clip(text) }
+            pump()
+            return true
+        end })
+    end)
+    if ok then channels[i] = true else fail("kanał powiadomień: " .. tostring(err)) end
+end
+
 local function test(to)
     return plugin:send("Test powiadomień z vCLU", to)
 end
@@ -167,7 +198,7 @@ end
 
 plugin:onInit(function(cfg)
     cfg = cfg or {}
-    people, queue = {}, {}
+    people, slots, queue = {}, {}, {}
     for i = 1, OSOBY do
         local name = trim(cfg["name" .. i])
         if name ~= "" then
@@ -179,7 +210,10 @@ plugin:onInit(function(cfg)
             elseif channel == "whatsapp" and not phone:match("^%+?%d%d%d%d%d%d%d%d+$") then
                 fail(name .. ": zły numer WhatsApp, pomijam")
             else
-                people[#people + 1] = { name = name, channel = channel, key = key, phone = phone }
+                local person = { name = name, channel = channel, key = key, phone = phone }
+                people[#people + 1] = person
+                slots[i] = person
+                register(i, person)
             end
         end
     end
