@@ -203,56 +203,6 @@
         "pl": "Osoba 4: klucz API",
         "en": "Person 4: API key"
       }
-    },
-    "name5": {
-      "type": "string",
-      "label": {
-        "pl": "Osoba 5: imię",
-        "en": "Person 5: name"
-      }
-    },
-    "channel5": {
-      "type": "enum",
-      "default": "messenger",
-      "options": [
-        "messenger",
-        "whatsapp"
-      ],
-      "optionLabels": {
-        "messenger": {
-          "pl": "Messenger",
-          "en": "Messenger"
-        },
-        "whatsapp": {
-          "pl": "WhatsApp",
-          "en": "WhatsApp"
-        }
-      },
-      "label": {
-        "pl": "Osoba 5: gdzie wysyłać",
-        "en": "Person 5: channel"
-      }
-    },
-    "phone5": {
-      "type": "string",
-      "showIf": {
-        "channel5": "whatsapp"
-      },
-      "label": {
-        "pl": "Osoba 5: numer WhatsApp",
-        "en": "Person 5: WhatsApp number"
-      },
-      "description": {
-        "pl": "Z kierunkowym, np. +48600100200",
-        "en": "With the country code, e.g. +48600100200"
-      }
-    },
-    "key5": {
-      "type": "secret",
-      "label": {
-        "pl": "Osoba 5: klucz API",
-        "en": "Person 5: API key"
-      }
     }
   }
 }
