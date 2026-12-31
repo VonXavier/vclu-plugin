@@ -1,7 +1,7 @@
 {
   "id": "komunikatory",
   "name": "WhatsApp i Messenger",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Powiadomienia z vCLU na WhatsApp i Messenger przez CallMeBot, kanał wybierany dla każdej osoby",
   "api": 2,
   "requires": {
@@ -44,6 +44,16 @@
     "messenger",
     "callmebot",
     "powiadomienia"
+  ],
+  "dashboards": [
+    {
+      "id": "test",
+      "name": "WhatsApp i Messenger",
+      "description": {
+        "pl": "Test wiadomości i ostatni błąd",
+        "en": "Test messages and the last error"
+      }
+    }
   ],
   "actions": [
     {
