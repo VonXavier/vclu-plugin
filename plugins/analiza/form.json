@@ -38,6 +38,24 @@
         "en": "Check CLUs every"
       }
     },
+    "memInterval": {
+      "type": "number",
+      "default": 5,
+      "min": 1,
+      "max": 60,
+      "unit": "min",
+      "label": { "pl": "Co ile minut mierzyć pamięć Lua w CLU", "en": "Measure CLU Lua memory every" },
+      "description": { "pl": "Jedno lekkie zapytanie na CLU; wynik widać w zakładce Zdrowie", "en": "One light query per CLU" }
+    },
+    "memGc": {
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 1440,
+      "unit": "min",
+      "label": { "pl": "Sprzątanie pamięci CLU co N minut (0 = wyłączone)", "en": "CLU memory cleanup every N min (0 = off)" },
+      "description": { "pl": "Od 30 minut. Wysyła do CLU collectgarbage('collect') i zapisuje pamięć przed i po. Zostaw 0, jeśli nie diagnozujesz wycieku", "en": "At least 30 minutes; 0 keeps it off" }
+    },
     "history": {
       "type": "number",
       "default": 2000,

@@ -5,12 +5,15 @@
       - zdarzenia z StateBus ("state_changed"): strumień na żywo, liczniki, serie przełączeń;
       - rejestr obiektów: nazwy i stany;
       - zdrowie CLU: co N sekund get(0) (Uptime), po kolei, z czasem odpowiedzi;
+      - pamięć Lua w CLU (0.17.0): co kilka minut jedno zapytanie collectgarbage('count') na CLU, seria KB,
+        trend i prognoza w karcie zdrowia, ostatnie pomiary w czarnej skrzynce; opcjonalnie (domyślnie wyłączone)
+        sprzątanie collectgarbage('collect') co N minut (min. 30);
       - opcjonalnie om.lua / user.lua z kopii pluginu OM (audyt i mapa).
     Strona: http://<vCLU>:<port>/analiza  (login admin, hasło z kreatora).
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.16.2"
+local VERSION = "0.17.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -596,6 +599,7 @@ async function loadBox(){
     const det=el('details'), key=x.t+x.clu; det.open=boxOpen.has(key); det.ontoggle=()=>det.open?boxOpen.add(key):boxOpen.delete(key);
     det.append(el('summary',when(x.at)+' · '+x.clu+' · '+x.powod+' · zdarzeń przed: '+x.ile));
     det.append(el('div','Czasy odpowiedzi (ms, -1 = brak): '+arr(x.czasy).join(', ')));
+    if(arr(x.pamiec).length)det.append(el('div','Pamięć Lua CLU (KB, ostatnie pomiary): '+arr(x.pamiec).map(p=>clock(p[0])+' '+Math.round(p[1])).join(', ')));
     const csv=el('button','Zapisz CSV');
     csv.onclick=()=>save('skrzynka-'+x.clu+'.csv',[['czas','obiekt','nazwa','było','jest','kto'],...arr(x.events).map(e=>[when(e.t),e.p,objects[e.p]?.name,e.o,e.v,e.k])].map(r=>r.map(csvCell).join(';')).join('\r\n'));
     det.append(csv);
@@ -756,8 +760,16 @@ function renderClus(list){
     add('Start CLU',when(c.boot)); add('Czas pracy',c.uptime!=null?(c.uptime/3600).toFixed(1)+' h':'–');
     add('Odpowiedź',good.length?c.ms+' ms (śr. '+Math.round(good.reduce((a,b)=>a+b,0)/good.length)+', maks. '+Math.max(...good)+')':'–');
     add('Udane / nieudane',(c.ok||0)+' / '+(c.fail||0)); add('Restarty',c.restarts||0);
+    const m=c.memInfo;
+    if(m&&m.kb!=null){
+      add('Pamięć Lua',Math.round(m.kb)+' KB (od startu CLU: min '+Math.round(m.min)+', maks. '+Math.round(m.max)+', pomiarów '+m.n+')');
+      if(m.trend!=null)add('Trend pamięci',(m.trend>=0?'+':'')+m.trend.toFixed(1)+' KB/h'+(m.hours!=null?' · jak przed ostatnim restartem ('+Math.round(m.szczyt)+' KB) za ok. '+m.hours.toFixed(1)+' h':''));
+    }else if(c.memOff)add('Pamięć Lua','pomiar pamięci nieobsługiwany'+(c.memError?' ('+c.memError+')':''));
+    else if(c.memError)add('Pamięć Lua','błąd pomiaru: '+c.memError);
     if(c.error)add('Błąd',c.error);
-    d.append(t,spark(lat)); box.append(d);
+    d.append(t,spark(lat));
+    if(m&&arr(m.spark).length>1)d.append(el('div','Pamięć Lua CLU od startu (KB)','m'),spark(arr(m.spark)));
+    box.append(d);
   }
   if(!list.length)box.append(el('div','W rejestrze vCLU nie ma jeszcze CLU.','card'));
 }
@@ -1531,7 +1543,7 @@ local function zapamietajZakres(e)
 end
 
 -- Dane dodatkowe: czas pracy, raport dzienny, czujniki, spis obiektów, czarna skrzynka ------------
-local dane = { praca = {}, raport = {}, czujniki = {}, zmiany = {} }
+local dane = { praca = {}, raport = {}, czujniki = {}, zmiany = {}, pamiec = {}, szczyt = {}, sprzatania = {} }
 local spisObiektow = false          -- osobny plik: duży i rzadko się zmienia
 local skrzynka, daneZmiana = {}, false
 local ZAPIS_DANYCH = PAMIEC and DIR ~= nil
@@ -1563,7 +1575,7 @@ end
 do
     local t = czytajPlik("analiza-dane.json")
     if t then
-        for _, k in ipairs({ "praca", "raport", "czujniki", "zmiany" }) do
+        for _, k in ipairs({ "praca", "raport", "czujniki", "zmiany", "pamiec", "szczyt", "sprzatania" }) do
             if type(t[k]) == "table" then dane[k] = t[k] end
         end
     end
@@ -1710,7 +1722,10 @@ local function zrzut(powod, h, od, doKiedy)
     while #list > 400 do table.remove(list, 1) end
     local czasy = {}
     for i = math.max(1, #h.lat - 14), #h.lat do czasy[#czasy + 1] = h.lat[i] end
-    skrzynka[#skrzynka + 1] = { t = os.time(), at = doKiedy, powod = powod, clu = h.id, czasy = czasy, ile = ile, events = list }
+    local mem, seriaMem = {}, dane.pamiec[h.id] or {}
+    for i = math.max(1, #seriaMem - 23), #seriaMem do mem[#mem + 1] = seriaMem[i] end
+    skrzynka[#skrzynka + 1] = { t = os.time(), at = doKiedy, powod = powod, clu = h.id, czasy = czasy, ile = ile,
+        pamiec = mem, events = list }
     while #skrzynka > 10 do table.remove(skrzynka, 1) end
     piszPlik("analiza-skrzynka.json", skrzynka)
 end
@@ -1785,8 +1800,7 @@ end
 
 local ostatniZapis, ostatniaPamiec = os.time(), os.time()
 setInterval(bezpiecznie(function()
-    if not DODATKI then return end
-    naliczWszystko()
+    if DODATKI then naliczWszystko() end
     local now = os.time()
     if daneZmiana and now - ostatniZapis >= 900 then       -- zapis najwyżej co 15 minut
         local t0 = __go_time_ms()
@@ -1977,6 +1991,136 @@ local function findClus()
     return found
 end
 
+-- Pamięć Lua w CLU: jedno zapytanie na CLU co POMIAR_MS, bez zmiany czegokolwiek w CLU --------------------
+local PAMIEC_MAX = 600                  -- ok. 50 h przy pomiarze co 5 min
+
+local function infoPamieci(id, h)
+    local od, pts = h.boot or 0, {}
+    for _, p in ipairs(dane.pamiec[id] or {}) do
+        if p[1] >= od then pts[#pts + 1] = p end         -- po restarcie CLU zaczyna się nowa seria
+    end
+    local info = { n = #pts }
+    h.memInfo = info
+    if #pts == 0 then return end
+    local lo, hi = pts[1][2], pts[1][2]
+    for _, p in ipairs(pts) do lo, hi = math.min(lo, p[2]), math.max(hi, p[2]) end
+    local last = pts[#pts]
+    info.kb, info.min, info.max, info.t = last[2], lo, hi, last[1]
+    if #pts >= 3 and last[1] - pts[1][1] >= 1800 then
+        local n, sx, sy, sxx, sxy, t0 = #pts, 0, 0, 0, 0, pts[1][1]
+        for _, p in ipairs(pts) do
+            local x = (p[1] - t0) / 3600
+            sx, sy, sxx, sxy = sx + x, sy + p[2], sxx + x * x, sxy + x * p[2]
+        end
+        local den = n * sxx - sx * sx
+        if den > 0 then
+            info.trend = (n * sxy - sx * sy) / den                -- KB na godzinę
+            local szczyt = dane.szczyt[id]
+            if szczyt and info.trend > 0 and szczyt > last[2] then
+                info.hours = (szczyt - last[2]) / info.trend
+                info.szczyt = szczyt
+            end
+        end
+    end
+    local spark, step = {}, math.max(1, math.ceil(#pts / 60))
+    for i = 1, #pts, step do spark[#spark + 1] = pts[i][2] end
+    info.spark = spark
+end
+
+-- przy restarcie CLU: poziom pamięci tuż przed nim to punkt odniesienia dla prognozy
+local function zamknijSerie(id, boot)
+    local seria, m, ile = dane.pamiec[id] or {}, 0, 0
+    for i = #seria, 1, -1 do
+        if seria[i][1] < boot then
+            m, ile = math.max(m, seria[i][2]), ile + 1
+            if ile >= 3 then break end
+        end
+    end
+    if ile > 0 then dane.szczyt[id] = m daneZmiana = true end
+end
+
+local function zapytajClu(id, skrypt, done)
+    local clu = rawget(_G, id) or _registry[id]
+    if not (clu and clu.executeAsync) then return done(nil, "CLU nie jest zdalne") end
+    local koniec = false
+    local function raz(result, err)
+        if koniec then return end
+        koniec = true
+        done(result, err)
+    end
+    setTimeout(function() raz(nil, "brak odpowiedzi w 20 s") end, 20000)
+    local ok, e = pcall(function() clu:executeAsync(skrypt, raz) end)    -- bez "return": CLU dodaje je samo
+    if not ok then raz(nil, e) end
+end
+
+local function zmierzPamiec(id, done)
+    local h = health[id]
+    if h.memOff or h.remote == false then return done() end
+    zapytajClu(id, "collectgarbage('count')", function(result, err)
+        local kb = tonumber(result)
+        local ok, blad = pcall(function()
+            if err ~= nil or not kb or kb ~= kb then
+                kb = nil
+                h.memBledy = (h.memBledy or 0) + 1
+                h.memError = tostring(err or ("odpowiedź: " .. tostring(result)))
+                if h.memBledy >= 3 then
+                    h.memOff = true
+                    log:warn("[ANALIZA] " .. id .. ": pomiar pamięci nieobsługiwany (" .. h.memError .. ")")
+                end
+            else
+                h.memBledy, h.memError = 0, nil
+                local seria = dane.pamiec[id]
+                if not seria then seria = {} dane.pamiec[id] = seria end
+                seria[#seria + 1] = { os.time(), math.floor(kb * 10 + 0.5) / 10 }
+                while #seria > PAMIEC_MAX do table.remove(seria, 1) end
+                daneZmiana = true
+                if INFLUX then punkt("analiza_clu_pamiec", { clu = id }, { kb = kb }) end
+            end
+            infoPamieci(id, h)
+        end)
+        if not ok then log:warn("[ANALIZA] pamięć CLU: " .. tostring(blad)) end
+        done(kb)
+    end)
+end
+
+-- opcjonalne sprzątanie: pomiar, collectgarbage('collect'), pomiar
+local function sprzatnij(id, done)
+    local h = health[id]
+    if h.memOff or h.remote == false then return done() end
+    zmierzPamiec(id, function(przed)
+        if not przed then return done() end
+        zapytajClu(id, "collectgarbage('collect')", function(_, err)
+            if err ~= nil then
+                log:warn("[ANALIZA] " .. id .. ": sprzątanie pamięci nie wyszło: " .. tostring(err))
+                return done()
+            end
+            zmierzPamiec(id, function(po)
+                log:info(string.format("[ANALIZA] %s pamięć: przed %d KB, po %s KB", id, math.floor(przed),
+                    po and tostring(math.floor(po)) or "?"))
+                local lista = dane.sprzatania
+                lista[#lista + 1] = { t = os.time(), clu = id, przed = przed, po = po }
+                while #lista > 50 do table.remove(lista, 1) end
+                daneZmiana = true
+                done()
+            end)
+        end)
+    end)
+end
+
+local function poKolei(fn)
+    local list, i = findClus(), 0
+    local function nextOne()
+        i = i + 1
+        if list[i] then fn(list[i], nextOne) end
+    end
+    nextOne()
+end
+setTimeout(bezpiecznie(function() poKolei(zmierzPamiec) end), 20000)
+setInterval(bezpiecznie(function() poKolei(zmierzPamiec) end), POMIAR_MS)
+if SPRZATANIE_MIN > 0 then
+    setInterval(bezpiecznie(function() poKolei(sprzatnij) end), SPRZATANIE_MIN * 60000)
+end
+
 local function probe(id, done)
     local h = health[id]
     local clu = rawget(_G, id) or _registry[id]
@@ -2007,6 +2151,7 @@ local function probe(id, done)
                 local rap = raportDnia()
                 rap.restarts = rap.restarts + 1
                 zrzut("restart CLU", h, boot - 300, boot + 30)
+                zamknijSerie(id, boot)
                 notify("Restart CLU", id .. " wystartowało o " .. os.date("%H:%M:%S", boot))
             end
             if h.streak >= 3 then notify("CLU wróciło", id .. " znowu odpowiada") end
@@ -2609,6 +2754,8 @@ plugin:moduleCode(function(cfg)
         "local PAMIEC = " .. tostring(cfg.persist ~= false),
         "local POWIADOMIENIA = " .. tostring(cfg.notify ~= false),
         "local DODATKI = " .. tostring(cfg.extras ~= false),
+        "local POMIAR_MS = " .. num(cfg.memInterval, 5, 1, 60) * 60000,
+        "local SPRZATANIE_MIN = " .. ((tonumber(cfg.memGc) or 0) > 0 and num(cfg.memGc, 30, 30, 1440) or 0),
         "local INFLUX = " .. tostring(cfg.influx == true),
         "local ARCHIWUM = " .. tostring(cfg.archive == true),
         "local RAZEM_MAX = " .. num(cfg.archiveMaxGb, 10, 1, 1000) * 1024 * 1024 * 1024,
