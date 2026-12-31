@@ -273,7 +273,7 @@
     {
       "id": "zdalne-clu",
       "name": "Zdalne CLU",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "description": "Reguły „gdy X, zrób Y” na obiektach zdalnych CLU bez pisania kodu: włącz, wyłącz, impuls, wartość, cecha i skrypt CLU, powiadomienie; z kreatorem",
       "author": "VonXavier",
       "path": "plugins/zdalne-clu",

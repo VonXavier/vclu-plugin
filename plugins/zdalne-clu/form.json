@@ -88,6 +88,13 @@
         "label": { "pl": "Skrypt CLU", "en": "CLU script" },
         "description": { "pl": "CLU.nazwa skryptu z Object Managera, np. CLU221000290.Swiatla_All_Off", "en": "CLU.script name from Object Manager, e.g. CLU221000290.Swiatla_All_Off" }
       },
+      "wait": {
+        "type": "boolean",
+        "default": false,
+        "showIf": { "action": "script" },
+        "label": { "pl": "Czekaj na odpowiedź CLU", "en": "Wait for the CLU's answer" },
+        "description": { "pl": "Domyślnie wyłączone: skrypt idzie bez czekania (executeNoReply), więc timeout CLU nie blokuje vCLU i nie zgłasza błędu. Włącz tylko, gdy potrzebujesz potwierdzenia", "en": "Off by default: the script is sent without waiting (executeNoReply), so a CLU timeout does not block vCLU or raise an error. Turn on only if you need the confirmation" }
+      },
       "value": {
         "type": "string",
         "label": { "pl": "Wartość / tekst", "en": "Value / text" },
