@@ -1,4 +1,4 @@
-# Strażnik CLU (@vonxavier/straznik-clu) 0.5.2
+# Strażnik CLU (@vonxavier/straznik-clu) 0.5.3
 
 Pilnuje CLU Grentona: gdy CLU się zrestartuje albo przestanie odpowiadać, dostajesz powiadomienie w aplikacji vclu.
 Oparty na [tutorialu 19 z dokumentacji vCLU](https://docs.vclu.pl/docs/tutorials/tutorial-19-monitoring-clu/),
@@ -8,6 +8,13 @@ Wymagania: vCLU 1.13 lub nowszy, projekt z Object Managera zaimportowany do vCLU
 Do powiadomień vCLU musi być sparowany z chmurą vclu.
 
 > Jeśli w Logach pojawia się „brak odpowiedzi” przy działającym CLU, sprawdź klucze projektu i numer seryjny.
+
+## Nowe w 0.5.3
+
+- Poprawione pytanie do CLU (`<numer>:get(0)` przez `executeAsync(skrypt, done)`). Wcześniej runda stawała na pierwszym zdalnym CLU.
+- Bezpiecznik 20 s: zgubione pytanie nie zatrzymuje rundy, tylko liczy się jako brak odpowiedzi.
+- Lokalny obiekt vCLU (bez `executeAsync`) odczytywany jest wprost, a w trybie automatycznym pomijany, bo to nie fizyczne CLU.
+- Po aktualizacji zapisz plugin ponownie w **Konfiguruj**, żeby kreator wygenerował nowy moduł.
 
 ## Nowe w 0.5.1
 
@@ -60,6 +67,7 @@ w ustawieniach (**Kafelek „czas pracy”**). Dokładna godzina startu jest w p
 
 ## Zmiany
 
+- 0.5.3: poprawna sygnatura `executeAsync`, skrypt `<id>:get(0)`, bezpiecznik 20 s, pomijanie lokalnego vCLU w trybie automatycznym.
 - 0.4.0: automatyczne znajdowanie CLU w rejestrze przez moduł, pole „Pomiń CLU”, bez przycisku Wykryj (kreator nie widzi rejestru).
 - 0.3.3: **Wykryj** czyta CLU z tabeli `_registry` (w piaskownicy pluginu `_` ma tylko `get`, bez `list`).
 - 0.3.2: **Wykryj** łapie rejestr przy ładowaniu pluginu (jak inne pluginy) i przy błędzie podaje jego przyczynę.
