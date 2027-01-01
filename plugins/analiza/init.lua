@@ -5,6 +5,9 @@
       - zdarzenia z StateBus ("state_changed"): strumień na żywo, liczniki, serie przełączeń;
       - rejestr obiektów: nazwy i stany;
       - zdrowie CLU: co N sekund get(0) (Uptime), po kolei, z czasem odpowiedzi;
+      - 0.18.0: bez collectgarbage w module (w gopher-lua to pełny GC na pętli zdarzeń), zapisy i porządki w kawałkach
+        po ok. 20 ms, ograniczony /api/live, tik kontrolny pętli vCLU, lista wolnych odpowiedzi CLU (>150 ms)
+        z informacją, czy pętla vCLU była wtedy zablokowana, rozmiary tablic modułu co 10 min (log + /api/live);
       - pamięć Lua w CLU (0.17.0): co kilka minut jedno zapytanie collectgarbage('count') na CLU, seria KB,
         trend i prognoza w karcie zdrowia, ostatnie pomiary w czarnej skrzynce; opcjonalnie (domyślnie wyłączone)
         sprzątanie collectgarbage('collect') co N minut (min. 30);
@@ -13,7 +16,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.17.0"
+local VERSION = "0.18.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -221,6 +224,9 @@ local PAGE = [=====[
 </section>
 <section id="health">
  <div class="cards" id="clus"></div>
+ <div class="card"><h3>Wolne odpowiedzi CLU (ponad 150 ms)</h3><div id="slowinfo" class="m"></div>
+  <table><thead><tr><th>Czas</th><th>CLU</th><th>Odpowiedź</th><th>Pętla vCLU w tym czasie</th></tr></thead><tbody id="slowlist"></tbody></table></div>
+ <div class="card"><h3>Rozmiary tablic modułu (co 10 minut)</h3><div id="sizes" class="m"></div></div>
  <div class="card"><h3>Czarna skrzynka (restarty i brak odpowiedzi)</h3><div id="boxlist" class="m"></div></div>
  <div class="card"><h3>Wszystkie obiekty</h3><div class="types"></div><input id="ofilter" placeholder="szukaj"> <table><thead><tr><th>Obiekt</th><th>Stan</th><th>Zmian 24 h</th><th>Ostatnia</th></tr></thead><tbody id="objs"></tbody></table></div>
 </section>
@@ -310,10 +316,11 @@ async function poll(){
     if(!paused&&arr(d.events).length){renderEvents(); if(!$('object').contains(document.activeElement))renderObject()}
     cluIds=arr(d.clus).map(c=>c.id);
     renderClus(arr(d.clus));
+    renderSlow(arr(d.wolne),d.petla,d.tablice);
     const a=$('alerts'); a.replaceChildren();
     for(const x of arr(d.alerts).slice(-5).reverse())a.append(el('div',clock(x.t)+'  '+label(x.path)+': '+x.text,'card warn'));
     document.querySelector('[data-t="alerts2"]').textContent=d.problems?'Alerty ('+d.problems+')':'Alerty';
-    $('status').textContent='na żywo od '+when(d.started)+(d.mem?' · pamięć modułu '+Math.round(d.mem/1024)+' MB':''); $('status').className='m';
+    $('status').textContent='na żywo od '+when(d.started)+(d.petla&&d.petla.tik>=100?' · pętla vCLU opóźniona o '+Math.round(d.petla.tik)+' ms':''); $('status').className='m';
   }catch(e){$('status').textContent='brak połączenia: '+e.message; $('status').className='bad'}
   polling=false;
 }
@@ -750,6 +757,16 @@ function spark(lat){
   lat.forEach((v,i)=>{const h=v<0?40:Math.max(2,v/max*38); s.append(mk('rect',{x:i*2,y:40-h,width:1.5,height:h,fill:v<0?'#ff7b72':'#27c2a5'}))});
   return s;
 }
+function renderSlow(list,petla,sizes){
+  const b=$('slowlist'); b.replaceChildren();
+  for(const x of list.slice().reverse())row(b,[when(x.t),x.clu,x.ms+' ms',x.blok?'zablokowana o ok. '+Math.round(x.blok)+' ms (zwłoka vCLU)':'bez opóźnień (zwłoka CLU lub sieci)']);
+  if(!list.length)row(b,['brak','','','']);
+  const last=petla&&petla.ostatnia?'Ostatnie zablokowanie pętli vCLU: '+when(petla.ostatnia.t)+' ('+petla.ostatnia.d+' ms).':'Pętla vCLU nie zgłaszała opóźnień.';
+  const slow=petla&&petla.timer?' Ostatni wolny timer Analizy: '+petla.timer.nazwa+', '+petla.timer.ms+' ms o '+clock(petla.timer.t)+'.':'';
+  $('slowinfo').textContent=last+slow;
+  const s=Object.entries(sizes||{}).filter(x=>x[0]!=='t').sort((x,y)=>x[0].localeCompare(y[0]));
+  $('sizes').textContent=s.length?s.map(x=>x[0]+' '+x[1]).join(' · ')+(sizes.t?' (stan z '+clock(sizes.t)+')':''):'pierwszy pomiar po ok. 2 minutach od startu';
+}
 function renderClus(list){
   const box=$('clus'); box.replaceChildren();
   for(const c of list){
@@ -1141,6 +1158,75 @@ end
 
 local function cluOf(path) return path:match("^(CLU%d+)") end
 
+-- Narzędzia: praca w kawałkach i kontrola opóźnień pętli vCLU ------------------------------------
+-- Uwaga: collectgarbage() w gopher-lua ignoruje argumenty i robi pełny GC zatrzymujący pętlę, więc moduł go nie woła.
+local BUDZET_MS = 20                    -- jeden kawałek pracy trwa najwyżej tyle, potem oddajemy pętlę
+local TIK_MS = 250
+local petla = { tik = 0, blokady = {}, oczek = __go_time_ms() + TIK_MS }
+local asyncOczekuje = 0                 -- zapytania do CLU, na które jeszcze czekamy
+local rozmiary, rozmiaryBusy, zmierzRozmiary = {}, false, nil
+
+-- timer z pomiarem czasu: wolny (>= 100 ms) trafia do logu i do strony
+local function bezpiecznie(fn, nazwa)
+    return function()
+        local t0 = __go_time_ms()
+        local ok, err = pcall(fn)
+        if not ok then log:warn("[Analiza] " .. tostring(err)) end
+        local ms = math.floor(__go_time_ms() - t0)
+        if ms >= 100 then
+            petla.wolnyTimer = { t = os.time(), ms = ms, nazwa = nazwa or "?" }
+            log:warn("[Analiza] wolny timer " .. (nazwa or "?") .. ": " .. ms .. " ms")
+        end
+    end
+end
+
+local function zegar(ms, fn)            -- setTimeout, który można anulować
+    local id = setTimeout(fn, ms)
+    return function()
+        if id and type(clearTimeout) == "function" then pcall(clearTimeout, id) end
+    end
+end
+
+-- Przechodzi po liście w kawałkach: po BUDZET_MS oddaje pętlę na 100 ms. koniec(ok) dostaje false po błędzie.
+local function kawalkami(lista, fn, koniec)
+    local i, n, blad = 1, #lista, false
+    local function krok()
+        local t0 = __go_time_ms()
+        local ok, err = pcall(function()
+            while i <= n do
+                fn(lista[i])
+                i = i + 1
+                if __go_time_ms() - t0 >= BUDZET_MS then break end
+            end
+        end)
+        if not ok then
+            blad, i = true, n + 1
+            log:warn("[Analiza] " .. tostring(err))
+        end
+        if i <= n then
+            setTimeout(krok, 100)
+        elseif koniec then
+            local ok2, err2 = pcall(koniec, not blad)
+            if not ok2 then log:warn("[Analiza] " .. tostring(err2)) end
+        end
+    end
+    krok()
+end
+
+-- tik kontrolny: o ile później niż trzeba wywołał się timer (= o ile pętla vCLU była zajęta)
+setInterval(function()
+    local now = __go_time_ms()
+    local d = math.max(0, now - petla.oczek)
+    petla.tik = d
+    if d >= 100 then
+        local b = petla.blokady
+        b[#b + 1] = { at = now, d = d }
+        if #b > 30 then table.remove(b, 1) end
+        petla.ostatnia = { t = os.time(), d = math.floor(d) }
+    end
+    petla.oczek = now + TIK_MS
+end, TIK_MS)
+
 -- Filtry: reguły ze strony, trzymane osobno od historii (działają też bez jej zapisu) -----------
 local TRYBY = { ignore = true, move = true, cross = true, outside = true, inside = true }
 local filtry, rules = nil, {}
@@ -1320,7 +1406,11 @@ local function archive(e, seria)        -- seria: nil (wszystko) albo "obs"
     local out = {}
     for i = 1, 8 do out[i] = komorka(row[i]) end
     czekaja[#czekaja + 1] = { day = os.date("%Y-%m-%d", e.t) .. (seria and "-" .. seria or ""), line = table.concat(out, ";") .. "\r\n" }
-    if #czekaja > 20000 then table.remove(czekaja, 1) end
+    if #czekaja > 20000 then            -- naraz 2000 najstarszych, nie po jednym (table.remove z początku jest O(n))
+        local rest = {}
+        for i = 2001, #czekaja do rest[#rest + 1] = czekaja[i] end
+        czekaja = rest
+    end
 end
 
 -- Klucze paczek od najstarszej
@@ -1478,16 +1568,83 @@ local function observe(e)
 end
 
 -- Zebrane dane w osobnym pliku, żeby przetrwały restart (tylko przy włączonych paczkach logów)
+-- Zapis dużej tablicy do pliku JSON w kawałkach (JSON.lua jest w Lua: jednorazowe kodowanie blokowało pętlę)
+local pisze = {}
+local function zapiszKawalkami(nazwa, obj, po, grupa)
+    if not DIR then return po and po(false) end
+    if pisze[nazwa] then return po and po(false) end
+    pisze[nazwa] = true
+    grupa = grupa or 10
+    local zadania, gora, jakoTablica = {}, {}, obj[1] ~= nil
+    if jakoTablica then
+        for i = 1, #obj do zadania[#zadania + 1] = { i = i, v = obj[i] } end
+    else
+        for k, v in pairs(obj) do
+            gora[#gora + 1] = k
+            if type(v) == "table" and v[1] == nil and next(v) ~= nil then
+                local keys = {}
+                for kk in pairs(v) do keys[#keys + 1] = kk end
+                for i = 1, #keys, grupa do
+                    zadania[#zadania + 1] = { k = k, v = v, keys = keys, od = i, dop = math.min(i + grupa - 1, #keys) }
+                end
+            else
+                zadania[#zadania + 1] = { k = k, v = v }
+            end
+        end
+    end
+    local wyniki = {}
+    kawalkami(zadania, function(z)
+        if z.keys then
+            local sub = {}
+            for i = z.od, z.dop do
+                local val = z.v[z.keys[i]]
+                if val ~= nil then sub[z.keys[i]] = val end
+            end
+            if next(sub) ~= nil then
+                local enc = JSON:encode(sub)
+                assert(enc:sub(1, 1) == "{" and enc:sub(-1) == "}", "nieoczekiwany format JSON")
+                local r = wyniki[z.k]
+                if not r then r = {} wyniki[z.k] = r end
+                r[#r + 1] = enc:sub(2, -2)
+            end
+        elseif z.i then
+            wyniki[z.i] = JSON:encode(z.v)
+        else
+            wyniki[z.k] = JSON:encode(z.v)
+        end
+    end, function(ok)
+        if ok then
+            ok = select(1, pcall(function()
+                local czesci = {}
+                local tekst
+                if jakoTablica then
+                    for i = 1, #zadania do czesci[i] = wyniki[i] or "null" end
+                    tekst = "[" .. table.concat(czesci, ",") .. "]"
+                else
+                    for _, k in ipairs(gora) do
+                        local r = wyniki[k]
+                        local czesc = type(r) == "string" and r or ("{" .. table.concat(r or {}, ",") .. "}")
+                        czesci[#czesci + 1] = JSON:encode(tostring(k)) .. ":" .. czesc
+                    end
+                    tekst = "{" .. table.concat(czesci, ",") .. "}"
+                end
+                local tmp = DIR .. "/" .. nazwa .. ".tmp"
+                local f = assert(io.open(tmp, "wb"))
+                assert(f:write(tekst))
+                f:close()
+                assert(os.rename(tmp, DIR .. "/" .. nazwa))
+            end))
+            if not ok then log:warn("[Analiza] zapis " .. nazwa .. " nie wyszedł") end
+        end
+        pisze[nazwa] = nil
+        if po then po(ok) end
+    end)
+end
+
 local function zapiszStan()
     if not paczki or not watchDirty then return end
-    local ok, err = pcall(function()
-        local tmp = DIR .. "/analiza-obserwacja.tmp"
-        local f = assert(io.open(tmp, "wb"))
-        assert(f:write(JSON:encode(watch)))
-        f:close()
-        assert(os.rename(tmp, DIR .. "/analiza-obserwacja.json"))
-    end)
-    if ok then watchDirty = false else log:warn("[Analiza] zapis obserwacji: " .. tostring(err)) end
+    watchDirty = false
+    zapiszKawalkami("analiza-obserwacja.json", watch, function(ok) if not ok then watchDirty = true end end, 2)
 end
 
 local function wczytajStan()
@@ -1520,7 +1677,7 @@ if filtry and type(filtry.watch) == "table" then
     for _, path in ipairs(filtry.watch) do watch[path] = nowaObserwacja() end
     wczytajStan()
 end
-setInterval(zapiszStan, 60000)
+setInterval(bezpiecznie(zapiszStan, "obserwacja"), 180000)
 
 local zakresy = {}                      -- ścieżka -> godzina -> { min, maks. }
 
@@ -1543,7 +1700,7 @@ local function zapamietajZakres(e)
 end
 
 -- Dane dodatkowe: czas pracy, raport dzienny, czujniki, spis obiektów, czarna skrzynka ------------
-local dane = { praca = {}, raport = {}, czujniki = {}, zmiany = {}, pamiec = {}, szczyt = {}, sprzatania = {} }
+local dane = { praca = {}, raport = {}, czujniki = {}, zmiany = {}, pamiec = {}, szczyt = {}, sprzatania = {}, wolne = {} }
 local spisObiektow = false          -- osobny plik: duży i rzadko się zmienia
 local skrzynka, daneZmiana = {}, false
 local ZAPIS_DANYCH = PAMIEC and DIR ~= nil
@@ -1559,23 +1716,11 @@ local function czytajPlik(nazwa)
     log:warn("[Analiza] nie można odczytać " .. nazwa)
 end
 
-local function piszPlik(nazwa, t)
-    if not ZAPIS_DANYCH then return true end
-    local ok, err = pcall(function()
-        local tmp = DIR .. "/" .. nazwa .. ".tmp"
-        local f = assert(io.open(tmp, "wb"))
-        assert(f:write(JSON:encode(t)))
-        f:close()
-        assert(os.rename(tmp, DIR .. "/" .. nazwa))
-    end)
-    if not ok then log:warn("[Analiza] zapis " .. nazwa .. ": " .. tostring(err)) end
-    return ok
-end
 
 do
     local t = czytajPlik("analiza-dane.json")
     if t then
-        for _, k in ipairs({ "praca", "raport", "czujniki", "zmiany", "pamiec", "szczyt", "sprzatania" }) do
+        for _, k in ipairs({ "praca", "raport", "czujniki", "zmiany", "pamiec", "szczyt", "sprzatania", "wolne" }) do
             if type(t[k]) == "table" then dane[k] = t[k] end
         end
     end
@@ -1596,6 +1741,16 @@ local function rodzaj(path)              -- DOU, DIN... z id obiektu, liczone ra
     if k == nil then k = path:match("%.(%u+)%d+$") or false rodzajCache[path] = k end
     return k or ""
 end
+
+local function przytnijMape(map, limit, miara)      -- zostaje `limit` największych wpisów; zwraca ich liczbę
+    local list = {}
+    for k, v in pairs(map) do list[#list + 1] = { k, miara(v) } end
+    if #list <= limit then return #list end
+    table.sort(list, function(a, b) return a[2] > b[2] end)
+    for i = limit + 1, #list do map[list[i][1]] = nil end
+    return limit
+end
+local pracaN = {}                       -- dzień -> liczba obiektów w czasie pracy
 
 local function usunStare(map, dni)
     local granica, stare = dzien(dni - 1), {}
@@ -1639,9 +1794,17 @@ local function wpisPracy(path)
         t = {}
         dane.praca[d] = t
     end
-    t[path] = t[path] or { s = 0, n = 0 }
+    local w = t[path]
+    if not w then
+        local n = pracaN[d]
+        if not n then n = 0 for _ in pairs(t) do n = n + 1 end end
+        if n >= 300 then n = przytnijMape(t, 100, function(x) return x.s end) end      -- tablica nie rośnie bez końca
+        w = { s = 0, n = 0 }
+        t[path] = w
+        pracaN[d] = n + 1
+    end
     daneZmiana = true
-    return t[path]
+    return w
 end
 
 local function nalicz(path, now)
@@ -1727,97 +1890,84 @@ local function zrzut(powod, h, od, doKiedy)
     skrzynka[#skrzynka + 1] = { t = os.time(), at = doKiedy, powod = powod, clu = h.id, czasy = czasy, ile = ile,
         pamiec = mem, events = list }
     while #skrzynka > 10 do table.remove(skrzynka, 1) end
-    piszPlik("analiza-skrzynka.json", skrzynka)
+    zapiszKawalkami("analiza-skrzynka.json", skrzynka)
 end
 
--- spis obiektów CLU: co doszło, zniknęło lub zmieniło nazwę (np. po wgraniu z Object Managera)
+-- spis obiektów CLU: co doszło, zniknęło lub zmieniło nazwę (np. po wgraniu z Object Managera); w kawałkach
+local porownuje = false
 local function porownajObiekty()
-    local teraz, clus, n = {}, {}, 0
+    if porownuje then return end
+    porownuje = true
+    local sciezki = {}
     for path, obj in pairs(_registry) do
-        local clu = type(path) == "string" and type(obj) == "table" and path:match("^(CLU%d+)%.")
-        if clu then
+        if type(path) == "string" and type(obj) == "table" and path:sub(1, 3) == "CLU" then sciezki[#sciezki + 1] = path end
+    end
+    local teraz, clus, n = {}, {}, 0
+    kawalkami(sciezki, function(path)
+        local clu = path:match("^(CLU%d+)%.")
+        local obj = _registry[path]
+        if clu and type(obj) == "table" then
             local name = rawget(obj, "_name")
             teraz[path], clus[clu], n = type(name) == "string" and name or "", true, n + 1
         end
-    end
-    if n == 0 then return end
-    local stare = spisObiektow
-    local nowe_ile = 0
-    if stare then
-        local nowe = {}
-        for path, name in pairs(teraz) do
+    end, function(ok)
+        if not ok or n == 0 then porownuje = false return end
+        local stare, nowe = spisObiektow, {}
+        local function zakoncz()
+            if #nowe > 0 then
+                local r = raportDnia()
+                r.changes = (r.changes or 0) + #nowe
+                table.sort(nowe, function(a, b) return a.path < b.path end)
+                for _, z in ipairs(nowe) do
+                    z.t = os.time()
+                    dane.zmiany[#dane.zmiany + 1] = z
+                end
+                while #dane.zmiany > 200 do table.remove(dane.zmiany, 1) end
+                daneZmiana = true
+            end
+            spisObiektow = teraz
+            if stare == false or #nowe > 0 then zapiszKawalkami("analiza-spis.json", teraz, nil, 100) end
+            porownuje = false
+        end
+        if not stare then return zakoncz() end
+        local klTeraz = {}
+        for path in pairs(teraz) do klTeraz[#klTeraz + 1] = path end
+        kawalkami(klTeraz, function(path)
+            local name = teraz[path]
             if stare[path] == nil then nowe[#nowe + 1] = { path = path, co = "dodany", name = name }
             elseif stare[path] ~= name then nowe[#nowe + 1] = { path = path, co = "nowa nazwa", name = name, old = stare[path] } end
-        end
-        for path, name in pairs(stare) do
-            if teraz[path] == nil then
-                if clus[path:match("^(CLU%d+)")] then nowe[#nowe + 1] = { path = path, co = "usunięty", name = name }
-                else teraz[path] = name end      -- całego CLU chwilowo nie ma: nie zgłaszamy
-            end
-        end
-        nowe_ile = #nowe
-        if #nowe > 0 then
-            local r = raportDnia()
-            r.changes = (r.changes or 0) + #nowe
-            table.sort(nowe, function(a, b) return a.path < b.path end)
-            for _, z in ipairs(nowe) do
-                z.t = os.time()
-                dane.zmiany[#dane.zmiany + 1] = z
-            end
-            while #dane.zmiany > 200 do table.remove(dane.zmiany, 1) end
-        end
-    end
-    spisObiektow = teraz
-    if stare == false or nowe_ile > 0 then piszPlik("analiza-spis.json", teraz) end
+        end, function(ok2)
+            if not ok2 then porownuje = false return end
+            local klStare = {}
+            for path in pairs(stare) do klStare[#klStare + 1] = path end
+            kawalkami(klStare, function(path)
+                if teraz[path] == nil then
+                    if clus[path:match("^(CLU%d+)")] then nowe[#nowe + 1] = { path = path, co = "usunięty", name = stare[path] }
+                    else teraz[path] = stare[path] end      -- całego CLU chwilowo nie ma: nie zgłaszamy
+                end
+            end, function(ok3)
+                if ok3 then zakoncz() else porownuje = false end
+            end)
+        end)
+    end)
 end
-local function bezpiecznie(fn)
-    return function()
-        local ok, err = pcall(fn)
-        if not ok then log:warn("[Analiza] " .. tostring(err)) end
-    end
-end
-setTimeout(bezpiecznie(porownajObiekty), 90000)
-setInterval(bezpiecznie(porownajObiekty), 600000)
--- przed zapisem: z każdego dnia zostają tylko najaktywniejsze obiekty (mały plik = krótki zapis)
-local function przytnij()
-    local dzisiaj = dzis()
-    local function ogranicz(map, limit, wartosc)
-        local list = {}
-        for path, v in pairs(map) do list[#list + 1] = { path, wartosc(v) } end
-        if #list <= limit then return map end
-        table.sort(list, function(a, b) return a[2] > b[2] end)
-        local out = {}
-        for i = 1, limit do out[list[i][1]] = map[list[i][1]] end
-        return out
-    end
-    for dzienKlucz, r in pairs(dane.raport) do
-        if type(r.top) == "table" then
-            r.top = ogranicz(r.top, dzienKlucz == dzisiaj and 60 or 20, function(n) return n end)
-        end
-    end
-    for dzienKlucz, t in pairs(dane.praca) do dane.praca[dzienKlucz] = ogranicz(t, 100, function(w) return w.s end) end
-end
-
-local ostatniZapis, ostatniaPamiec = os.time(), os.time()
+setTimeout(bezpiecznie(porownajObiekty, "spis"), 90000)
+setInterval(bezpiecznie(porownajObiekty, "spis"), 600000)
+local ostatniZapis, ostatniRozmiar = os.time(), os.time()
 setInterval(bezpiecznie(function()
     if DODATKI then naliczWszystko() end
     local now = os.time()
-    if daneZmiana and now - ostatniZapis >= 900 then       -- zapis najwyżej co 15 minut
-        local t0 = __go_time_ms()
-        przytnij()
-        if piszPlik("analiza-dane.json", dane) then daneZmiana = false end
+    if ZAPIS_DANYCH and daneZmiana and now - ostatniZapis >= 900 then       -- zapis najwyżej co 15 minut, w kawałkach
         ostatniZapis = now
-        local ms = math.floor(__go_time_ms() - t0)
-        if ms > 200 then log:warn("[Analiza] zapis danych trwał " .. ms .. " ms") end
-        if ms > 500 then ostatniZapis = now + 3600 end      -- zapis blokuje pętlę: następny dopiero za godzinę
+        daneZmiana = false
+        zapiszKawalkami("analiza-dane.json", dane, function(ok) if not ok then daneZmiana = true end end, 3)
     end
-    if now - ostatniaPamiec >= 600 then
-        ostatniaPamiec = now
-        local ok, kb = pcall(collectgarbage, "count")
-        kb = ok and tonumber(kb)
-        if kb then log:info("[Analiza] pamięć modułu: " .. math.floor(kb / 1024) .. " MB") end
+    if now - ostatniRozmiar >= 600 then
+        ostatniRozmiar = now
+        if zmierzRozmiary then zmierzRozmiary() end
     end
-end), 60000)
+end, "minuta"), 60000)
+setTimeout(bezpiecznie(function() if zmierzRozmiary then zmierzRozmiary() end end, "rozmiary"), 120000)
 
 -- własne alarmy: warunek trwający dłużej niż podane minuty
 local ALARM_OP = { on = true, off = true, below = true, above = true }
@@ -1910,7 +2060,14 @@ local function onChange(e)
     if DODATKI then
         local rap = raportDnia()
         rap.events = rap.events + 1
-        rap.top[e.path] = (rap.top[e.path] or 0) + 1
+        local top = rap.top
+        if top[e.path] then
+            top[e.path] = top[e.path] + 1
+        else
+            if (rap.tn or 0) >= 200 then rap.tn = przytnijMape(top, 60, function(n) return n end) end
+            top[e.path] = 1
+            rap.tn = (rap.tn or 0) + 1
+        end
     end
     local h = math.floor(now / 3600)
     s.hours[h] = (s.hours[h] or 0) + 1
@@ -2042,13 +2199,16 @@ end
 local function zapytajClu(id, skrypt, done)
     local clu = rawget(_G, id) or _registry[id]
     if not (clu and clu.executeAsync) then return done(nil, "CLU nie jest zdalne") end
-    local koniec = false
+    local koniec, anuluj = false, nil
+    asyncOczekuje = asyncOczekuje + 1
     local function raz(result, err)
         if koniec then return end
         koniec = true
+        if anuluj then anuluj() end
+        asyncOczekuje = math.max(0, asyncOczekuje - 1)
         done(result, err)
     end
-    setTimeout(function() raz(nil, "brak odpowiedzi w 20 s") end, 20000)
+    anuluj = zegar(20000, function() raz(nil, "brak odpowiedzi w 20 s") end)
     local ok, e = pcall(function() clu:executeAsync(skrypt, raz) end)    -- bez "return": CLU dodaje je samo
     if not ok then raz(nil, e) end
 end
@@ -2127,11 +2287,31 @@ local function probe(id, done)
     if not clu then h.error = "brak obiektu CLU w rejestrze" return done() end
     local t0 = __go_time_ms()
     local finished = false
+    local anuluj
+    asyncOczekuje = asyncOczekuje + 1
     local function finish(result, err)
         if finished then return end
         finished = true
-        local ms = math.floor(__go_time_ms() - t0)
+        if anuluj then anuluj() end
+        asyncOczekuje = math.max(0, asyncOczekuje - 1)
+        local tKoniec = __go_time_ms()
+        local ms = math.floor(tKoniec - t0)
         local up = tonumber(result)
+        if ms > 150 then
+            -- czy w tym czasie pętla vCLU była zajęta (zwłoka po stronie vCLU), czy odpowiedź przyszła wolno z CLU / sieci
+            local maxd = 0
+            for i = #petla.blokady, 1, -1 do
+                local b = petla.blokady[i]
+                if b.at < t0 then break end
+                if b.at - b.d <= tKoniec and b.d > maxd then maxd = b.d end
+            end
+            local spoznienie = tKoniec - petla.oczek
+            if maxd == 0 and spoznienie >= 100 then maxd = spoznienie end
+            local wolne = dane.wolne
+            wolne[#wolne + 1] = { t = os.time(), clu = id, ms = ms, blok = math.floor(maxd) }
+            while #wolne > 200 do table.remove(wolne, 1) end
+            daneZmiana = true
+        end
         h.checked = os.time()
         local hours = latency[id] or {}
         latency[id] = hours
@@ -2184,6 +2364,7 @@ local function probe(id, done)
     end
     h.remote = clu.executeAsync ~= nil
     if h.remote then
+        anuluj = zegar(30000, function() finish(nil, "brak odpowiedzi w 30 s") end)
         local ok, e = pcall(function() clu:executeAsync(id .. ":get(0)", finish) end)
         if not ok then finish(nil, e) end
     else
@@ -2192,11 +2373,14 @@ local function probe(id, done)
     end
 end
 
+local rundaTrwa, rundaStart = false, 0
 local function round()
+    if rundaTrwa and os.time() - rundaStart < 120 then return end      -- poprzednia runda jeszcze trwa
+    rundaTrwa, rundaStart = true, os.time()
     local list, i = findClus(), 0
     local function nextOne()
         i = i + 1
-        if list[i] then probe(list[i], nextOne) end
+        if list[i] then probe(list[i], nextOne) else rundaTrwa = false end
     end
     nextOne()
 end
@@ -2314,6 +2498,32 @@ local function szczegoly(a, all)
     return out
 end
 
+-- „Bardzo częste przełączanie”: liczone co 5 minut w kawałkach, wykryj() tylko czyta wynik
+local czesteWynik, czesteBusy = {}, false
+local function odswiezCzeste()
+    if czesteBusy then return end
+    czesteBusy = true
+    local lista = {}
+    for path in pairs(stats) do
+        local k = rodzaj(path)
+        if k == "DOU" or k == "DIN" then lista[#lista + 1] = path end
+    end
+    local wynik, h = {}, math.floor(os.time() / 3600)
+    kawalkami(lista, function(path)
+        local st = stats[path]
+        if st then
+            local n = 0
+            for k, ile in pairs(st.hours) do if h - k < 24 then n = n + ile end end
+            if n > 200 then wynik[path] = n end
+        end
+    end, function(ok)
+        if ok then czesteWynik = wynik end
+        czesteBusy = false
+    end)
+end
+setTimeout(bezpiecznie(odswiezCzeste, "czeste"), 45000)
+setInterval(bezpiecznie(odswiezCzeste, "czeste"), 300000)
+
 local function wykryj()
     local teraz, found = os.time(), {}
     local function add(key, level, title, text, path)
@@ -2367,14 +2577,8 @@ local function wykryj()
         add("seria:" .. path, "warn", "Seria przełączeń", a.text .. " (" .. os.date("%H:%M", a.t) .. ")", path)
     end
 
-    local h = math.floor(teraz / 3600)
-    for path, st in pairs(stats) do
-        local kind = path:match("%.(%u+)%d+$")
-        if kind == "DOU" or kind == "DIN" then
-            local n = 0
-            for k, ile in pairs(st.hours) do if h - k < 24 then n = n + ile end end
-            if n > 200 then add("czeste:" .. path, "info", "Bardzo częste przełączanie", n .. " zmian w 24 h", path) end
-        end
+    for path, n in pairs(czesteWynik) do
+        add("czeste:" .. path, "info", "Bardzo częste przełączanie", n .. " zmian w 24 h", path)
     end
 
     if influxError then add("influx", "warn", "InfluxDB nie przyjmuje danych", tostring(influxError)) end
@@ -2414,7 +2618,8 @@ local function wykryj()
         end
     end
 
-    local all = zdarzenia()
+    local all                           -- lista zdarzeń (z sortowaniem) tylko wtedy, gdy naprawdę potrzebna
+    local function wszystkie() all = all or zdarzenia() return all end
     local teraz_tlo
     for key, a in pairs(found) do
         local prev = problemy[key]
@@ -2422,12 +2627,16 @@ local function wykryj()
         if prev then
             a.tlo = prev.tlo
         else
-            teraz_tlo = teraz_tlo or tlo(all)
+            teraz_tlo = teraz_tlo or tlo(wszystkie())
             a.tlo = teraz_tlo
             local rap = raportDnia()
             rap.alerts[a.title] = (rap.alerts[a.title] or 0) + 1
         end
-        a.details = szczegoly(a, all)
+        if prev and prev.details and prev.detAt and teraz - prev.detAt < 300 then
+            a.details, a.detAt = prev.details, prev.detAt       -- szczegóły odświeżane co 5 minut
+        else
+            a.details, a.detAt = szczegoly(a, wszystkie()), teraz
+        end
     end
     for key, a in pairs(problemy) do
         if not found[key] then
@@ -2460,7 +2669,7 @@ local function sprawdz()
     if not ok then log:warn("[Analiza] alerty: " .. tostring(err)) end
 end
 setTimeout(sprawdz, 30000)
-setInterval(sprawdz, 60000)
+setInterval(bezpiecznie(sprawdz, "alerty"), 60000)
 
 -- InfluxDB: wysyłka co minutę własnym klientem HTTP -----------------------------------------
 local influxClient, influxBusy
@@ -2519,6 +2728,80 @@ if INFLUX then
     setInterval(run, 60000)
 end
 
+-- Rozmiary tablic modułu (co 10 min do logu i do /api/live): widać, która struktura rośnie ---------------
+zmierzRozmiary = function()
+    if rozmiaryBusy then return end
+    rozmiaryBusy = true
+    local w = {}
+    local function ile(t) local n = 0 if type(t) == "table" then for _ in pairs(t) do n = n + 1 end end return n end
+    local function ile2(t)
+        local n = 0
+        if type(t) == "table" then for _, v in pairs(t) do n = n + (type(v) == "table" and ile(v) or 1) end end
+        return n
+    end
+    w.events, w.moved, w.stats, w.zakresy = ile(events), ile2(moved), ile(stats), ile(zakresy)
+    w.alerts, w.problemy, w.minione, w.wyciszone = ile(alerts), ile(problemy), ile(minione), ile(wyciszone)
+    w.notified, w.ruleCache, w.rodzaj = ile(notified), ile(ruleCache), ile(rodzajCache)
+    w.influxZmiany, w.influxLinie, w.czekaja = ile(zmiany), #linie, #czekaja
+    w.latency, w.hourly, w.watch = ile2(latency), ile(hourly), ile(watch)
+    local wl = 0
+    for _, x in pairs(watch) do wl = wl + ile(x.log) end
+    w.watchLog = wl
+    local rg = 0
+    for i = 1, RING_MAX do if ring[i] then rg = rg + 1 end end
+    w.ring = rg
+    local sk = 0
+    for _, d in ipairs(skrzynka) do sk = sk + ile(d.events) end
+    w.skrzynka, w.skrzynkaZdarzen = #skrzynka, sk
+    w.raport, w.praca, w.czujniki, w.pamiec = ile2(dane.raport), ile2(dane.praca), ile(dane.czujniki), ile2(dane.pamiec)
+    w.wolne, w.spis, w.volt, w.voltRange = #dane.wolne, ile(spisObiektow or {}), ile(volt), ile(voltRange)
+    local hl, rt = 0, 0
+    for _, h in pairs(health) do hl, rt = hl + ile(h.lat), rt + ile(h.restartTimes) end
+    w.healthLat, w.restartTimes = hl, rt
+    w.wlaczone, w.alarmOd, w.oczekujace = ile(wlaczone), ile(alarmOd), asyncOczekuje
+
+    -- kubełki godzinowe liczone w kawałkach; przy okazji usuwamy te starsze niż 24 h (nie są czyszczone przy zdarzeniach)
+    local h24, kubelki, zk = math.floor(os.time() / 3600), 0, 0
+    local lista = {}
+    for path in pairs(stats) do lista[#lista + 1] = path end
+    local function koniecWszystkiego(ok)
+        if ok then
+            w.statsKubelki, w.zakresyKubelki = kubelki, zk
+            local prev, names, out = rozmiary, {}, {}
+            for k in pairs(w) do names[#names + 1] = k end
+            table.sort(names)
+            for _, k in ipairs(names) do
+                local d = prev[k] and (w[k] - prev[k]) or 0
+                out[#out + 1] = k .. "=" .. w[k] .. (d ~= 0 and string.format("(%+d)", d) or "")
+            end
+            w.t = os.time()
+            rozmiary = w
+            log:info("[Analiza] tablice: " .. table.concat(out, " "))
+        end
+        rozmiaryBusy = false
+    end
+    kawalkami(lista, function(path)
+        local s = stats[path]
+        if s then
+            for k in pairs(s.hours) do
+                if h24 - k >= 24 then s.hours[k] = nil else kubelki = kubelki + 1 end
+            end
+        end
+    end, function(ok)
+        if not ok then rozmiaryBusy = false return end
+        local lz = {}
+        for path in pairs(zakresy) do lz[#lz + 1] = path end
+        kawalkami(lz, function(path)
+            local r = zakresy[path]
+            if r then
+                for k in pairs(r) do
+                    if h24 - k >= 24 then r[k] = nil else zk = zk + 1 end
+                end
+            end
+        end, koniecWszystkiego)
+    end)
+end
+
 -- HTTP ------------------------------------------------------------------------
 local function headers(kind)
     return { ["Content-Type"] = kind, ["Cache-Control"] = "no-store", ["X-Content-Type-Options"] = "nosniff",
@@ -2549,25 +2832,41 @@ route("/analiza", function()
     return { status = 200, body = PAGE, headers = h }
 end)
 
+local LIVE_MAX = 500                    -- najwyżej tyle zdarzeń w jednej odpowiedzi; since=0 daje tylko ostatnie LIVE_MAX
 route("/analiza/api/live", function(req)
-    local since = tonumber(req.query and req.query.since) or 0
-    local list = {}
-    for i = 0, HISTORIA - 1 do
+    local since = math.max(0, tonumber(req.query and req.query.since) or 0)
+    local list, skrocone = {}, false
+    for i = HISTORIA - 1, 0, -1 do      -- od najnowszego; bufor jest uporządkowany po numerze zdarzenia
         local e = events[(head - 1 + i) % HISTORIA + 1]
-        if e and e.seq > since then list[#list + 1] = e end
+        if e then
+            if e.seq <= since then break end
+            if #list >= LIVE_MAX then skrocone = true break end
+            list[#list + 1] = e
+        end
     end
     for _, t in pairs(moved) do
-        for _, e in ipairs(t) do
-            if e.seq > since then list[#list + 1] = e end
+        for i = #t, 1, -1 do
+            local e = t[i]
+            if e.seq <= since then break end
+            list[#list + 1] = e
         end
     end
     table.sort(list, function(x, y) return x.seq < y.seq end)
+    if #list > LIVE_MAX then
+        local cut = {}
+        for i = #list - LIVE_MAX + 1, #list do cut[#cut + 1] = list[i] end
+        list, skrocone = cut, true
+    end
     local clus = {}
     for _, id in ipairs(findClus()) do clus[#clus + 1] = health[id] end
     local pilne = 0
     for _, a in ipairs((alertList())) do if a.level ~= "info" then pilne = pilne + 1 end end
-    local okmem, kb = pcall(collectgarbage, "count")
-    return json({ mem = okmem and tonumber(kb) or nil, problems = pilne, seq = seq, events = list, clus = clus, alerts = alerts, now = os.time(), started = started })
+    local wolne, w = {}, dane.wolne
+    for i = math.max(1, #w - 29), #w do wolne[#wolne + 1] = w[i] end
+    return json({ problems = pilne, seq = seq, events = list, truncated = skrocone or nil, clus = clus, alerts = alerts,
+        wolne = wolne, tablice = rozmiary,
+        petla = { tik = math.floor(petla.tik), ostatnia = petla.ostatnia, timer = petla.wolnyTimer },
+        now = os.time(), started = started })
 end)
 
 route("/analiza/api/history", function()

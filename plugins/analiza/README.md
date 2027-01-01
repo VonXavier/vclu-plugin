@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.17.0
+# Analiza Grenton (@vonxavier/analiza) 0.18.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -155,3 +155,14 @@ do pomiaru `analiza_clu_pamiec`.
 
 Opcjonalne **sprzątanie pamięci CLU co N minut** (domyślnie wyłączone, N od 30): pomiar, `collectgarbage('collect')`, pomiar;
 wynik w logu „[ANALIZA] CLU… pamięć: przed X KB, po Y KB”.
+
+## Wydajność (0.18.0)
+
+- Moduł nie woła już `collectgarbage`: w gopher-lua to pełny GC zatrzymujący pętlę vCLU (wcześniej co 10 minut i przy każdym
+  odświeżeniu strony), a czas rósł razem ze stertą.
+- Zapisy plików (`analiza-dane.json`, obserwacja, spis obiektów, skrzynka), spis obiektów i porządki idą w kawałkach po ok. 20 ms.
+- `/api/live` zwraca najwyżej 500 zdarzeń (`since=0` tylko ostatnie 500).
+- Alerty: „bardzo częste przełączanie” liczone co 5 minut osobno, szczegóły alertów odświeżane co 5 minut.
+- Zakładka Zdrowie: tabela odpowiedzi CLU wolniejszych niż 150 ms z informacją, czy pętla vCLU była wtedy zablokowana
+  (tik kontrolny co 250 ms), ostatni wolny timer Analizy oraz rozmiary tablic modułu (też w logu co 10 minut).
+- Zapytania do CLU mają limit czasu (30 s), a liczba zapytań bez odpowiedzi jest w rozmiarach tablic (`oczekujace`).
