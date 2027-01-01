@@ -13,7 +13,7 @@
     Na podstawie tutoriala 19 z dokumentacji vCLU (Monitoring CLU).
 ]]
 
-local VERSION = "0.5.2"
+local VERSION = "0.5.3"
 
 local plugin = Plugin:new("straznik-clu", {
     name = "Strażnik CLU",
@@ -137,7 +137,7 @@ local function porazka(c, powod)
     end
 end
 
--- Jedno pytanie: get(0) na CLU. Bez blokowania, gdy vCLU ma executeAsync; inaczej zwykły execute.
+-- Jedno pytanie: <id>:get(0) na CLU. Bez blokowania przez executeAsync; lokalny obiekt vCLU przez get(0).
 local function pytaj(c, clu, gotowe)
     local zrobione = false
     local function koniec(wynik, err)
@@ -147,12 +147,16 @@ local function pytaj(c, clu, gotowe)
         elseif not sprawdz(c, wynik) then porazka(c, "odpowiedź: " .. tostring(wynik)) end
         gotowe()
     end
+    -- bezpiecznik: jedno zgubione pytanie nie zatrzyma rundy (flaga "zrobione" chroni przed podwójnym wywołaniem)
+    setTimeout(function() koniec(nil, "brak odpowiedzi w 20 s") end, 20000)
     if clu.executeAsync then
-        local ok, e = pcall(function() clu:executeAsync(0, "get(0)", koniec) end)
+        -- CLU_REMOTE:executeAsync(skrypt, done): skrypt musi wskazywać obiekt, np. "CLU221010939:get(0)"
+        local ok, e = pcall(function() clu:executeAsync(c.id .. ":get(0)", koniec) end)
         if not ok then koniec(nil, e) end
     else
-        local ok, w, err = pcall(function() return clu:execute(0, "get(0)") end)
-        if ok then koniec(w, err) else koniec(nil, w) end
+        -- lokalny obiekt vCLU (bez executeAsync): odczyt wprost
+        local ok, w = pcall(function() return clu:get(0) end)
+        if ok then koniec(w) else koniec(nil, w) end
     end
 end
 
@@ -185,7 +189,7 @@ local function skanuj()
         local id = path:match("^(CLU%d+)[%.]")
         if id and not znane[id] and not POMIN[id] then
             znane[id] = true
-            LISTA[#LISTA + 1] = { id = id, nazwa = id }
+            LISTA[#LISTA + 1] = { id = id, nazwa = id, auto = true }
             znalezione[#znalezione + 1] = id
         end
     end
@@ -196,7 +200,9 @@ if AUTO then skanuj() end
 
 for _, c in ipairs(LISTA) do
     local clu = obiekt(c.id)
-    if clu then
+    if clu and c.auto and not clu.executeAsync then
+        info(c.id .. ": pomijam (lokalny obiekt vCLU, nie fizyczne CLU)")
+    elseif clu then
         c._clu = clu
         kafelek(c)
         AKTYWNE[#AKTYWNE + 1] = c
