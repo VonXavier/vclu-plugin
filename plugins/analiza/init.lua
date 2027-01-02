@@ -8,6 +8,9 @@
       - 0.18.0: bez collectgarbage w module (w gopher-lua to pełny GC na pętli zdarzeń), zapisy i porządki w kawałkach
         po ok. 20 ms, ograniczony /api/live, tik kontrolny pętli vCLU, lista wolnych odpowiedzi CLU (>150 ms)
         z informacją, czy pętla vCLU była wtedy zablokowana, rozmiary tablic modułu co 10 min (log + /api/live);
+      - 0.20.0: licznik rejestracji subskrypcji (SYSTEM:clientRegister) na każdym CLU od jego startu: rej i obj, tempo/h,
+        historia 20 cykli (od restartu do restartu), limit z mediany pełnych cykli i prognoza restartu; liczone z obserwacji
+        RemoteSubscription.activeSubscriptions co 10 s, bez zapytań do CLU;
       - pamięć Lua w CLU (0.17.0): co kilka minut jedno zapytanie collectgarbage('count') na CLU, seria KB,
         trend i prognoza w karcie zdrowia, ostatnie pomiary w czarnej skrzynce; opcjonalnie (domyślnie wyłączone)
         sprzątanie collectgarbage('collect') co N minut (min. 30);
@@ -16,7 +19,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.19.1"
+local VERSION = "0.20.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -790,8 +793,24 @@ function renderClus(list){
       if(m.trend!=null)add('Trend pamięci',(m.trend>=0?'+':'')+m.trend.toFixed(1)+' KB/h'+(m.hours!=null?' · jak przed ostatnim restartem ('+Math.round(m.szczyt)+' KB) za ok. '+m.hours.toFixed(1)+' h':''));
     }else if(c.memOff)add('Pamięć Lua','pomiar pamięci nieobsługiwany'+(c.memError?' ('+c.memError+')':''));
     else if(c.memError)add('Pamięć Lua','błąd pomiaru: '+c.memError);
+    const q=c.rejInfo;
+    if(q){
+      if(q.on===false)add('clientRegister','niedostępne: moduł nie widzi RemoteSubscription');
+      else{
+        add('clientRegister od startu',q.rej+' rej. · '+q.obj+' obj. · '+(q.tempo!=null?Math.round(q.tempo)+' rej./h · '+Math.round(q.tempoObj)+' obj./h':'tempo po 5 min')+' · sesji '+q.sesje+' · batch '+(arr(q.batch).join('/')||'–'));
+        if(!q.pelny)add('Liczenie','cykl liczony niepełnie'+(q.luki?' (luki w liczeniu: '+Math.round(q.luki/60)+' min)':' (zaczęte w trakcie cyklu)'));
+        if(q.limit)add('Prognoza restartu','zużyto '+q.rej+' z ~'+Math.round(q.limit)+' ('+Math.round(q.uzyto)+'%)'+(q.zaH!=null?', restart za ok. '+q.zaH.toFixed(1)+' h ('+new Date(q.zaT*1000).toLocaleTimeString('pl',{hour:'2-digit',minute:'2-digit'})+')':'')+(q.n<3?' · szacunek z '+q.n+' cykli':''));
+        if(q.limitObj)add('Limit obiektów','obj '+q.obj+' z ~'+Math.round(q.limitObj)+(q.zaHObj!=null?', za ok. '+q.zaHObj.toFixed(1)+' h':''));
+      }
+    }
     if(c.error)add('Błąd',c.error);
     d.append(t,spark(lat));
+    if(q&&q.przekroczony)d.append(el('div','CLU przekroczył dawny limit rejestracji: możliwe, że problem został usunięty (np. aktualizacja firmware)','card warn'));
+    if(q&&arr(q.cykle).length){
+      const ct=el('table'); row(ct,['koniec cyklu','godz.','rej.','obj.','batch','pełny']);
+      for(const r of arr(q.cykle).slice().reverse())row(ct,[when(r['do']),r.godzin,r.rej,r.obj,arr(r.batch).join('/'),r.pelny?'tak':'nie']);
+      d.append(el('div','Ostatnie cykle clientRegister','m'),ct);
+    }
     if(m&&arr(m.spark).length>1)d.append(el('div','Pamięć Lua CLU od startu (KB)','m'),spark(arr(m.spark)));
     box.append(d);
   }
@@ -1059,6 +1078,7 @@ local health = {}                       -- id CLU -> stan
 local hourly = {}                       -- "h<godzina>" -> liczba zdarzeń (7 dni)
 local latency = {}                      -- id CLU -> "h<godzina>" -> { s, n, f }
 local boots = {}                        -- id CLU -> czas startu (unix)
+local rejestr, rejHist = {}, {}           -- id CLU -> bieżący cykl clientRegister; id CLU -> ostatnie cykle (tablica)
 local notified = {}                     -- ścieżka -> kiedy ostatnio powiadomiono o serii
 local zmiany = {}                       -- ścieżka -> zmiany od ostatniej wysyłki do InfluxDB
 local linie = {}                        -- pomiary czekające na wysłanie do InfluxDB
@@ -1095,6 +1115,21 @@ if pamiec then
     if type(pamiec.hourly) == "table" then hourly = pamiec.hourly end
     if type(pamiec.latency) == "table" then latency = pamiec.latency end
     if type(pamiec.boots) == "table" then boots = pamiec.boots end
+    -- liczniki clientRegister: kopia do zwykłych tablic (wartości liczbowe i tekstowe, klucze tekstowe lub małe sekwencje)
+    local function kopiuj(v, g)
+        if type(v) == "table" then
+            if g > 4 then return nil end
+            local o = {}
+            for k, x in pairs(v) do
+                if type(k) == "string" or (type(k) == "number" and k >= 1 and k <= 200) then o[k] = kopiuj(x, g + 1) end
+            end
+            return o
+        elseif type(v) == "number" or type(v) == "string" or type(v) == "boolean" then
+            return v
+        end
+    end
+    if type(pamiec.rejestr) == "table" then rejestr = kopiuj(pamiec.rejestr, 0) or {} end
+    if type(pamiec.rejHist) == "table" then rejHist = kopiuj(pamiec.rejHist, 0) or {} end
     if type(pamiec.events) == "table" then
         for _, e in ipairs(pamiec.events) do
             if type(e) == "table" and type(e.path) == "string" then
@@ -1132,6 +1167,8 @@ local function save()
         pamiec.hourly = hourly
         pamiec.latency = latency
         pamiec.boots = boots
+        pamiec.rejestr = rejestr
+        pamiec.rejHist = rejHist
     end)
     if not ok then log:warn("[Analiza] zapis historii: " .. tostring(err)) end
 end
@@ -2302,6 +2339,182 @@ if SPRZATANIE_MIN > 0 then
     setInterval(bezpiecznie(function() poKolei(sprzatnij) end), SPRZATANIE_MIN * 60000)
 end
 
+-- Licznik clientRegister (0.20.0) ------------------------------------------------------------------
+-- Tylko obserwacja RemoteSubscription.activeSubscriptions co 10 s (bez podmiany funkcji i bez zapytań do CLU):
+--   nowa sesja ("ip:sessionID") = 1 clientRegister, wzrost expiresAt sesji = odnowienie = 1 clientRegister.
+-- rej = liczba clientRegister, obj = suma obiektów w nich. Cykl = od restartu CLU do następnego restartu.
+-- REJ-POCZATEK
+local REJ_CYKLE = 20                    -- tyle ostatnich cykli na CLU
+local REJ_MINUT = 62                    -- próbki co minutę: tempo z 60 min i podział przy spóźnionym wykryciu restartu
+local rejDostepne = nil                 -- nil: jeszcze nie sprawdzono; false: brak RemoteSubscription
+local rejProbki = {}                    -- id CLU -> { t, s = { "ip:sid" -> { expiresAt, liczba obiektów } } } (tylko w pamięci)
+
+local function rejMediana(t)
+    local a = {}
+    for i, v in ipairs(t) do a[i] = v end
+    table.sort(a)
+    local n = #a
+    if n == 0 then return nil end
+    if n % 2 == 1 then return a[(n + 1) / 2] end
+    return (a[n / 2] + a[n / 2 + 1]) / 2
+end
+
+local function rejNowyCykl(id, boot, pelny, t)
+    local c = { boot = boot, rej = 0, obj = 0, luki = 0, pelny = pelny, batch = {}, min = {}, sesje = 0, t0 = t }
+    rejestr[id] = c
+    return c
+end
+
+-- Podsumowanie do karty CLU (w /api/live jako health[id].rejInfo)
+local function rejOpis(id, c, now)
+    local hist = rejHist[id] or {}
+    local rejs, objs = {}, {}
+    for _, r in ipairs(hist) do
+        if r.pelny and (r.rej or 0) > 0 then rejs[#rejs + 1] = r.rej objs[#objs + 1] = r.obj or 0 end
+    end
+    local o = { on = rejDostepne, rej = c.rej, obj = c.obj, sesje = c.sesje, batch = c.batch, od = c.boot,
+        pelny = c.pelny, luki = c.luki, n = #rejs }
+    local m = c.min
+    local tempo, tempoObj
+    if #m >= 2 then
+        local ref = m[1]
+        for i = #m, 1, -1 do
+            if m[i][1] <= now - 3600 then ref = m[i] break end
+        end
+        local dt = now - ref[1]
+        if dt >= 300 then
+            tempo, tempoObj = (c.rej - ref[2]) / dt * 3600, (c.obj - ref[3]) / dt * 3600
+            o.tempo, o.tempoObj = tempo, tempoObj
+        end
+    end
+    if #rejs >= 1 then
+        local limit, limitObj = rejMediana(rejs), rejMediana(objs)
+        o.limit, o.limitObj = limit, limitObj
+        if limit and limit > 0 then
+            o.uzyto = c.rej / limit * 100
+            if tempo and tempo > 0 and c.rej < limit then
+                o.zaH = (limit - c.rej) / tempo
+                o.zaT = now + math.floor(o.zaH * 3600)
+            end
+            if c.rej > 1.5 * limit then o.przekroczony = true end
+        end
+        if limitObj and limitObj > 0 and tempoObj and tempoObj > 0 and c.obj < limitObj then
+            o.zaHObj = (limitObj - c.obj) / tempoObj
+        end
+    end
+    local ost = {}
+    for i = math.max(1, #hist - 9), #hist do ost[#ost + 1] = hist[i] end
+    o.cykle = ost
+    return o
+end
+
+local rejZamknij                        -- zamyka cykl i otwiera nowy (niżej)
+
+local function rejProbka()
+    local RS = rawget(_G, "RemoteSubscription")
+    if type(RS) ~= "table" or type(RS.activeSubscriptions) ~= "table" then
+        rejDostepne = false
+        return
+    end
+    rejDostepne = true
+    local cfg = type(RS.config) == "table" and RS.config or {}
+    local ttl = tonumber(cfg.ttl) or 60
+    local bs
+    if type(RS.batchSize) == "function" then
+        local ok, v = pcall(RS.batchSize)
+        if ok then bs = tonumber(v) end
+    end
+    bs = bs or tonumber(cfg.batchSize)
+    local now = os.time()
+    local teraz = {}                    -- id CLU -> "ip:sid" -> { expiresAt, obiekty }
+    for key, sub in pairs(RS.activeSubscriptions) do
+        if type(key) == "string" and type(sub) == "table" and type(sub.cluSerial) == "string" then
+            local t = teraz[sub.cluSerial]
+            if not t then t = {} teraz[sub.cluSerial] = t end
+            t[key] = { tonumber(sub.expiresAt) or 0, type(sub.objects) == "table" and #sub.objects or 0 }
+        end
+    end
+    for id, h in pairs(health) do
+        if h.remote and h.boot then
+            local c = rejestr[id]
+            if c and c.boot and h.boot - c.boot > 120 then             -- restart, którego nie złapał probe (np. vCLU nie działał)
+                rejZamknij(id, h.boot)
+                c = rejestr[id]
+                c.pelny = false
+            end
+            if not c then
+                c = rejNowyCykl(id, h.boot, false, now)                     -- liczenie zaczęło się w trakcie cyklu: niepełny
+            end
+            local tc = teraz[id] or {}
+            local pr = rejProbki[id]
+            if pr and now - pr.t <= 2 * ttl then
+                for key, x in pairs(tc) do
+                    local p = pr.s[key]
+                    if p == nil or x[1] > p[1] then c.rej, c.obj = c.rej + 1, c.obj + x[2] end
+                end
+            else
+                -- pierwsza próbka po starcie modułu albo luka dłuższa niż 2 ttl: tylko stan wyjściowy, cykl niepełny
+                local od = pr and pr.t or c.ost
+                if od then
+                    c.luki = c.luki + math.max(0, now - od)
+                    c.pelny = false
+                end
+            end
+            rejProbki[id] = { t = now, s = tc }
+            if bs then
+                local jest = false
+                for _, v in ipairs(c.batch) do if v == bs then jest = true end end
+                if not jest and #c.batch < 6 then c.batch[#c.batch + 1] = bs end
+            end
+            local n = 0
+            for _ in pairs(tc) do n = n + 1 end
+            c.sesje, c.ost = n, now
+            local m = c.min
+            if #m == 0 or now - m[#m][1] >= 60 then
+                m[#m + 1] = { now, c.rej, c.obj }
+                while #m > REJ_MINUT do table.remove(m, 1) end
+            end
+            h.rejInfo = rejOpis(id, c, now)
+        end
+    end
+end
+
+-- Restart CLU (boot = czas nowego startu): zamyka cykl, otwiera nowy.
+-- Rejestracje po starcie CLU, policzone jeszcze do starego cyklu (restart wykryty z opóźnieniem), przechodzą do nowego.
+rejZamknij = function(id, boot)
+    local c = rejestr[id]
+    local now = os.time()
+    local przejdzie_rej, przejdzie_obj, podzial = 0, 0, true
+    if c and c.boot then
+        local r0, o0, znaleziono = 0, 0, false
+        for i = #c.min, 1, -1 do
+            if c.min[i][1] <= boot then r0, o0, znaleziono = c.min[i][2], c.min[i][3], true break end
+        end
+        if not znaleziono and c.t0 and c.t0 >= boot - 60 then znaleziono = true end
+        if znaleziono then
+            przejdzie_rej, przejdzie_obj = math.max(0, c.rej - r0), math.max(0, c.obj - o0)
+        else
+            podzial = false                 -- nie wiadomo, ile z tego było przed restartem
+        end
+        local hist = rejHist[id]
+        if not hist then hist = {} rejHist[id] = hist end
+        hist[#hist + 1] = { od = c.boot, ["do"] = boot, rej = c.rej - przejdzie_rej, obj = c.obj - przejdzie_obj,
+            godzin = math.floor((boot - c.boot) / 360 + 0.5) / 10, pelny = (c.pelny and podzial) or false, batch = c.batch }
+        while #hist > REJ_CYKLE do table.remove(hist, 1) end
+    end
+    local n = rejNowyCykl(id, boot, podzial and c ~= nil and c.boot ~= nil, now)
+    n.rej, n.obj = przejdzie_rej, przejdzie_obj
+    local pr = rejProbki[id]
+    n.ost = pr and pr.t or now
+end
+
+local function rejNowyBoot(id, boot)
+    pcall(rejProbka)                    -- najpierw bieżące liczniki, potem podział cyklu
+    rejZamknij(id, boot)
+end
+-- REJ-KONIEC
+setInterval(bezpiecznie(rejProbka, "rejestracje"), 10000)
+
 local function probe(id, done)
     local h = health[id]
     local clu = rawget(_G, id) or _registry[id]
@@ -2353,6 +2566,7 @@ local function probe(id, done)
                 rap.restarts = rap.restarts + 1
                 zrzut("restart CLU", h, boot - 300, boot + 30)
                 zamknijSerie(id, boot)
+                pcall(rejNowyBoot, id, boot)
                 notify("Restart CLU", id .. " wystartowało o " .. os.date("%H:%M:%S", boot))
             end
             if h.streak >= 3 then notify("CLU wróciło", id .. " znowu odpowiada") end
@@ -2783,6 +2997,10 @@ zmierzRozmiary = function()
     for _, h in pairs(health) do hl, rt = hl + ile(h.lat), rt + ile(h.restartTimes) end
     w.healthLat, w.restartTimes = hl, rt
     w.wlaczone, w.alarmOd, w.oczekujace = ile(wlaczone), ile(alarmOd), asyncOczekuje
+    local rc, rm = 0, 0
+    for _, hh in pairs(rejHist) do rc = rc + ile(hh) end
+    for _, cc in pairs(rejestr) do rm = rm + ile(cc.min) end
+    w.rejCykle, w.rejProbki = rc, rm
 
     -- kubełki godzinowe liczone w kawałkach; przy okazji usuwamy te starsze niż 24 h (nie są czyszczone przy zdarzeniach)
     local h24, kubelki, zk = math.floor(os.time() / 3600), 0, 0

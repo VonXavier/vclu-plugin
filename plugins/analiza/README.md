@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.19.1
+# Analiza Grenton (@vonxavier/analiza) 0.20.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -178,3 +178,16 @@ wynik w logu „[ANALIZA] CLU… pamięć: przed X KB, po Y KB”.
 ## 0.19.1
 
 - Naprawa wycieku pamięci: kubełki godzinowe (`stats[].hours`, `zakresy[]`) miały klucz liczbowy równy numerowi godziny od epoki (~500 tys.), a gopher-lua dopełnia wtedy część tablicową nilami (ok. 9 MB na każdy obiekt). Klucze są teraz tekstowe (`"h<godzina>"`). Wyniki (zmiany w 24 h, min/maks., częste zmiany) bez zmian.
+
+## Licznik clientRegister (0.20.0)
+
+Na karcie każdego CLU (Zdrowie) jest licznik rejestracji subskrypcji (`SYSTEM:clientRegister`) od startu CLU:
+- `rej`: liczba clientRegister (nowa sesja i każde odnowienie), `obj`: suma obiektów w nich, tempo na godzinę, liczba sesji i batchSize;
+- historia 20 ostatnich cykli (od restartu do restartu) z informacją, czy cykl był liczony w całości;
+- limit z mediany pełnych cykli i prognoza restartu (od 1 pełnego cyklu; przy mniej niż 3 cyklach z dopiskiem „szacunek z N cykli”);
+- informacja, gdy CLU przekroczy 1,5× dawnego limitu bez restartu (np. po aktualizacji firmware).
+
+Licznik tylko obserwuje `RemoteSubscription.activeSubscriptions` co 10 s (nie podmienia żadnej funkcji i nie wysyła nic do CLU).
+Cykl jest „pełny”, jeśli liczenie zaczęło się przy restarcie CLU i nie było przerwy (restart vCLU, przeładowanie wtyczki, pauza,
+luka dłuższa niż 2× ttl). Stan przeżywa restart vCLU (persist), o ile włączone jest zapisywanie historii.
+Licznik przy wyłączonym Sync po prostu nie rośnie. Rozmiar historii cykli jest w raporcie „tablice” (`rejCykle`, `rejProbki`).
