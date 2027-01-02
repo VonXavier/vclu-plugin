@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.18.1
+# Analiza Grenton (@vonxavier/analiza) 0.19.0
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -170,3 +170,7 @@ wynik w logu „[ANALIZA] CLU… pamięć: przed X KB, po Y KB”.
 ## 0.18.1
 
 - Przycisk „Pauza” na stronie naprawdę wstrzymuje odpytywanie vCLU (na żywo, obserwacja, alerty, czas pracy, raport). „Wznów” odświeża od razu. Moduł po stronie vCLU dalej zbiera dane.
+
+## 0.19.0
+
+- „Pauza” zatrzymuje cały moduł: nie zbiera zdarzeń, nie liczy alertów i raportów, nie pyta CLU (sonda, pamięć), nie zapisuje plików, archiwum ani InfluxDB. Stan zapisuje się tuż przed zatrzymaniem. „Wznów” (przycisk w Na żywo) uruchamia wszystko od nowa. Pauza nie przetrwa restartu vCLU ani ponownego zapisu modułu.
