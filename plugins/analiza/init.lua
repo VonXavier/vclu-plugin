@@ -16,7 +16,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.19.0"
+local VERSION = "0.19.1"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -1044,6 +1044,14 @@ local log = Logger:getShared()
 local started = os.time()
 local wstrzymany = false                -- Pauza: moduł nic nie zbiera, nie liczy i nie pyta CLU
 
+-- Kubełki godzinowe mają klucze tekstowe "h<numer godziny>". Klucz liczbowy ~500 tys. w gopher-lua dopełnia część
+-- tablicową nilami (ok. 9 MB na tabelę), więc nie wolno używać numeru godziny jako indeksu liczbowego.
+local function wiekKubelka(h, k)
+    if type(k) ~= "string" then return nil end
+    local n = tonumber(k:sub(2))
+    return n and (h - n) or nil
+end
+
 local events, head, seq = {}, 1, 0      -- bufor kołowy
 local stats = {}                        -- ścieżka -> { n, last, burst... }
 local alerts = {}                       -- serie szybkich przełączeń
@@ -1698,10 +1706,10 @@ local function zapamietajZakres(e)
         if v and v - v == 0 then
             local r = zakresy[e.path]
             if not r then r = {} zakresy[e.path] = r end
-            local b = r[h]
+            local b = r["h" .. h]
             if not b then
-                r[h] = { v, v }
-                r[h - 24] = nil
+                r["h" .. h] = { v, v }
+                r["h" .. (h - 24)] = nil
             else
                 b[1], b[2] = math.min(b[1], v), math.max(b[2], v)
             end
@@ -2081,8 +2089,9 @@ local function onChange(e)
         end
     end
     local h = math.floor(now / 3600)
-    s.hours[h] = (s.hours[h] or 0) + 1
-    s.hours[h - 24] = nil
+    local hk = "h" .. h
+    s.hours[hk] = (s.hours[hk] or 0) + 1
+    s.hours["h" .. (h - 24)] = nil
     -- seria: 10 zmian w 10 s na wyjściu/wejściu to zwykle pętla albo drgający styk
     if now - s.from > 10 then s.from, s.burst, s.flips, s.zgloszona = now, 0, 0, false end
     s.burst = s.burst + 1
@@ -2118,7 +2127,8 @@ local function zakresZ24h(path)
     if not r then return nil, nil end
     local h, lo, hi = math.floor(os.time() / 3600), nil, nil
     for k, v in pairs(r) do
-        if h - k < 24 then lo, hi = math.min(lo or v[1], v[1]), math.max(hi or v[2], v[2]) end
+        local w = wiekKubelka(h, k)
+        if w and w < 24 then lo, hi = math.min(lo or v[1], v[1]), math.max(hi or v[2], v[2]) end
     end
     return lo, hi
 end
@@ -2134,7 +2144,7 @@ local function objects()
             local recent = 0
             if s then
                 local h = math.floor(os.time() / 3600)
-                for k, n in pairs(s.hours) do if h - k < 24 then recent = recent + n end end
+                for k, n in pairs(s.hours) do local w = wiekKubelka(h, k) if w and w < 24 then recent = recent + n end end
             end
             local name = rawget(obj, "_name")
             local lo, hi = zakresZ24h(path)
@@ -2475,7 +2485,7 @@ local function faktyObiektu(path, all)
     local st = stats[path]
     if st then
         local h, n = math.floor(os.time() / 3600), 0
-        for k, v in pairs(st.hours) do if h - k < 24 then n = n + v end end
+        for k, v in pairs(st.hours) do local w = wiekKubelka(h, k) if w and w < 24 then n = n + v end end
         out[#out + 1] = "Zmian w 24 h: " .. n
     end
     out[#out + 1] = "Ostatnie zmiany:"
@@ -2525,7 +2535,7 @@ local function odswiezCzeste()
         local st = stats[path]
         if st then
             local n = 0
-            for k, ile in pairs(st.hours) do if h - k < 24 then n = n + ile end end
+            for k, ile in pairs(st.hours) do local w = wiekKubelka(h, k) if w and w < 24 then n = n + ile end end
             if n > 200 then wynik[path] = n end
         end
     end, function(ok)
@@ -2798,7 +2808,8 @@ zmierzRozmiary = function()
         local s = stats[path]
         if s then
             for k in pairs(s.hours) do
-                if h24 - k >= 24 then s.hours[k] = nil else kubelki = kubelki + 1 end
+                local w = wiekKubelka(h24, k)
+                if not w or w >= 24 then s.hours[k] = nil else kubelki = kubelki + 1 end
             end
         end
     end, function(ok)
@@ -2809,7 +2820,8 @@ zmierzRozmiary = function()
             local r = zakresy[path]
             if r then
                 for k in pairs(r) do
-                    if h24 - k >= 24 then r[k] = nil else zk = zk + 1 end
+                    local w = wiekKubelka(h24, k)
+                    if not w or w >= 24 then r[k] = nil else zk = zk + 1 end
                 end
             end
         end, koniecWszystkiego)
