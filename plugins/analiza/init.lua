@@ -16,7 +16,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.18.1"
+local VERSION = "0.19.0"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -305,11 +305,12 @@ function renderEvents(){
 }
 let polling=false;
 async function poll(){
-  if(polling||document.hidden||paused)return; polling=true;
+  if(polling||document.hidden||(paused&&started))return; polling=true;
   try{
     let d=await api('live?since='+since);
     if(started&&d.started!==started){events=[];d=await api('live?since=0')}
     started=d.started; since=d.seq||0;
+    if(d.paused!==paused){paused=!!d.paused; $('pause').textContent=paused?'Wznów':'Pauza'; if(paused){$('status').textContent='PAUZA: moduł wstrzymany, nic nie zbiera'; $('status').className='bad'; polling=false; return}}
     events.push(...arr(d.events));
     /* limit osobno dla każdej zakładki, żeby częste zmiany nie wypychały pozostałych */
     if(events.length>12000){const n={}; events=events.reverse().filter(e=>(n[e.tab||'']=(n[e.tab||'']||0)+1)<=(e.tab?200:10000)).reverse()}
@@ -339,7 +340,13 @@ function renderObjects(){
     row(b,[objLink(o.path),String(o.value??'–'),o.day,when(o.last)]);
 }
 $('filter').oninput=renderEvents; $('ofilter').oninput=renderObjects;
-$('pause').onclick=e=>{paused=!paused; e.target.textContent=paused?'Wznów':'Pauza'; if(paused){$('status').textContent='wstrzymane: strona nie odpytuje vCLU (moduł dalej zapisuje zdarzenia)'; $('status').className='m'} else {renderEvents(); poll()}};
+$('pause').onclick=async e=>{
+  const want=!paused;
+  try{const r=await fetch('/analiza/api/pause',{method:'POST',headers:{'Content-Type':'application/json','X-Analiza':'1'},body:JSON.stringify({on:want})}); if(!r.ok)throw new Error('HTTP '+r.status)}catch(x){$('status').textContent='nie udało się: '+x.message; return}
+  paused=want; e.target.textContent=paused?'Wznów':'Pauza';
+  if(paused){$('status').textContent='PAUZA: moduł wstrzymany, nic nie zbiera ani nie pyta CLU'; $('status').className='bad'}
+  else{renderEvents(); poll()}
+};
 function save(name,text){const a=el('a'); a.href=URL.createObjectURL(new Blob(['﻿'+text])); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 const csvCell=v=>{let s=String(v??''); if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s; return '"'+s.replace(/"/g,'""')+'"'};
 $('csv').onclick=()=>save('zdarzenia.csv',[['czas','obiekt','nazwa','było','jest','źródło','kto'],
@@ -1035,6 +1042,7 @@ local ENGINE = [==[
 
 local log = Logger:getShared()
 local started = os.time()
+local wstrzymany = false                -- Pauza: moduł nic nie zbiera, nie liczy i nie pyta CLU
 
 local events, head, seq = {}, 1, 0      -- bufor kołowy
 local stats = {}                        -- ścieżka -> { n, last, burst... }
@@ -1101,6 +1109,7 @@ local function prune(map)
 end
 
 local function save()
+    if wstrzymany then return end
     prune(hourly)
     for _, m in pairs(latency) do prune(m) end
     if not pamiec then return end
@@ -1169,6 +1178,7 @@ local rozmiary, rozmiaryBusy, zmierzRozmiary = {}, false, nil
 -- timer z pomiarem czasu: wolny (>= 100 ms) trafia do logu i do strony
 local function bezpiecznie(fn, nazwa)
     return function()
+        if wstrzymany then return end
         local t0 = __go_time_ms()
         local ok, err = pcall(fn)
         if not ok then log:warn("[Analiza] " .. tostring(err)) end
@@ -1517,7 +1527,7 @@ local function zapiszPaczki()
     for i = ile + 1, #czekaja do rest[#rest + 1] = czekaja[i] end
     czekaja = rest
 end
-if ARCHIWUM then setInterval(zapiszPaczki, 10000) end
+if ARCHIWUM then setInterval(function() if not wstrzymany then zapiszPaczki() end end, 10000) end
 
 local volt = {}                         -- napięcia zasilania modułów: ścieżka -> ostatnia wartość (mimo filtrów)
 local voltRange = {}                    -- ścieżka -> { najniższe, najwyższe } od startu
@@ -2023,6 +2033,7 @@ local function zdarzenieDodatkowe(e)
 end
 
 local function onChange(e)
+    if wstrzymany then return end
     if type(e) ~= "table" or type(e.path) ~= "string" or e.baseline then return end
     observe(e)
     zapamietajZakres(e)
@@ -2375,6 +2386,7 @@ end
 
 local rundaTrwa, rundaStart = false, 0
 local function round()
+    if wstrzymany then return end
     if rundaTrwa and os.time() - rundaStart < 120 then return end      -- poprzednia runda jeszcze trwa
     rundaTrwa, rundaStart = true, os.time()
     local list, i = findClus(), 0
@@ -2664,6 +2676,7 @@ end
 
 local ostatniaKontrola = 0
 local function sprawdz()
+    if wstrzymany then return end
     ostatniaKontrola = os.time()
     local ok, err = pcall(wykryj)
     if not ok then log:warn("[Analiza] alerty: " .. tostring(err)) end
@@ -2718,6 +2731,7 @@ end
 
 if INFLUX then
     local function run()
+        if wstrzymany then return end
         local ok, err = pcall(influxFlush)
         if not ok then
             influxBusy = false
@@ -2863,7 +2877,7 @@ route("/analiza/api/live", function(req)
     for _, a in ipairs((alertList())) do if a.level ~= "info" then pilne = pilne + 1 end end
     local wolne, w = {}, dane.wolne
     for i = math.max(1, #w - 29), #w do wolne[#wolne + 1] = w[i] end
-    return json({ problems = pilne, seq = seq, events = list, truncated = skrocone or nil, clus = clus, alerts = alerts,
+    return json({ paused = wstrzymany, problems = pilne, seq = seq, events = list, truncated = skrocone or nil, clus = clus, alerts = alerts,
         wolne = wolne, tablice = rozmiary,
         petla = { tik = math.floor(petla.tik), ostatnia = petla.ostatnia, timer = petla.wolnyTimer },
         now = os.time(), started = started })
@@ -2905,6 +2919,21 @@ route("/analiza/api/alerts", function()
     local active, muted = alertList()
     return json({ active = active, muted = muted, past = minione })
 end)
+
+route("/analiza/api/pause", function(req)
+    local function bad() return { status = 400, body = "{}", headers = headers("application/json") } end
+    if not (req.headers and (req.headers["X-Analiza"] or req.headers["x-analiza"]) == "1") then return bad() end
+    local ok, d = pcall(function() return JSON:decode(req.body) end)
+    if not ok or type(d) ~= "table" then return bad() end
+    local on = d.on == true
+    if on ~= wstrzymany then
+        if on then pcall(save) end                  -- zapis stanu przed zatrzymaniem
+        wstrzymany = on
+        petla.oczek = __go_time_ms() + TIK_MS
+        log:info("[Analiza] " .. (on and "pauza: moduł wstrzymany" or "wznowiono"))
+    end
+    return json({ ok = true, paused = wstrzymany })
+end, "POST")
 
 route("/analiza/api/mute", function(req)
     local function bad() return { status = 400, body = "{}", headers = headers("application/json") } end
