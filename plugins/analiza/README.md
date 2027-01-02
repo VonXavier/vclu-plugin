@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.18.0
+# Analiza Grenton (@vonxavier/analiza) 0.18.1
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -166,3 +166,7 @@ wynik w logu „[ANALIZA] CLU… pamięć: przed X KB, po Y KB”.
 - Zakładka Zdrowie: tabela odpowiedzi CLU wolniejszych niż 150 ms z informacją, czy pętla vCLU była wtedy zablokowana
   (tik kontrolny co 250 ms), ostatni wolny timer Analizy oraz rozmiary tablic modułu (też w logu co 10 minut).
 - Zapytania do CLU mają limit czasu (30 s), a liczba zapytań bez odpowiedzi jest w rozmiarach tablic (`oczekujace`).
+
+## 0.18.1
+
+- Przycisk „Pauza” na stronie naprawdę wstrzymuje odpytywanie vCLU (na żywo, obserwacja, alerty, czas pracy, raport). „Wznów” odświeża od razu. Moduł po stronie vCLU dalej zbiera dane.

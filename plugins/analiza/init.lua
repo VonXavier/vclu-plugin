@@ -16,7 +16,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.18.0"
+local VERSION = "0.18.1"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -305,7 +305,7 @@ function renderEvents(){
 }
 let polling=false;
 async function poll(){
-  if(polling||document.hidden)return; polling=true;
+  if(polling||document.hidden||paused)return; polling=true;
   try{
     let d=await api('live?since='+since);
     if(started&&d.started!==started){events=[];d=await api('live?since=0')}
@@ -339,7 +339,7 @@ function renderObjects(){
     row(b,[objLink(o.path),String(o.value??'–'),o.day,when(o.last)]);
 }
 $('filter').oninput=renderEvents; $('ofilter').oninput=renderObjects;
-$('pause').onclick=e=>{paused=!paused; e.target.textContent=paused?'Wznów':'Pauza'; if(!paused)renderEvents()};
+$('pause').onclick=e=>{paused=!paused; e.target.textContent=paused?'Wznów':'Pauza'; if(paused){$('status').textContent='wstrzymane: strona nie odpytuje vCLU (moduł dalej zapisuje zdarzenia)'; $('status').className='m'} else {renderEvents(); poll()}};
 function save(name,text){const a=el('a'); a.href=URL.createObjectURL(new Blob(['﻿'+text])); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 const csvCell=v=>{let s=String(v??''); if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s; return '"'+s.replace(/"/g,'""')+'"'};
 $('csv').onclick=()=>save('zdarzenia.csv',[['czas','obiekt','nazwa','było','jest','źródło','kto'],
@@ -505,7 +505,7 @@ async function loadWatch(){
   }
 }
 $('wadd').onclick=()=>{const p=$('wpath').value.trim(); if(p)setWatch(p,true).then(ok=>{if(ok)$('wpath').value=''})};
-setInterval(()=>{if($('watch').classList.contains('on'))loadWatch()},5000);
+setInterval(()=>{if(!paused&&$('watch').classList.contains('on'))loadWatch()},5000);
 
 /* ---- alerty ---- */
 const LV={error:['Błąd','bad'],warn:['Uwaga','warn'],info:['Drobne','m']};
@@ -556,7 +556,7 @@ async function loadAlerts(){
   fill('amuted',arr(d.muted),a=>btn('Przywróć',a.key,false),'brak');
   fill('apast',arr(d.past).slice().reverse(),a=>clock(a.since)+' – '+clock(a.till),'brak');
 }
-setInterval(()=>{if($('alerts2').classList.contains('on'))loadAlerts()},30000);
+setInterval(()=>{if(!paused&&$('alerts2').classList.contains('on'))loadAlerts()},30000);
 
 /* ---- raport, czas pracy, skrzynka, zmiany ---- */
 const hm=s=>s<60?Math.round(s)+' s':s<3600?Math.round(s/60)+' min':Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min';
@@ -693,7 +693,7 @@ function drawTimeline(){
   if(!merged.length)row(list,['brak zmian w tym czasie']);
 }
 setInterval(()=>{if($('timeline').classList.contains('on')&&!paused&&!$('timeline').contains(document.activeElement))drawTimeline()},3000);
-setInterval(()=>{if($('work').classList.contains('on')&&document.activeElement!==$('wday'))loadWork(); if($('report').classList.contains('on'))loadReport()},30000);
+setInterval(()=>{if(paused)return; if($('work').classList.contains('on')&&document.activeElement!==$('wday'))loadWork(); if($('report').classList.contains('on'))loadReport()},30000);
 
 /* ---- paczki ---- */
 const size=n=>n<1048576?Math.ceil(n/1024)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
