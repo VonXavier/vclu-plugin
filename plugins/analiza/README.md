@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.19.0
+# Analiza Grenton (@vonxavier/analiza) 0.19.1
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -174,3 +174,7 @@ wynik w logu „[ANALIZA] CLU… pamięć: przed X KB, po Y KB”.
 ## 0.19.0
 
 - „Pauza” zatrzymuje cały moduł: nie zbiera zdarzeń, nie liczy alertów i raportów, nie pyta CLU (sonda, pamięć), nie zapisuje plików, archiwum ani InfluxDB. Stan zapisuje się tuż przed zatrzymaniem. „Wznów” (przycisk w Na żywo) uruchamia wszystko od nowa. Pauza nie przetrwa restartu vCLU ani ponownego zapisu modułu.
+
+## 0.19.1
+
+- Naprawa wycieku pamięci: kubełki godzinowe (`stats[].hours`, `zakresy[]`) miały klucz liczbowy równy numerowi godziny od epoki (~500 tys.), a gopher-lua dopełnia wtedy część tablicową nilami (ok. 9 MB na każdy obiekt). Klucze są teraz tekstowe (`"h<godzina>"`). Wyniki (zmiany w 24 h, min/maks., częste zmiany) bez zmian.
