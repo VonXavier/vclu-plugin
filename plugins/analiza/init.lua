@@ -19,7 +19,7 @@
     Audyt i mapa liczą się w przeglądarce, także z pliku .omp, który nie opuszcza komputera.
 ]]
 
-local VERSION = "0.20.0"
+local VERSION = "0.20.1"
 local MIN_PASSWORD = 8
 
 local plugin = Plugin:new("analiza", {
@@ -1060,6 +1060,7 @@ setInterval(()=>{if(!document.hidden&&($('live').classList.contains('on')||$('he
 local ENGINE = [==[
 
 local log = Logger:getShared()
+local FN = {}                           -- funkcje pomocnicze modułu (limit 200 zmiennych lokalnych w Lua 5.1)
 local started = os.time()
 local wstrzymany = false                -- Pauza: moduł nic nie zbiera, nie liczy i nie pyta CLU
 
@@ -1090,7 +1091,7 @@ local function tag(v)
     return (s:gsub("[,= ]", "\\%0"))
 end
 
-local function punkt(pomiar, tagi, pola)
+function FN.punkt(pomiar, tagi, pola)
     local head, body = { pomiar, "host=vclu", "source=analiza" }, {}
     for k, v in pairs(tagi) do
         local t = tag(v)
@@ -1142,7 +1143,7 @@ if pamiec then
     end
 end
 
-local function prune(map)
+function FN.prune(map)
     local oldest = math.floor(os.time() / 3600) - 167
     local old = {}
     for k in pairs(map) do
@@ -1151,10 +1152,10 @@ local function prune(map)
     for _, k in ipairs(old) do map[k] = nil end
 end
 
-local function save()
+function FN.save()
     if wstrzymany then return end
-    prune(hourly)
-    for _, m in pairs(latency) do prune(m) end
+    FN.prune(hourly)
+    for _, m in pairs(latency) do FN.prune(m) end
     if not pamiec then return end
     local last = {}
     for i = 0, HISTORIA - 1 do
@@ -1172,7 +1173,7 @@ local function save()
     end)
     if not ok then log:warn("[Analiza] zapis historii: " .. tostring(err)) end
 end
-setInterval(save, 60000)
+setInterval(FN.save, 60000)
 
 -- Od vCLU 1.17 powiadomienie ma nadawcę "analiza" (strona Powiadomienia: kanały i wyciszenie),
 -- gdy idzie do wszystkich; do wybranych osób i na starszym vCLU idzie jak dotąd przez Cloud.notify
@@ -1210,7 +1211,7 @@ local function scalar(v)
     return nil
 end
 
-local function cluOf(path) return path:match("^(CLU%d+)") end
+function FN.cluOf(path) return path:match("^(CLU%d+)") end
 
 -- Narzędzia: praca w kawałkach i kontrola opóźnień pętli vCLU ------------------------------------
 -- Uwaga: collectgarbage() w gopher-lua ignoruje argumenty i robi pełny GC zatrzymujący pętlę, więc moduł go nie woła.
@@ -1235,7 +1236,7 @@ local function bezpiecznie(fn, nazwa)
     end
 end
 
-local function zegar(ms, fn)            -- setTimeout, który można anulować
+function FN.zegar(ms, fn)            -- setTimeout, który można anulować
     local id = setTimeout(fn, ms)
     return function()
         if id and type(clearTimeout) == "function" then pcall(clearTimeout, id) end
@@ -1243,7 +1244,7 @@ local function zegar(ms, fn)            -- setTimeout, który można anulować
 end
 
 -- Przechodzi po liście w kawałkach: po BUDZET_MS oddaje pętlę na 100 ms. koniec(ok) dostaje false po błędzie.
-local function kawalkami(lista, fn, koniec)
+function FN.kawalkami(lista, fn, koniec)
     local i, n, blad = 1, #lista, false
     local function krok()
         local t0 = __go_time_ms()
@@ -1352,7 +1353,7 @@ local function skipChange(e)
     return now == before
 end
 
-local function cleanRules(list)
+function FN.cleanRules(list)
     if type(list) ~= "table" then return nil, "brak listy reguł" end
     local out = {}
     for _, r in ipairs(list) do
@@ -1379,7 +1380,7 @@ local function cleanRules(list)
 end
 
 -- Po zmianie reguł układa to, co już zebrano: ignorowane znika, przenoszone idzie do zakładek
-local function purge()
+function FN.purge()
     local all = {}
     for i = 0, HISTORIA - 1 do
         local e = events[(head - 1 + i) % HISTORIA + 1]
@@ -1410,9 +1411,9 @@ local function purge()
     for _, path in ipairs(drop) do stats[path], zmiany[path] = nil, nil end
 end
 
-local function setRules(list)
+function FN.setRules(list)
     rules, ruleCache, ruleState = list, {}, {}
-    purge()
+    FN.purge()
 end
 
 if type(persist) == "function" then
@@ -1420,8 +1421,8 @@ if type(persist) == "function" then
     if ok then filtry = p else log:warn("[Analiza] filtry nie będą zapisywane: " .. tostring(p)) end
 end
 if filtry then
-    local list = cleanRules(filtry.rules)
-    if list then setRules(list) end
+    local list = FN.cleanRules(filtry.rules)
+    if list then FN.setRules(list) end
 end
 
 -- Paczki logów: jeden plik CSV na dobę w katalogu danych vCLU, po 100 MB następna paczka. Ze strony nie da się
@@ -1444,7 +1445,7 @@ if ARCHIWUM then
     end
 end
 
-local function plik(klucz) return DIR .. "/analiza-log-" .. klucz .. ".csv" end
+function FN.plik(klucz) return DIR .. "/analiza-log-" .. klucz .. ".csv" end
 
 local function komorka(v)
     local t = tostring(v == nil and "" or v)
@@ -1469,7 +1470,7 @@ local function archive(e, seria)        -- seria: nil (wszystko) albo "obs"
 end
 
 -- Klucze paczek od najstarszej
-local function kolejnosc()
+function FN.kolejnosc()
     local keys = {}
     for klucz in pairs(spis) do keys[#keys + 1] = klucz end
     table.sort(keys, function(x, y)
@@ -1481,10 +1482,10 @@ local function kolejnosc()
 end
 
 -- Usuwa tylko pliki ze spisu modułu
-local function usun(klucz, powod)
-    local ok, err = os.remove(plik(klucz))
+function FN.usun(klucz, powod)
+    local ok, err = os.remove(FN.plik(klucz))
     if not ok then
-        local f = io.open(plik(klucz), "rb")
+        local f = io.open(FN.plik(klucz), "rb")
         if f then
             f:close()
             if bladZapisu ~= tostring(err) then log:warn("[Analiza] nie mogę usunąć paczki: " .. tostring(err)) end
@@ -1498,34 +1499,34 @@ local function usun(klucz, powod)
     return true
 end
 
-local function zajete()
+function FN.zajete()
     local razem = 0
     for _, n in pairs(spis) do razem = razem + n end
     return razem
 end
 
 -- Retencja: starsze niż DNI dni, potem limit miejsca
-local function porzadki()
+function FN.porzadki()
     local zmiana = false
     if DNI > 0 then
         local od = os.date("%Y-%m-%d", os.time() - (DNI - 1) * 86400)
-        for _, klucz in ipairs(kolejnosc()) do
-            if klucz:sub(1, 10) < od and usun(klucz, "starsza niż " .. DNI .. " dni") then zmiana = true end
+        for _, klucz in ipairs(FN.kolejnosc()) do
+            if klucz:sub(1, 10) < od and FN.usun(klucz, "starsza niż " .. DNI .. " dni") then zmiana = true end
         end
     end
-    local razem = zajete()
+    local razem = FN.zajete()
     if razem >= RAZEM_MAX then
-        local keys = kolejnosc()
+        local keys = FN.kolejnosc()
         for i, klucz in ipairs(keys) do
             local n = spis[klucz]
             if ZASTAP then
                 -- najnowszej nie ruszamy, do niej właśnie piszemy
-                if razem >= RAZEM_MAX and i < #keys and usun(klucz, "limit miejsca") then
+                if razem >= RAZEM_MAX and i < #keys and FN.usun(klucz, "limit miejsca") then
                     razem, zmiana = razem - n, true
                 end
             else
                 -- pliki skasowane ręcznie na serwerze zwalniają miejsce
-                local f = io.open(plik(klucz), "rb")
+                local f = io.open(FN.plik(klucz), "rb")
                 if f then f:close() else spis[klucz] = nil razem, zmiana = razem - n, true end
             end
         end
@@ -1536,9 +1537,9 @@ local function porzadki()
     pelne = full
 end
 
-local function zapiszPaczki()
+function FN.zapiszPaczki()
     if not paczki then return end
-    porzadki()
+    FN.porzadki()
     if pelne then czekaja = {} end
     if #czekaja == 0 then return end
     local day, chunk, ile = czekaja[1].day, {}, 0
@@ -1553,7 +1554,7 @@ local function zapiszPaczki()
         klucz = day .. "-" .. czesc
     end
     local ok, err = pcall(function()
-        local f = assert(io.open(plik(klucz), "ab"))
+        local f = assert(io.open(FN.plik(klucz), "ab"))
         if f:seek("end") == 0 then
             assert(f:write("\239\187\191czas;obiekt;nazwa;było;jest;źródło;kto;zakładka\r\n"))
         end
@@ -1572,7 +1573,7 @@ local function zapiszPaczki()
     for i = ile + 1, #czekaja do rest[#rest + 1] = czekaja[i] end
     czekaja = rest
 end
-if ARCHIWUM then setInterval(function() if not wstrzymany then zapiszPaczki() end end, 10000) end
+if ARCHIWUM then setInterval(function() if not wstrzymany then FN.zapiszPaczki() end end, 10000) end
 
 local volt = {}                         -- napięcia zasilania modułów: ścieżka -> ostatnia wartość (mimo filtrów)
 local voltRange = {}                    -- ścieżka -> { najniższe, najwyższe } od startu
@@ -1582,7 +1583,7 @@ local WATCH_MAX, WATCH_LOG = 20, 300
 local watch = {}                        -- ścieżka -> dane od początku obserwacji
 local watchDirty = false
 
-local function nowaObserwacja()
+function FN.nowaObserwacja()
     return { since = os.time(), n = 0, log = {}, who = {}, hours = {}, dur = {}, keys = 0, quick = 0 }
 end
 
@@ -1625,7 +1626,7 @@ end
 -- Zebrane dane w osobnym pliku, żeby przetrwały restart (tylko przy włączonych paczkach logów)
 -- Zapis dużej tablicy do pliku JSON w kawałkach (JSON.lua jest w Lua: jednorazowe kodowanie blokowało pętlę)
 local pisze = {}
-local function zapiszKawalkami(nazwa, obj, po, grupa)
+function FN.zapiszKawalkami(nazwa, obj, po, grupa)
     if not DIR then return po and po(false) end
     if pisze[nazwa] then return po and po(false) end
     pisze[nazwa] = true
@@ -1648,7 +1649,7 @@ local function zapiszKawalkami(nazwa, obj, po, grupa)
         end
     end
     local wyniki = {}
-    kawalkami(zadania, function(z)
+    FN.kawalkami(zadania, function(z)
         if z.keys then
             local sub = {}
             for i = z.od, z.dop do
@@ -1696,13 +1697,13 @@ local function zapiszKawalkami(nazwa, obj, po, grupa)
     end)
 end
 
-local function zapiszStan()
+function FN.zapiszStan()
     if not paczki or not watchDirty then return end
     watchDirty = false
-    zapiszKawalkami("analiza-obserwacja.json", watch, function(ok) if not ok then watchDirty = true end end, 2)
+    FN.zapiszKawalkami("analiza-obserwacja.json", watch, function(ok) if not ok then watchDirty = true end end, 2)
 end
 
-local function wczytajStan()
+function FN.wczytajStan()
     if not paczki then return end
     local f = io.open(DIR .. "/analiza-obserwacja.json", "rb")
     if not f then return end
@@ -1720,7 +1721,7 @@ local function wczytajStan()
     end
 end
 
-local function zapiszObserwowane()
+function FN.zapiszObserwowane()
     watchDirty = true
     if not filtry then return end
     local list = {}
@@ -1729,10 +1730,10 @@ local function zapiszObserwowane()
 end
 
 if filtry and type(filtry.watch) == "table" then
-    for _, path in ipairs(filtry.watch) do watch[path] = nowaObserwacja() end
-    wczytajStan()
+    for _, path in ipairs(filtry.watch) do watch[path] = FN.nowaObserwacja() end
+    FN.wczytajStan()
 end
-setInterval(bezpiecznie(zapiszStan, "obserwacja"), 180000)
+setInterval(bezpiecznie(FN.zapiszStan, "obserwacja"), 180000)
 
 local zakresy = {}                      -- ścieżka -> godzina -> { min, maks. }
 
@@ -1760,7 +1761,7 @@ local spisObiektow = false          -- osobny plik: duży i rzadko się zmienia
 local skrzynka, daneZmiana = {}, false
 local ZAPIS_DANYCH = PAMIEC and DIR ~= nil
 
-local function czytajPlik(nazwa)
+function FN.czytajPlik(nazwa)
     if not ZAPIS_DANYCH then return nil end
     local f = io.open(DIR .. "/" .. nazwa, "rb")
     if not f then return nil end
@@ -1773,14 +1774,14 @@ end
 
 
 do
-    local t = czytajPlik("analiza-dane.json")
+    local t = FN.czytajPlik("analiza-dane.json")
     if t then
         for _, k in ipairs({ "praca", "raport", "czujniki", "zmiany", "pamiec", "szczyt", "sprzatania", "wolne" }) do
             if type(t[k]) == "table" then dane[k] = t[k] end
         end
     end
-    spisObiektow = czytajPlik("analiza-spis.json") or false
-    skrzynka = czytajPlik("analiza-skrzynka.json") or {}
+    spisObiektow = FN.czytajPlik("analiza-spis.json") or false
+    skrzynka = FN.czytajPlik("analiza-skrzynka.json") or {}
 end
 
 local function dzien(wstecz) return os.date("%Y-%m-%d", os.time() - (wstecz or 0) * 86400) end
@@ -1839,9 +1840,9 @@ end
 local PRACA_RODZAJE = { DOU = true, DIM = true, LED = true }
 local wlaczone = {}                     -- ścieżka -> od kiedy czas nie został doliczony
 
-local function wlaczony(v) return v == true or (tonumber(v) or 0) > 0 end
+function FN.wlaczony(v) return v == true or (tonumber(v) or 0) > 0 end
 
-local function wpisPracy(path)
+function FN.wpisPracy(path)
     local d = dzis()
     local t = dane.praca[d]
     if not t then
@@ -1862,40 +1863,40 @@ local function wpisPracy(path)
     return w
 end
 
-local function nalicz(path, now)
+function FN.nalicz(path, now)
     local od = wlaczone[path]
     if not od then return end
-    local w = wpisPracy(path)
+    local w = FN.wpisPracy(path)
     w.s = w.s + math.max(0, now - od)
     wlaczone[path] = now
 end
 
 local function liczPrace(path, value, now)
     if not PRACA_RODZAJE[rodzaj(path)] or value == nil then return end
-    if wlaczony(value) then
+    if FN.wlaczony(value) then
         if not wlaczone[path] then
             wlaczone[path] = now
-            local w = wpisPracy(path)
+            local w = FN.wpisPracy(path)
             w.n = w.n + 1
         end
     elseif wlaczone[path] then
-        nalicz(path, now)
+        FN.nalicz(path, now)
         wlaczone[path] = nil
     end
 end
 
-local function naliczWszystko()
+function FN.naliczWszystko()
     local now = os.time()
-    for path in pairs(wlaczone) do nalicz(path, now) end
+    for path in pairs(wlaczone) do FN.nalicz(path, now) end
 end
 
 setTimeout(function()
     for path, obj in pairs(_registry) do
         if type(path) == "string" and type(obj) == "table" and PRACA_RODZAJE[path:match("%.(%u+)%d+$") or ""] then
             local ok, v = pcall(StateChange.read, obj)
-            if ok and wlaczony(v) and not wlaczone[path] then
+            if ok and FN.wlaczony(v) and not wlaczone[path] then
                 wlaczone[path] = os.time()
-                wpisPracy(path)
+                FN.wpisPracy(path)
             end
         end
     end
@@ -1930,7 +1931,7 @@ local function doRingu(e, now)
     ringHead = ringHead % RING_MAX + 1
 end
 
-local function zrzut(powod, h, od, doKiedy)
+function FN.zrzut(powod, h, od, doKiedy)
     local list = {}
     for i = 0, RING_MAX - 1 do
         local e = ring[(ringHead - 1 + i) % RING_MAX + 1]
@@ -1945,12 +1946,12 @@ local function zrzut(powod, h, od, doKiedy)
     skrzynka[#skrzynka + 1] = { t = os.time(), at = doKiedy, powod = powod, clu = h.id, czasy = czasy, ile = ile,
         pamiec = mem, events = list }
     while #skrzynka > 10 do table.remove(skrzynka, 1) end
-    zapiszKawalkami("analiza-skrzynka.json", skrzynka)
+    FN.zapiszKawalkami("analiza-skrzynka.json", skrzynka)
 end
 
 -- spis obiektów CLU: co doszło, zniknęło lub zmieniło nazwę (np. po wgraniu z Object Managera); w kawałkach
 local porownuje = false
-local function porownajObiekty()
+function FN.porownajObiekty()
     if porownuje then return end
     porownuje = true
     local sciezki = {}
@@ -1958,7 +1959,7 @@ local function porownajObiekty()
         if type(path) == "string" and type(obj) == "table" and path:sub(1, 3) == "CLU" then sciezki[#sciezki + 1] = path end
     end
     local teraz, clus, n = {}, {}, 0
-    kawalkami(sciezki, function(path)
+    FN.kawalkami(sciezki, function(path)
         local clu = path:match("^(CLU%d+)%.")
         local obj = _registry[path]
         if clu and type(obj) == "table" then
@@ -1981,13 +1982,13 @@ local function porownajObiekty()
                 daneZmiana = true
             end
             spisObiektow = teraz
-            if stare == false or #nowe > 0 then zapiszKawalkami("analiza-spis.json", teraz, nil, 100) end
+            if stare == false or #nowe > 0 then FN.zapiszKawalkami("analiza-spis.json", teraz, nil, 100) end
             porownuje = false
         end
         if not stare then return zakoncz() end
         local klTeraz = {}
         for path in pairs(teraz) do klTeraz[#klTeraz + 1] = path end
-        kawalkami(klTeraz, function(path)
+        FN.kawalkami(klTeraz, function(path)
             local name = teraz[path]
             if stare[path] == nil then nowe[#nowe + 1] = { path = path, co = "dodany", name = name }
             elseif stare[path] ~= name then nowe[#nowe + 1] = { path = path, co = "nowa nazwa", name = name, old = stare[path] } end
@@ -1995,7 +1996,7 @@ local function porownajObiekty()
             if not ok2 then porownuje = false return end
             local klStare = {}
             for path in pairs(stare) do klStare[#klStare + 1] = path end
-            kawalkami(klStare, function(path)
+            FN.kawalkami(klStare, function(path)
                 if teraz[path] == nil then
                     if clus[path:match("^(CLU%d+)")] then nowe[#nowe + 1] = { path = path, co = "usunięty", name = stare[path] }
                     else teraz[path] = stare[path] end      -- całego CLU chwilowo nie ma: nie zgłaszamy
@@ -2006,16 +2007,16 @@ local function porownajObiekty()
         end)
     end)
 end
-setTimeout(bezpiecznie(porownajObiekty, "spis"), 90000)
-setInterval(bezpiecznie(porownajObiekty, "spis"), 600000)
+setTimeout(bezpiecznie(FN.porownajObiekty, "spis"), 90000)
+setInterval(bezpiecznie(FN.porownajObiekty, "spis"), 600000)
 local ostatniZapis, ostatniRozmiar = os.time(), os.time()
 setInterval(bezpiecznie(function()
-    if DODATKI then naliczWszystko() end
+    if DODATKI then FN.naliczWszystko() end
     local now = os.time()
     if ZAPIS_DANYCH and daneZmiana and now - ostatniZapis >= 900 then       -- zapis najwyżej co 15 minut, w kawałkach
         ostatniZapis = now
         daneZmiana = false
-        zapiszKawalkami("analiza-dane.json", dane, function(ok) if not ok then daneZmiana = true end end, 3)
+        FN.zapiszKawalkami("analiza-dane.json", dane, function(ok) if not ok then daneZmiana = true end end, 3)
     end
     if now - ostatniRozmiar >= 600 then
         ostatniRozmiar = now
@@ -2028,7 +2029,7 @@ setTimeout(bezpiecznie(function() if zmierzRozmiary then zmierzRozmiary() end en
 local ALARM_OP = { on = true, off = true, below = true, above = true }
 local alarmy, alarmOd, alarmZgl = {}, {}, {}
 
-local function cleanAlarms(list, sprawdzaj)
+function FN.cleanAlarms(list, sprawdzaj)
     if type(list) ~= "table" then return nil, "brak listy alarmów" end
     local out = {}
     for _, a in ipairs(list) do
@@ -2051,10 +2052,10 @@ local function cleanAlarms(list, sprawdzaj)
     return out
 end
 
-if filtry and type(filtry.alarms) == "table" then alarmy = cleanAlarms(filtry.alarms) or {} end
+if filtry and type(filtry.alarms) == "table" then alarmy = FN.cleanAlarms(filtry.alarms) or {} end
 
-local function spelniony(a, v)
-    if a.op == "on" then return wlaczony(v) end
+function FN.spelniony(a, v)
+    if a.op == "on" then return FN.wlaczony(v) end
     if a.op == "off" then return v == false or tonumber(v) == 0 end
     local x = tonumber(v)
     if not x then return false end
@@ -2063,7 +2064,7 @@ local function spelniony(a, v)
 end
 
 local function sprawdzAlarm(a, v)
-    if spelniony(a, v) then alarmOd[a.id] = alarmOd[a.id] or os.time()
+    if FN.spelniony(a, v) then alarmOd[a.id] = alarmOd[a.id] or os.time()
     else alarmOd[a.id], alarmZgl[a.id] = nil, nil end
 end
 
@@ -2193,10 +2194,10 @@ local function objects()
 end
 
 -- Zdrowie CLU ---------------------------------------------------------------
-local function findClus()
+function FN.findClus()
     local found = {}
     for path in pairs(_registry) do
-        local id = type(path) == "string" and cluOf(path)
+        local id = type(path) == "string" and FN.cluOf(path)
         if id and not health[id] then
             health[id] = { id = id, ok = 0, fail = 0, streak = 0, restarts = 0, lat = {} }
         end
@@ -2209,7 +2210,7 @@ end
 -- Pamięć Lua w CLU: jedno zapytanie na CLU co POMIAR_MS, bez zmiany czegokolwiek w CLU --------------------
 local PAMIEC_MAX = 600                  -- ok. 50 h przy pomiarze co 5 min
 
-local function infoPamieci(id, h)
+function FN.infoPamieci(id, h)
     local od, pts = h.boot or 0, {}
     for _, p in ipairs(dane.pamiec[id] or {}) do
         if p[1] >= od then pts[#pts + 1] = p end         -- po restarcie CLU zaczyna się nowa seria
@@ -2243,7 +2244,7 @@ local function infoPamieci(id, h)
 end
 
 -- przy restarcie CLU: poziom pamięci tuż przed nim to punkt odniesienia dla prognozy
-local function zamknijSerie(id, boot)
+function FN.zamknijSerie(id, boot)
     local seria, m, ile = dane.pamiec[id] or {}, 0, 0
     for i = #seria, 1, -1 do
         if seria[i][1] < boot then
@@ -2254,7 +2255,7 @@ local function zamknijSerie(id, boot)
     if ile > 0 then dane.szczyt[id] = m daneZmiana = true end
 end
 
-local function zapytajClu(id, skrypt, done)
+function FN.zapytajClu(id, skrypt, done)
     local clu = rawget(_G, id) or _registry[id]
     if not (clu and clu.executeAsync) then return done(nil, "CLU nie jest zdalne") end
     local koniec, anuluj = false, nil
@@ -2266,15 +2267,15 @@ local function zapytajClu(id, skrypt, done)
         asyncOczekuje = math.max(0, asyncOczekuje - 1)
         done(result, err)
     end
-    anuluj = zegar(20000, function() raz(nil, "brak odpowiedzi w 20 s") end)
+    anuluj = FN.zegar(20000, function() raz(nil, "brak odpowiedzi w 20 s") end)
     local ok, e = pcall(function() clu:executeAsync(skrypt, raz) end)    -- bez "return": CLU dodaje je samo
     if not ok then raz(nil, e) end
 end
 
-local function zmierzPamiec(id, done)
+function FN.zmierzPamiec(id, done)
     local h = health[id]
     if h.memOff or h.remote == false then return done() end
-    zapytajClu(id, "collectgarbage('count')", function(result, err)
+    FN.zapytajClu(id, "collectgarbage('count')", function(result, err)
         local kb = tonumber(result)
         local ok, blad = pcall(function()
             if err ~= nil or not kb or kb ~= kb then
@@ -2292,9 +2293,9 @@ local function zmierzPamiec(id, done)
                 seria[#seria + 1] = { os.time(), math.floor(kb * 10 + 0.5) / 10 }
                 while #seria > PAMIEC_MAX do table.remove(seria, 1) end
                 daneZmiana = true
-                if INFLUX then punkt("analiza_clu_pamiec", { clu = id }, { kb = kb }) end
+                if INFLUX then FN.punkt("analiza_clu_pamiec", { clu = id }, { kb = kb }) end
             end
-            infoPamieci(id, h)
+            FN.infoPamieci(id, h)
         end)
         if not ok then log:warn("[ANALIZA] pamięć CLU: " .. tostring(blad)) end
         done(kb)
@@ -2302,17 +2303,17 @@ local function zmierzPamiec(id, done)
 end
 
 -- opcjonalne sprzątanie: pomiar, collectgarbage('collect'), pomiar
-local function sprzatnij(id, done)
+function FN.sprzatnij(id, done)
     local h = health[id]
     if h.memOff or h.remote == false then return done() end
-    zmierzPamiec(id, function(przed)
+    FN.zmierzPamiec(id, function(przed)
         if not przed then return done() end
-        zapytajClu(id, "collectgarbage('collect')", function(_, err)
+        FN.zapytajClu(id, "collectgarbage('collect')", function(_, err)
             if err ~= nil then
                 log:warn("[ANALIZA] " .. id .. ": sprzątanie pamięci nie wyszło: " .. tostring(err))
                 return done()
             end
-            zmierzPamiec(id, function(po)
+            FN.zmierzPamiec(id, function(po)
                 log:info(string.format("[ANALIZA] %s pamięć: przed %d KB, po %s KB", id, math.floor(przed),
                     po and tostring(math.floor(po)) or "?"))
                 local lista = dane.sprzatania
@@ -2325,18 +2326,18 @@ local function sprzatnij(id, done)
     end)
 end
 
-local function poKolei(fn)
-    local list, i = findClus(), 0
+function FN.poKolei(fn)
+    local list, i = FN.findClus(), 0
     local function nextOne()
         i = i + 1
         if list[i] then fn(list[i], nextOne) end
     end
     nextOne()
 end
-setTimeout(bezpiecznie(function() poKolei(zmierzPamiec) end), 20000)
-setInterval(bezpiecznie(function() poKolei(zmierzPamiec) end), POMIAR_MS)
+setTimeout(bezpiecznie(function() FN.poKolei(FN.zmierzPamiec) end), 20000)
+setInterval(bezpiecznie(function() FN.poKolei(FN.zmierzPamiec) end), POMIAR_MS)
 if SPRZATANIE_MIN > 0 then
-    setInterval(bezpiecznie(function() poKolei(sprzatnij) end), SPRZATANIE_MIN * 60000)
+    setInterval(bezpiecznie(function() FN.poKolei(FN.sprzatnij) end), SPRZATANIE_MIN * 60000)
 end
 
 -- Licznik clientRegister (0.20.0) ------------------------------------------------------------------
@@ -2349,7 +2350,7 @@ local REJ_MINUT = 62                    -- próbki co minutę: tempo z 60 min i 
 local rejDostepne = nil                 -- nil: jeszcze nie sprawdzono; false: brak RemoteSubscription
 local rejProbki = {}                    -- id CLU -> { t, s = { "ip:sid" -> { expiresAt, liczba obiektów } } } (tylko w pamięci)
 
-local function rejMediana(t)
+function FN.rejMediana(t)
     local a = {}
     for i, v in ipairs(t) do a[i] = v end
     table.sort(a)
@@ -2359,14 +2360,14 @@ local function rejMediana(t)
     return (a[n / 2] + a[n / 2 + 1]) / 2
 end
 
-local function rejNowyCykl(id, boot, pelny, t)
+function FN.rejNowyCykl(id, boot, pelny, t)
     local c = { boot = boot, rej = 0, obj = 0, luki = 0, pelny = pelny, batch = {}, min = {}, sesje = 0, t0 = t }
     rejestr[id] = c
     return c
 end
 
 -- Podsumowanie do karty CLU (w /api/live jako health[id].rejInfo)
-local function rejOpis(id, c, now)
+function FN.rejOpis(id, c, now)
     local hist = rejHist[id] or {}
     local rejs, objs = {}, {}
     for _, r in ipairs(hist) do
@@ -2388,7 +2389,7 @@ local function rejOpis(id, c, now)
         end
     end
     if #rejs >= 1 then
-        local limit, limitObj = rejMediana(rejs), rejMediana(objs)
+        local limit, limitObj = FN.rejMediana(rejs), FN.rejMediana(objs)
         o.limit, o.limitObj = limit, limitObj
         if limit and limit > 0 then
             o.uzyto = c.rej / limit * 100
@@ -2410,7 +2411,7 @@ end
 
 local rejZamknij                        -- zamyka cykl i otwiera nowy (niżej)
 
-local function rejProbka()
+function FN.rejProbka()
     local RS = rawget(_G, "RemoteSubscription")
     if type(RS) ~= "table" or type(RS.activeSubscriptions) ~= "table" then
         rejDostepne = false
@@ -2443,7 +2444,7 @@ local function rejProbka()
                 c.pelny = false
             end
             if not c then
-                c = rejNowyCykl(id, h.boot, false, now)                     -- liczenie zaczęło się w trakcie cyklu: niepełny
+                c = FN.rejNowyCykl(id, h.boot, false, now)                     -- liczenie zaczęło się w trakcie cyklu: niepełny
             end
             local tc = teraz[id] or {}
             local pr = rejProbki[id]
@@ -2474,7 +2475,7 @@ local function rejProbka()
                 m[#m + 1] = { now, c.rej, c.obj }
                 while #m > REJ_MINUT do table.remove(m, 1) end
             end
-            h.rejInfo = rejOpis(id, c, now)
+            h.rejInfo = FN.rejOpis(id, c, now)
         end
     end
 end
@@ -2502,20 +2503,20 @@ rejZamknij = function(id, boot)
             godzin = math.floor((boot - c.boot) / 360 + 0.5) / 10, pelny = (c.pelny and podzial) or false, batch = c.batch }
         while #hist > REJ_CYKLE do table.remove(hist, 1) end
     end
-    local n = rejNowyCykl(id, boot, podzial and c ~= nil and c.boot ~= nil, now)
+    local n = FN.rejNowyCykl(id, boot, podzial and c ~= nil and c.boot ~= nil, now)
     n.rej, n.obj = przejdzie_rej, przejdzie_obj
     local pr = rejProbki[id]
     n.ost = pr and pr.t or now
 end
 
-local function rejNowyBoot(id, boot)
-    pcall(rejProbka)                    -- najpierw bieżące liczniki, potem podział cyklu
+function FN.rejNowyBoot(id, boot)
+    pcall(FN.rejProbka)                    -- najpierw bieżące liczniki, potem podział cyklu
     rejZamknij(id, boot)
 end
 -- REJ-KONIEC
-setInterval(bezpiecznie(rejProbka, "rejestracje"), 10000)
+setInterval(bezpiecznie(FN.rejProbka, "rejestracje"), 10000)
 
-local function probe(id, done)
+function FN.probe(id, done)
     local h = health[id]
     local clu = rawget(_G, id) or _registry[id]
     if not clu then h.error = "brak obiektu CLU w rejestrze" return done() end
@@ -2564,9 +2565,9 @@ local function probe(id, done)
                 if #h.restartTimes > 10 then table.remove(h.restartTimes, 1) end
                 local rap = raportDnia()
                 rap.restarts = rap.restarts + 1
-                zrzut("restart CLU", h, boot - 300, boot + 30)
-                zamknijSerie(id, boot)
-                pcall(rejNowyBoot, id, boot)
+                FN.zrzut("restart CLU", h, boot - 300, boot + 30)
+                FN.zamknijSerie(id, boot)
+                pcall(FN.rejNowyBoot, id, boot)
                 notify("Restart CLU", id .. " wystartowało o " .. os.date("%H:%M:%S", boot))
             end
             if h.streak >= 3 then notify("CLU wróciło", id .. " znowu odpowiada") end
@@ -2579,13 +2580,13 @@ local function probe(id, done)
             local rap = raportDnia()
             rap.fails = rap.fails + 1
             if h.remote and h.streak == 3 then
-                zrzut("CLU nie odpowiada", h, os.time() - 300 - 3 * math.floor(CO_ILE_MS / 1000), os.time())
+                FN.zrzut("CLU nie odpowiada", h, os.time() - 300 - 3 * math.floor(CO_ILE_MS / 1000), os.time())
             end
             if h.remote and h.streak == 3 then notify("CLU nie odpowiada", id .. ": 3 pytania bez odpowiedzi") end
         end
         if INFLUX then
             local good = err == nil and up ~= nil
-            punkt("analiza_clu", { clu = id },
+            FN.punkt("analiza_clu", { clu = id },
                 { ms = good and ms or 0, failed = good and 0 or 1, uptime = good and up or 0 })
         end
         if watch[id] then
@@ -2599,7 +2600,7 @@ local function probe(id, done)
     end
     h.remote = clu.executeAsync ~= nil
     if h.remote then
-        anuluj = zegar(30000, function() finish(nil, "brak odpowiedzi w 30 s") end)
+        anuluj = FN.zegar(30000, function() finish(nil, "brak odpowiedzi w 30 s") end)
         local ok, e = pcall(function() clu:executeAsync(id .. ":get(0)", finish) end)
         if not ok then finish(nil, e) end
     else
@@ -2609,19 +2610,19 @@ local function probe(id, done)
 end
 
 local rundaTrwa, rundaStart = false, 0
-local function round()
+function FN.round()
     if wstrzymany then return end
     if rundaTrwa and os.time() - rundaStart < 120 then return end      -- poprzednia runda jeszcze trwa
     rundaTrwa, rundaStart = true, os.time()
-    local list, i = findClus(), 0
+    local list, i = FN.findClus(), 0
     local function nextOne()
         i = i + 1
-        if list[i] then probe(list[i], nextOne) else rundaTrwa = false end
+        if list[i] then FN.probe(list[i], nextOne) else rundaTrwa = false end
     end
     nextOne()
 end
-setTimeout(round, 5000)
-setInterval(round, CO_ILE_MS)
+setTimeout(FN.round, 5000)
+setInterval(FN.round, CO_ILE_MS)
 
 -- Alerty: co minutę z tego, co moduł już wie (bez dodatkowych odczytów z CLU) ---------------------
 local problemy, minione, wyciszone = {}, {}, {}
@@ -2640,7 +2641,7 @@ local function nazwaObiektu(path)
 end
 
 -- zebrane zdarzenia od najnowszego (z widoku głównego i zakładek)
-local function zdarzenia()
+function FN.zdarzenia()
     local all = {}
     for i = 0, HISTORIA - 1 do
         local e = events[(head - 1 + i) % HISTORIA + 1]
@@ -2670,7 +2671,7 @@ local function tlo(all)
     return out
 end
 
-local function faktyClu(h)
+function FN.faktyClu(h)
     local ostatnie, dobre, wszystkie = {}, {}, {}
     for i, ms in ipairs(h.lat) do
         if i > #h.lat - 10 then
@@ -2694,7 +2695,7 @@ local function faktyClu(h)
     return out
 end
 
-local function faktyObiektu(path, all)
+function FN.faktyObiektu(path, all)
     local out, ile = {}, 0
     local st = stats[path]
     if st then
@@ -2715,15 +2716,15 @@ local function faktyObiektu(path, all)
     return out
 end
 
-local function szczegoly(a, all)
+function FN.szczegoly(a, all)
     local out = {}
     local kind, rest = a.key:match("^([^:]+):?(.*)$")
     if kind:sub(1, 4) == "clu-" and health[rest] then
-        out = faktyClu(health[rest])
+        out = FN.faktyClu(health[rest])
     elseif kind == "seria" or kind == "czeste" then
-        out = faktyObiektu(rest, all)
+        out = FN.faktyObiektu(rest, all)
     elseif kind == "alarm" or kind == "martwy" then
-        out = faktyObiektu(a.path, all)
+        out = FN.faktyObiektu(a.path, all)
     elseif kind == "volt" and voltRange[rest] then
         out = { "Od startu: najniższe " .. voltRange[rest][1] .. " V, najwyższe " .. voltRange[rest][2] .. " V" }
     end
@@ -2736,7 +2737,7 @@ end
 
 -- „Bardzo częste przełączanie”: liczone co 5 minut w kawałkach, wykryj() tylko czyta wynik
 local czesteWynik, czesteBusy = {}, false
-local function odswiezCzeste()
+function FN.odswiezCzeste()
     if czesteBusy then return end
     czesteBusy = true
     local lista = {}
@@ -2745,7 +2746,7 @@ local function odswiezCzeste()
         if k == "DOU" or k == "DIN" then lista[#lista + 1] = path end
     end
     local wynik, h = {}, math.floor(os.time() / 3600)
-    kawalkami(lista, function(path)
+    FN.kawalkami(lista, function(path)
         local st = stats[path]
         if st then
             local n = 0
@@ -2757,10 +2758,10 @@ local function odswiezCzeste()
         czesteBusy = false
     end)
 end
-setTimeout(bezpiecznie(odswiezCzeste, "czeste"), 45000)
-setInterval(bezpiecznie(odswiezCzeste, "czeste"), 300000)
+setTimeout(bezpiecznie(FN.odswiezCzeste, "czeste"), 45000)
+setInterval(bezpiecznie(FN.odswiezCzeste, "czeste"), 300000)
 
-local function wykryj()
+function FN.wykryj()
     local teraz, found = os.time(), {}
     local function add(key, level, title, text, path)
         found[key] = { key = key, level = level, title = title, text = text, path = path }
@@ -2855,7 +2856,7 @@ local function wykryj()
     end
 
     local all                           -- lista zdarzeń (z sortowaniem) tylko wtedy, gdy naprawdę potrzebna
-    local function wszystkie() all = all or zdarzenia() return all end
+    local function wszystkie() all = all or FN.zdarzenia() return all end
     local teraz_tlo
     for key, a in pairs(found) do
         local prev = problemy[key]
@@ -2871,7 +2872,7 @@ local function wykryj()
         if prev and prev.details and prev.detAt and teraz - prev.detAt < 300 then
             a.details, a.detAt = prev.details, prev.detAt       -- szczegóły odświeżane co 5 minut
         else
-            a.details, a.detAt = szczegoly(a, wszystkie()), teraz
+            a.details, a.detAt = FN.szczegoly(a, wszystkie()), teraz
         end
     end
     for key, a in pairs(problemy) do
@@ -2885,7 +2886,7 @@ local function wykryj()
 end
 
 -- Aktywne, niewyciszone: błędy na górze
-local function alertList()
+function FN.alertList()
     local active, muted = {}, {}
     for key, a in pairs(problemy) do
         local out = wyciszone[key] and muted or active
@@ -2899,24 +2900,24 @@ local function alertList()
 end
 
 local ostatniaKontrola = 0
-local function sprawdz()
+function FN.sprawdz()
     if wstrzymany then return end
     ostatniaKontrola = os.time()
-    local ok, err = pcall(wykryj)
+    local ok, err = pcall(FN.wykryj)
     if not ok then log:warn("[Analiza] alerty: " .. tostring(err)) end
 end
-setTimeout(sprawdz, 30000)
-setInterval(bezpiecznie(sprawdz, "alerty"), 60000)
+setTimeout(FN.sprawdz, 30000)
+setInterval(bezpiecznie(FN.sprawdz, "alerty"), 60000)
 
 -- InfluxDB: wysyłka co minutę własnym klientem HTTP -----------------------------------------
 local influxClient, influxBusy
 
-local function influxFlush()
+function FN.influxFlush()
     for path, n in pairs(zmiany) do
         local obj = _registry[path]
         local name = type(obj) == "table" and rawget(obj, "_name")
         if type(name) ~= "string" or name == "" then name = path end
-        punkt("analiza_activity", { path = path, name = name }, { changes = n })
+        FN.punkt("analiza_activity", { path = path, name = name }, { changes = n })
     end
     zmiany = {}
     if influxBusy or #linie == 0 then return end
@@ -2956,7 +2957,7 @@ end
 if INFLUX then
     local function run()
         if wstrzymany then return end
-        local ok, err = pcall(influxFlush)
+        local ok, err = pcall(FN.influxFlush)
         if not ok then
             influxBusy = false
             log:warn("[Analiza] InfluxDB: " .. tostring(err))
@@ -3022,7 +3023,7 @@ zmierzRozmiary = function()
         end
         rozmiaryBusy = false
     end
-    kawalkami(lista, function(path)
+    FN.kawalkami(lista, function(path)
         local s = stats[path]
         if s then
             for k in pairs(s.hours) do
@@ -3034,7 +3035,7 @@ zmierzRozmiary = function()
         if not ok then rozmiaryBusy = false return end
         local lz = {}
         for path in pairs(zakresy) do lz[#lz + 1] = path end
-        kawalkami(lz, function(path)
+        FN.kawalkami(lz, function(path)
             local r = zakresy[path]
             if r then
                 for k in pairs(r) do
@@ -3102,9 +3103,9 @@ route("/analiza/api/live", function(req)
         list, skrocone = cut, true
     end
     local clus = {}
-    for _, id in ipairs(findClus()) do clus[#clus + 1] = health[id] end
+    for _, id in ipairs(FN.findClus()) do clus[#clus + 1] = health[id] end
     local pilne = 0
-    for _, a in ipairs((alertList())) do if a.level ~= "info" then pilne = pilne + 1 end end
+    for _, a in ipairs((FN.alertList())) do if a.level ~= "info" then pilne = pilne + 1 end end
     local wolne, w = {}, dane.wolne
     for i = math.max(1, #w - 29), #w do wolne[#wolne + 1] = w[i] end
     return json({ paused = wstrzymany, problems = pilne, seq = seq, events = list, truncated = skrocone or nil, clus = clus, alerts = alerts,
@@ -3119,11 +3120,11 @@ end)
 
 route("/analiza/api/objects", function() return json({ objects = objects() }) end)
 
-local function rulesView()
+function FN.rulesView()
     return json({ rules = rules, skipped = skipped, saved = filtry ~= nil })
 end
 
-route("/analiza/api/rules", rulesView)
+route("/analiza/api/rules", FN.rulesView)
 
 -- Zapis reguł. Własny nagłówek blokuje wysłanie formularza z obcej strony (przeglądarka dokleja hasło sama).
 route("/analiza/api/rules-save", function(req)
@@ -3134,19 +3135,19 @@ route("/analiza/api/rules-save", function(req)
     if type(req.body) ~= "string" or #req.body > 32768 then return bad("za duże żądanie") end
     local ok, data = pcall(function() return JSON:decode(req.body) end)
     if not ok or type(data) ~= "table" then return bad("błędny JSON") end
-    local list, why = cleanRules(data.rules)
+    local list, why = FN.cleanRules(data.rules)
     if not list then return bad(why) end
-    setRules(list)
+    FN.setRules(list)
     if filtry then
         local saved, err = pcall(function() filtry.rules = list end)
         if not saved then log:warn("[Analiza] zapis filtrów: " .. tostring(err)) end
     end
-    return rulesView()
+    return FN.rulesView()
 end, "POST")
 
 route("/analiza/api/alerts", function()
-    if os.time() - ostatniaKontrola >= 15 then sprawdz() end
-    local active, muted = alertList()
+    if os.time() - ostatniaKontrola >= 15 then FN.sprawdz() end
+    local active, muted = FN.alertList()
     return json({ active = active, muted = muted, past = minione })
 end)
 
@@ -3157,7 +3158,7 @@ route("/analiza/api/pause", function(req)
     if not ok or type(d) ~= "table" then return bad() end
     local on = d.on == true
     if on ~= wstrzymany then
-        if on then pcall(save) end                  -- zapis stanu przed zatrzymaniem
+        if on then pcall(FN.save) end                  -- zapis stanu przed zatrzymaniem
         wstrzymany = on
         petla.oczek = __go_time_ms() + TIK_MS
         log:info("[Analiza] " .. (on and "pauza: moduł wstrzymany" or "wznowiono"))
@@ -3199,24 +3200,24 @@ route("/analiza/api/watch-set", function(req)
     if not ok or type(d) ~= "table" or type(d.path) ~= "string" or #d.path > 200 then return bad("błędne żądanie") end
     if d.on == true then
         if not watch[d.path] then
-            findClus()
+            FN.findClus()
             if type(_registry[d.path]) ~= "table" and not health[d.path] then
                 return bad("nie ma takiego obiektu ani CLU (podaj pełne id)")
             end
             local n = 0
             for _ in pairs(watch) do n = n + 1 end
             if n >= WATCH_MAX then return bad("najwyżej " .. WATCH_MAX .. " obiektów") end
-            watch[d.path] = nowaObserwacja()
+            watch[d.path] = FN.nowaObserwacja()
         end
     else
         watch[d.path] = nil
     end
-    zapiszObserwowane()
+    FN.zapiszObserwowane()
     return json({ ok = true })
 end, "POST")
 
 route("/analiza/api/report", function()
-    naliczWszystko()
+    FN.naliczWszystko()
     return json({ days = dane.raport, work = dane.praca, today = dzien(), saved = ZAPIS_DANYCH })
 end)
 
@@ -3234,11 +3235,11 @@ route("/analiza/api/alarms-save", function(req)
     if type(req.body) ~= "string" or #req.body > 32768 then return bad("za duże żądanie") end
     local ok, d = pcall(function() return JSON:decode(req.body) end)
     if not ok or type(d) ~= "table" then return bad("błędny JSON") end
-    local list, why = cleanAlarms(d.list, true)
+    local list, why = FN.cleanAlarms(d.list, true)
     if not list then return bad(why) end
     alarmy = list
     if filtry then pcall(function() filtry.alarms = list end) end
-    sprawdz()
+    FN.sprawdz()
     return json({ list = alarmy, saved = filtry ~= nil })
 end, "POST")
 
@@ -3254,7 +3255,7 @@ end)
 
 route("/analiza/api/package", function(req)
     local klucz = tostring(req.query and req.query.key or "")
-    local f = spis[klucz] and io.open(plik(klucz), "rb")    -- tylko nazwy ze spisu, żadnych ścieżek z zapytania
+    local f = spis[klucz] and io.open(FN.plik(klucz), "rb")    -- tylko nazwy ze spisu, żadnych ścieżek z zapytania
     if not f then return { status = 404, body = "Nie ma takiej paczki", headers = headers("text/plain; charset=utf-8") } end
     f:seek("set", math.max(0, math.floor(tonumber(req.query and req.query.offset) or 0)))
     local body = f:read(CHUNK) or ""

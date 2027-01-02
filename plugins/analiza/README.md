@@ -1,4 +1,4 @@
-# Analiza Grenton (@vonxavier/analiza) 0.20.0
+# Analiza Grenton (@vonxavier/analiza) 0.20.1
 
 Analiza instalacji Grentona na żywo w przeglądarce. Moduł tylko czyta stany i pyta CLU o czas pracy, niczego nie przełącza.
 
@@ -191,3 +191,12 @@ Licznik tylko obserwuje `RemoteSubscription.activeSubscriptions` co 10 s (nie po
 Cykl jest „pełny”, jeśli liczenie zaczęło się przy restarcie CLU i nie było przerwy (restart vCLU, przeładowanie wtyczki, pauza,
 luka dłuższa niż 2× ttl). Stan przeżywa restart vCLU (persist), o ile włączone jest zapisywanie historii.
 Licznik przy wyłączonym Sync po prostu nie rośnie. Rozmiar historii cykli jest w raporcie „tablice” (`rejCykle`, `rejProbki`).
+
+## 0.20.1
+
+- Naprawa błędu kompilacji „too many local variables” z 0.20.0: wygenerowany moduł miał 203 zmienne lokalne najwyższego poziomu
+  (limit Lua 5.1 i gopher-lua to 200). Ponad 50 rzadziej wołanych funkcji pomocniczych jest teraz polami jednej tabeli `FN`
+  (zostało 148 zmiennych lokalnych). Zachowanie wtyczki bez zmian.
+- Kontrola przed wydaniem: `python3 -I tools/analiza-kontrola.py` składa cały wygenerowany moduł, kompiluje go w Lua 5.1
+  (oraz `luac5.1 -p`, jeśli jest w systemie), liczy zmienne lokalne najwyższego poziomu (zapas do 200, próg ostrzeżenia 170)
+  i sprawdza stronę (`node --check`).
